@@ -506,7 +506,7 @@ body.forced-landscape #cineSub{left:calc(50% - var(--shell-bottom) / 2)}
   <button id="btnSkipCine">SKIP ▸▸</button>
   <div id="cineSub"><div id="cineMal"></div><div id="cineEn"></div><div id="cineWhisper"></div></div>
   <div id="cineVoiceNote" class="hidden"></div>
-  <div id="cineTap">TAP TO CONTINUE ›</div>
+  <div id="cineTap">SCENE 1 / 14 · TAP TO SKIP SCENE ›</div>
   <div id="cineProgress"><div id="cineProgressFill"></div></div>
 </div>
 <div id="fadeBlack"></div>
@@ -3549,7 +3549,7 @@ function speakLines(lines,onEnd){
  try{
   /* cancel()+speak() in the same tick is dropped by iOS; only cancel
      when something is actually queued, then speak a beat later.
-     When nothing is queued, speak immediately so a tap-to-continue
+     When nothing is queued, speak immediately so a tap-to-skip
      gesture still counts. */
   if(window.speechSynthesis.speaking||window.speechSynthesis.pending){
    window.speechSynthesis.cancel();
@@ -3626,33 +3626,127 @@ const RECORDED_VOICE={
 };
 /* A narration clip and a timed whisper clip can overlap, so track a
    set of playing clips plus any pending delayed-whisper timer.
-   stopRecordedVoice() silences everything (tap-to-continue, SKIP,
-   mute, scene change) and cancels the timer. */
-const recordedVoiceEls=new Set();
+   stopRecordedVoice() silences everything (tap-to-skip-scene, SKIP,
+   mute, scene change) and cancels the timer.
+
+   Clips play through Web Audio (AudioSys.ctx / AudioSys.master),
+   NOT fresh <audio> elements: iOS Safari blocks autoplay for a new
+   media element created outside a user gesture, so auto-advanced
+   scenes were silent until the player tapped. The context is
+   already unlocked by TAP FOR SOUND / START GAME, and a
+   BufferSource started on a running context needs no gesture, so
+   every scene's voice now plays by itself. The old element path
+   remains only as a fallback if the context is somehow not
+   running, and TTS only if a clip truly fails to decode/play. */
+const recordedVoiceEls=new Set();      /* fallback <audio> elements */
+const recordedVoiceSources=new Set();  /* playing BufferSource entries */
+const recordedVoiceBuffers=new Map();  /* src -> decoded AudioBuffer */
+const recordedVoiceDecoding=new Map(); /* src -> in-flight decode promise */
 let recordedVoiceTimer=null,recordedVoiceToken=0;
-/* harmless playback state, handy for verifying the recorded path */
-window.__churamVoice={scene:null,kind:null,playing:false,started:0,stopped:0};
+let recordedVoicePreloadPromise=null;
+/* harmless playback state, handy for verifying the recorded path:
+   log records each clip start ({scene,kind,via}), decoded counts
+   the clips decoded into Web Audio buffers so far */
+window.__churamVoice={scene:null,kind:null,playing:false,started:0,stopped:0,log:[],decoded:0};
 function clearRecordedVoiceTimer(){
  if(recordedVoiceTimer){clearTimeout(recordedVoiceTimer);recordedVoiceTimer=null;}
 }
 function stopRecordedVoice(){
+ /* bumping the token also cancels any clip still decoding: when its
+    buffer arrives it sees a stale token and never plays late */
  recordedVoiceToken++;
  clearRecordedVoiceTimer();
+ let had=false;
  if(recordedVoiceEls.size){
+  had=true;
   recordedVoiceEls.forEach(el=>{
    try{el.pause();el.currentTime=0;}catch(e){}
   });
   recordedVoiceEls.clear();
+ }
+ if(recordedVoiceSources.size){
+  had=true;
+  recordedVoiceSources.forEach(entry=>{
+   entry.stopped=true;
+   try{entry.node.onended=null;}catch(e){}
+   try{entry.node.stop();}catch(e){}
+   try{entry.node.disconnect();}catch(e){}
+   try{entry.gainNode.disconnect();}catch(e){}
+  });
+  recordedVoiceSources.clear();
+ }
+ if(had){
   window.__churamVoice.playing=false;
   window.__churamVoice.stopped++;
  }
+}
+/* base64 data URI -> fresh ArrayBuffer (decodeAudioData detaches
+   its input, so every decode attempt gets its own copy) */
+function recordedVoiceArrayBuffer(src){
+ const comma=src.indexOf(',');
+ const bin=atob(comma>=0?src.slice(comma+1):src);
+ const bytes=new Uint8Array(bin.length);
+ for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+ return bytes.buffer;
+}
+/* Decode one clip into a cached AudioBuffer. Concurrent callers
+   share the in-flight promise; a failed decode is not cached, so a
+   later attempt can retry. Handles Safari's callback form of
+   decodeAudioData as well as the promise form. */
+function decodeRecordedVoice(src){
+ if(recordedVoiceBuffers.has(src))return Promise.resolve(recordedVoiceBuffers.get(src));
+ if(recordedVoiceDecoding.has(src))return recordedVoiceDecoding.get(src);
+ if(!AudioSys.ctx)return Promise.reject(new Error('no audio context'));
+ const promise=new Promise((resolve,reject)=>{
+  let settled=false;
+  const ok=buf=>{if(!settled){settled=true;resolve(buf);}};
+  const bad=err=>{if(!settled){settled=true;reject(err||new Error('decode failed'));}};
+  try{
+   const pr=AudioSys.ctx.decodeAudioData(recordedVoiceArrayBuffer(src),ok,bad);
+   if(pr&&pr.then)pr.then(ok,bad);
+  }catch(e){bad(e);}
+ });
+ recordedVoiceDecoding.set(src,promise);
+ promise.then(buf=>{
+  recordedVoiceBuffers.set(src,buf);
+  recordedVoiceDecoding.delete(src);
+  window.__churamVoice.decoded=recordedVoiceBuffers.size;
+ },()=>{recordedVoiceDecoding.delete(src);});
+ return promise;
+}
+/* Decode every recorded clip ahead of time, in scene order (scene 1
+   narration first), one at a time so the menu stays smooth. Called
+   when audio is first unlocked and again when the cinematic starts;
+   never blocks scene 1 — a clip whose buffer is not ready yet is
+   decoded on demand by playRecordedVoice and plays as soon as it
+   is ready, provided its scene is still current. */
+function preloadRecordedVoice(){
+ if(!AudioSys.ctx)return null;
+ if(recordedVoicePreloadPromise)return recordedVoicePreloadPromise;
+ const clips=[];
+ const sceneNums=Array.from(new Set(
+  Object.keys(RECORDED_VOICE.narration).concat(Object.keys(RECORDED_VOICE.whisper))
+   .map(Number))).sort((a,b)=>a-b);
+ sceneNums.forEach(n=>{
+  if(RECORDED_VOICE.narration[n])clips.push(RECORDED_VOICE.narration[n]);
+  const w=RECORDED_VOICE.whisper[n];
+  if(w)clips.push(typeof w==='string'?w:w.src);
+ });
+ let chain=Promise.resolve();
+ clips.forEach(src=>{
+  chain=chain.then(()=>decodeRecordedVoice(src).catch(()=>null));
+ });
+ recordedVoicePreloadPromise=chain.then(
+  ()=>{recordedVoicePreloadPromise=null;},
+  ()=>{recordedVoicePreloadPromise=null;});
+ return recordedVoicePreloadPromise;
 }
 /* Play one recorded clip now, at the narration volume setting
    (times opts.volumeScale). opts.keepOthers lets a timed whisper
    overlap the narration tail instead of stopping it.
    onEnded runs when it finishes naturally; onError runs if it cannot
    play at all (caller then falls back to TTS). A clip stopped by
-   tap-to-continue / SKIP / mute fires neither. */
+   tap-to-skip-scene / SKIP / mute fires neither. */
 function playRecordedVoice(src,sceneNum,kind,onEnded,onError,opts){
  opts=opts||{};
  if(!opts.keepOthers)stopRecordedVoice();
@@ -3664,37 +3758,109 @@ function playRecordedVoice(src,sceneNum,kind,onEnded,onError,opts){
   try{window.speechSynthesis.cancel();}catch(e){}
  }
  const token=recordedVoiceToken;
- let el;
- try{el=new Audio(src);}catch(e){if(onError)onError();return false;}
- el.preload='auto';
- el._volScale=opts.volumeScale||1;
- el.volume=clamp(G.voiceVolume*el._volScale,0,1);
- recordedVoiceEls.add(el);
- window.__churamVoice.scene=sceneNum;
- window.__churamVoice.kind=kind;
- window.__churamVoice.playing=true;
- window.__churamVoice.started++;
- let settled=false;
- const done=()=>{
-  recordedVoiceEls.delete(el);
-  if(!recordedVoiceEls.size)window.__churamVoice.playing=false;
- };
- el.addEventListener('ended',()=>{
-  if(token!==recordedVoiceToken)return;
-  done();
-  if(onEnded&&!settled){settled=true;onEnded();}
- });
+ const volScale=opts.volumeScale||1;
+ let settled=false; /* onEnded / onError already fired */
  const fail=()=>{
   if(token!==recordedVoiceToken||settled)return;
   settled=true;
-  done();
   if(onError)onError();
  };
- el.addEventListener('error',fail);
- try{
-  const pr=el.play();
-  if(pr&&pr.catch)pr.catch(fail);
- }catch(e){fail();}
+ const noteStarted=via=>{
+  window.__churamVoice.scene=sceneNum;
+  window.__churamVoice.kind=kind;
+  window.__churamVoice.playing=true;
+  window.__churamVoice.started++;
+  window.__churamVoice.log.push({scene:sceneNum,kind:kind,via:via});
+ };
+ /* Fallback: the original <audio> element path, used only when the
+    Web Audio context is not running or a clip fails to decode.
+    Outside a gesture iOS may still block it; then fail() hands
+    over to TTS exactly as before. */
+ let elementStarted=false;
+ const startViaElement=()=>{
+  if(elementStarted||settled||token!==recordedVoiceToken)return;
+  elementStarted=true;
+  let el;
+  try{el=new Audio(src);}catch(e){fail();return;}
+  el.preload='auto';
+  el._volScale=volScale;
+  el.volume=clamp(G.voiceVolume*volScale,0,1);
+  recordedVoiceEls.add(el);
+  noteStarted('element');
+  const done=()=>{
+   recordedVoiceEls.delete(el);
+   if(!recordedVoiceEls.size&&!recordedVoiceSources.size)
+    window.__churamVoice.playing=false;
+  };
+  el.addEventListener('ended',()=>{
+   if(token!==recordedVoiceToken)return;
+   done();
+   if(onEnded&&!settled){settled=true;onEnded();}
+  });
+  el.addEventListener('error',()=>{done();fail();});
+  try{
+   const pr=el.play();
+   if(pr&&pr.catch)pr.catch(()=>{done();fail();});
+  }catch(e){done();fail();}
+ };
+ /* Primary path: BufferSource + GainNode into AudioSys.master.
+    Starting a source on the already-unlocked context needs no
+    user gesture, so auto-advanced scenes and timed whispers play
+    by themselves. */
+ const startViaWebAudio=buffer=>{
+  if(settled||token!==recordedVoiceToken)return;
+  if(!G.narrationOn||!AudioSys.enabled)return;
+  let node,gainNode;
+  try{
+   node=AudioSys.ctx.createBufferSource();
+   node.buffer=buffer;
+   gainNode=AudioSys.ctx.createGain();
+   gainNode.gain.value=clamp(G.voiceVolume*volScale,0,1);
+   node.connect(gainNode);
+   gainNode.connect(AudioSys.master);
+  }catch(e){startViaElement();return;}
+  const entry={node:node,gainNode:gainNode,_volScale:volScale,stopped:false};
+  node.onended=()=>{
+   if(entry.stopped)return;
+   recordedVoiceSources.delete(entry);
+   try{node.disconnect();}catch(e){}
+   try{gainNode.disconnect();}catch(e){}
+   if(!recordedVoiceEls.size&&!recordedVoiceSources.size)
+    window.__churamVoice.playing=false;
+   if(token!==recordedVoiceToken)return;
+   if(onEnded&&!settled){settled=true;onEnded();}
+  };
+  try{node.start(0);}catch(e){
+   try{node.disconnect();}catch(e2){}
+   try{gainNode.disconnect();}catch(e2){}
+   startViaElement();
+   return;
+  }
+  recordedVoiceSources.add(entry);
+  noteStarted('webaudio');
+ };
+ if(AudioSys.ctx&&AudioSys.master&&AudioSys.ctx.state==='running'){
+  if(recordedVoiceBuffers.has(src)){
+   startViaWebAudio(recordedVoiceBuffers.get(src));
+  }else{
+   /* buffer not ready yet: decode now and play as soon as it is,
+      unless this scene was skipped/stopped in the meantime */
+   decodeRecordedVoice(src).then(buffer=>{
+    if(settled||token!==recordedVoiceToken)return;
+    if(AudioSys.ctx&&AudioSys.master&&AudioSys.ctx.state==='running')
+     startViaWebAudio(buffer);
+    else startViaElement();
+   },()=>{
+    if(settled||token!==recordedVoiceToken)return;
+    startViaElement();
+   });
+  }
+ }else{
+  /* context somehow not running (e.g. START GAME was the very
+     first tap and resume is still in flight): the element path
+     can still play inside that gesture rather than silence */
+  startViaElement();
+ }
  return true;
 }
 /* Schedule a timed recorded whisper `at` seconds into the scene.
@@ -3772,6 +3938,7 @@ function stopNarration(){
  }
 }
 function startCinematic(){
+ preloadRecordedVoice();
  AudioSys.stopMenuMusic(1.8);
  cine.t=0;cine.shot=-1;cine.p=0;cine.phase=0;cine.done=false;
  G.state='cinematic';G.weatherTimer=999;
@@ -3830,7 +3997,7 @@ function updateCinematic(dt){
   $('cineMal').textContent=shot.mal;
   $('cineEn').textContent=shot.en;
   $('cineWhisper').textContent=shot.whisperMal?(shot.whisperMal+'  '+shot.whisperEn):'';
-  $('cineTap').textContent='SCENE '+(idx+1)+' / '+CINE_SHOTS.length+' · TAP TO CONTINUE ›';
+  $('cineTap').textContent='SCENE '+(idx+1)+' / '+CINE_SHOTS.length+' · TAP TO SKIP SCENE ›';
   const sub=$('cineSub');sub.classList.remove('swap');void sub.offsetWidth;sub.classList.add('swap');
   cineSound(shot.sound);
   speakCineLines(shot,idx);
@@ -3972,6 +4139,7 @@ function updateSoundHint(){
  }
 }
 function onAudioUnlocked(){
+ preloadRecordedVoice();
  updateSoundHint();
  if(G.state==='menu'&&!$('menu').classList.contains('hidden'))AudioSys.startMenuMusic();
  updateSoundHint();
@@ -4088,6 +4256,9 @@ $('setVoiceVol').addEventListener('input',function(){
  G.voiceVolume=this.value/100;
  recordedVoiceEls.forEach(el=>{
   el.volume=clamp(G.voiceVolume*(el._volScale||1),0,1);
+ });
+ recordedVoiceSources.forEach(entry=>{
+  try{entry.gainNode.gain.value=clamp(G.voiceVolume*(entry._volScale||1),0,1);}catch(e){}
  });
 });
 $('setSens').addEventListener('input',function(){G.sensitivity=this.value/100;});
