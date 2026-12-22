@@ -21,6 +21,13 @@ addEventListener('DOMContentLoaded',function(){
  document.head.appendChild(l);
 });
 </script>
+<script>
+(function(){try{
+ if(!window.isSecureContext||!('serviceWorker' in navigator)||!location.hostname.endsWith('.github.io'))return;
+ var register=function(){navigator.serviceWorker.register('sw.js').catch(function(){});};
+ if(document.readyState==='complete')register();else addEventListener('load',register,{once:true});
+}catch(e){}})();
+</script>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;overflow:hidden;background:#060a08;color:#f2ead8;font-family:Manrope,system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
