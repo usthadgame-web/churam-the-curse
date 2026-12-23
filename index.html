@@ -691,15 +691,25 @@ function terrainH(x,z){
     the north mountain face — village/ritual/cave heights untouched. */
  const ch=churamInfo(x,z);
  if(ch){
-  if(ch.d<10)h=lerp(h,ch.h,smoothstep(10,4.2,ch.d)*0.96);
-  // viewpoint / parking aprons at the base and the top
+  /* Flat bench: terrain sits just under the asphalt ribbon (h+0.16)
+     for the full road+shoulder width, then blends up the cut slope.
+     The old 96% blend left the hillside poking through the road edge
+     and into the story car. */
+  if(ch.d<11)h=lerp(h,ch.h-0.08,smoothstep(11,6.5,ch.d));
+  // viewpoint / parking aprons at the base and the top — gated to
+  // their own level, so the top apron no longer raises terrain
+  // through the level-3 road below it (car-inside-mountain glitch)
   const dBase=Math.hypot(x-36,z+120),dTop=Math.hypot(x-32,z+163);
-  if(dBase<11)h=lerp(h,4.7,smoothstep(11,5,dBase)*0.9);
-  if(dTop<10)h=lerp(h,23.0,smoothstep(10,4.5,dTop)*0.9);
+  if(dBase<11&&ch.h<7.5)h=lerp(h,4.7,smoothstep(11,5,dBase)*0.9);
+  if(dTop<10&&ch.h>19.5)h=lerp(h,23.0,smoothstep(10,4.5,dTop)*0.9);
  }
  return h;
 }
-const groundY=(x,z)=>terrainH(x,z);
+const groundY=(x,z)=>{
+ const h=terrainH(x,z),ch=churamInfo(x,z);
+ if(ch&&ch.d<4.9)return Math.max(h,lerp(ch.h+0.16,h,smoothstep(3.6,4.9,ch.d)));
+ return h;
+};
 
 /* ---------- procedural textures ----------
    Every surface gets a painted canvas texture (bark, foliage, plaster,
@@ -1663,7 +1673,7 @@ let carSmoke=[],carGroup=null,carHeadMat=null,carBeam=null,carLight=null;
 (function buildCar(){
  const g=new THREE.Group();const x=LOC.car.x,z=LOC.car.z;
  carGroup=g;
- g.position.set(x,groundY(x,z)+0.55,z);g.rotation.y=2.35;g.rotation.z=0.03;
+ g.position.set(x,(churamInfo(x,z)||{h:groundY(x,z)}).h+0.60,z);g.rotation.y=2.35;g.rotation.z=0.03;
  box(4.3,0.85,1.9,M.red,0,0.45,0,g);                       // body
  box(4.34,0.22,1.94,new THREE.MeshStandardMaterial({color:0x2c2c30,roughness:.7}),0,0.12,0,g); // lower trim
  const carGlass=new THREE.MeshStandardMaterial({color:0x22303a,roughness:.06,metalness:.2,envMapIntensity:1.7});
@@ -4283,12 +4293,12 @@ const CINE_SHOTS=[
  {dur:8,mode:'front',carFrom:0.55,carTo:0.85,t0:18.0,t1:18.25,sound:'driveFast',
   mal:'ഇനിയും മുപ്പത് കിലോമീറ്റർ. വീട്ടിലെത്താൻ അവൻ വേഗം കൂട്ടി.',
   en:'Thirty kilometres still to go. He pressed harder, wanting home.',
-  camOffA:[11,1.4,3],camOffB:[9.5,1.1,-2.5]},
+  camOffA:[8.5,1.4,3],camOffB:[8,1.1,-2.5]},
  {dur:7,mode:'figure',carFrom:0.85,carTo:0.965,t0:18.25,t1:18.45,sound:'figure',
   mal:'അപ്പോൾ... ഹെഡ്‌ലൈറ്റിന്റെ വെളിച്ചത്തിൽ, റോഡിന്റെ നടുവിൽ ആരോ നിൽക്കുന്നു.',
   en:'Then — in the headlights, standing in the middle of the road… someone.',
   whisperMal:'അവൻ വരുന്നു...',whisperEn:'“He is coming…”',whisperLatin:'Avan varunnu...',
-  camOffA:[-5.5,2,10],camOffB:[-4.5,1.8,12.5]},
+  camOffA:[-6.5,2.2,8],camOffB:[-5.5,2,9.5]},
  {dur:5,mode:'swerve',t0:18.45,t1:18.55,sound:'swerve',shake:0.5,
   mal:'അവൻ സ്റ്റിയറിംഗ് വെട്ടിച്ചു!',
   en:'He wrenched the wheel!',
@@ -4360,7 +4370,7 @@ function placeCineFigure(i,x,z,faceX,faceZ){
 }
 function restoreCar(){
  if(!carGroup)return;
- carGroup.position.set(LOC.car.x,groundY(LOC.car.x,LOC.car.z)+0.55,LOC.car.z);
+ carGroup.position.set(LOC.car.x,(churamInfo(LOC.car.x,LOC.car.z)||{h:5.5}).h+0.60,LOC.car.z);
  carGroup.rotation.order='YXZ';carGroup.rotation.set(0.03,2.35,0);
  cineSedanScorched=true;
  if(carBeam)carBeam.material.opacity=0;
@@ -4892,14 +4902,28 @@ function advanceCinematic(){
  for(let i=0;i<CINE_SHOTS.length;i++){acc+=CINE_SHOTS[i].dur;if(cine.t<acc-0.01){cine.t=acc+0.001;break;}}
  if(cine.t>=CINE_TOTAL)finishCinematic();
 }
+const _carF=new THREE.Vector3(),_carB=new THREE.Vector3();
 function setCarOnDrive(u){
- CINE_DRIVE.getPointAt(clamp(u,0,1),_carPos);
- CINE_DRIVE.getTangentAt(clamp(u,0,1),_carTan);
- cine.carU=clamp(u,0,1);
- carGroup.position.set(_carPos.x,_carPos.y+0.55,_carPos.z);
- cine.carRy=Math.atan2(-_carTan.z,_carTan.x);
+ /* Place the car by its axles on the road surface: sample the route
+    2m ahead/behind, take the centreline height at each axle, and
+    pitch/centre the car between them. The old spline-Y + tangent
+    pitch dived the nose up to 0.6m into the mountain at hairpin
+    apexes (spline height undershoots and its grade spikes to 26%). */
+ u=clamp(u,0,1);
+ const du=2.0/CINE_DRIVE.getLength();
+ CINE_DRIVE.getPointAt(u,_carPos);
+ CINE_DRIVE.getPointAt(clamp(u+du,0,1),_carF);
+ CINE_DRIVE.getPointAt(clamp(u-du,0,1),_carB);
+ const hF=(churamInfo(_carF.x,_carF.z)||{h:_carF.y}).h;
+ const hB=(churamInfo(_carB.x,_carB.z)||{h:_carB.y}).h;
+ let fx=_carF.x-_carB.x,fz=_carF.z-_carB.z;
+ const fl=Math.hypot(fx,fz)||1;fx/=fl;fz/=fl;
+ cine.carU=u;cine.carFx=fx;cine.carFz=fz;
+ carGroup.position.set(_carPos.x,(hF+hB)/2+0.60,_carPos.z);
+ cine.carRy=Math.atan2(-fz,fx);
  carGroup.rotation.order='YXZ';
- carGroup.rotation.set(0,cine.carRy,Math.asin(clamp(_carTan.y,-1,1)));
+ carGroup.rotation.set(0,cine.carRy,Math.atan2(hF-hB,4));
+ _carTan.set(fx,(hF-hB)/4,fz);
  cineSedanScorched=false;
 }
 function updateCinematic(dt){
@@ -4935,11 +4959,11 @@ function updateCinematic(dt){
   if(carHeadMat)carHeadMat.emissiveIntensity=2.4;
  }else if(shot.mode==='swerve'||shot.mode==='crash'){
   const crashP=shot.mode==='swerve'?e*0.55:0.55+e*0.45;
-  const sx=64.5,sz=-125.7,cx2=63,cz2=-132,ex2=LOC.car.x,ez2=LOC.car.z;
+  const sx=64.5,sz=-125.7,cx2=63,cz2=-130.5,ex2=LOC.car.x,ez2=LOC.car.z;
   const q0=1-crashP;
   const bx=q0*q0*sx+2*q0*crashP*cx2+crashP*crashP*ex2;
   const bz=q0*q0*sz+2*q0*crashP*cz2+crashP*crashP*ez2;
-  carGroup.position.set(bx,groundY(bx,bz)+0.55+Math.sin(crashP*Math.PI)*0.16,bz);
+  carGroup.position.set(bx,(churamInfo(bx,bz)||{h:groundY(bx,bz)}).h+0.60+Math.sin(crashP*Math.PI)*0.16,bz);
   const startRy=cine.carRy||0;
   carGroup.rotation.order='YXZ';
   carGroup.rotation.y=lerp(startRy,2.35+Math.PI*2,smoothstep(0,1,crashP));
@@ -4998,27 +5022,34 @@ function updateCinematic(dt){
   flashlight.target.position.set(P.x+fx*18,P.y+0.55,P.z+fz*18);
  }
  /* --- camera --- */
+ /* Valley-side normal: cameras ride over the drop, never inside the
+    hillside (the old signed offsets put several cameras metres
+    inside the mountain). West hairpin drop faces west. */
+ const valleyN=(fx,fz)=>{
+  let nx=-fz,nz=fx;if(nz<0){nx=-nx;nz=-nz;}
+  const cx=carGroup.position.x,cz=carGroup.position.z;
+  if(cx<24&&cz<-144&&cz>-154){nx=-Math.abs(nx);nz=nz*0.2;}
+  const l=Math.hypot(nx,nz)||1;return [nx/l,nz/l];
+ };
  if(shot.mode==='drive'||shot.mode==='track'||shot.mode==='figure'){
-  /* camOff = [side, height, behind] relative to the car's heading,
-     so the camera rides the bends instead of clipping the hillside */
-  CINE_DRIVE.getTangentAt(cine.carU||0,_carTan);
-  const hl=Math.hypot(_carTan.x,_carTan.z)||1;
-  const fx=_carTan.x/hl,fz=_carTan.z/hl,sx2=-fz,sz2=fx;
-  const side=lerp(shot.camOffA[0],shot.camOffB[0],e);
+  const fx=cine.carFx||1,fz=cine.carFz||0,vn=valleyN(fx,fz);
+  const side=Math.abs(lerp(shot.camOffA[0],shot.camOffB[0],e));
   const back=lerp(shot.camOffA[2],shot.camOffB[2],e);
   _camPos.set(
-   carGroup.position.x+sx2*side-fx*back,
+   carGroup.position.x+vn[0]*side-fx*back,
    carGroup.position.y+lerp(shot.camOffA[1],shot.camOffB[1],e),
-   carGroup.position.z+sz2*side-fz*back);
+   carGroup.position.z+vn[1]*side-fz*back);
+  _camPos.y=Math.max(_camPos.y,groundY(_camPos.x,_camPos.z)+1.6);
   _camLook.copy(carGroup.position);_camLook.y+=0.9;
   if(shot.mode==='figure'){_camLook.x+=fx*5;_camLook.z+=fz*5;}
  }else if(shot.mode==='front'){
-  CINE_DRIVE.getTangentAt(clamp(lerp(shot.carFrom,shot.carTo,p),0,1),_carTan);
+  const fx=cine.carFx||1,fz=cine.carFz||0,vn=valleyN(fx,fz);
   const ahead=lerp(shot.camOffA[0],shot.camOffB[0],e);
-  const side=lerp(shot.camOffA[2],shot.camOffB[2],e);
-  _camPos.set(carGroup.position.x+_carTan.x*ahead-_carTan.z*side,
+  const side=Math.abs(lerp(shot.camOffA[2],shot.camOffB[2],e));
+  _camPos.set(carGroup.position.x+fx*ahead+vn[0]*side,
    carGroup.position.y+lerp(shot.camOffA[1],shot.camOffB[1],e),
-   carGroup.position.z+_carTan.z*ahead+_carTan.x*side);
+   carGroup.position.z+fz*ahead+vn[1]*side);
+  _camPos.y=Math.max(_camPos.y,groundY(_camPos.x,_camPos.z)+1.6);
   _camLook.copy(carGroup.position);_camLook.y+=0.8;
  }else{
   _camPos.lerpVectors(shot.camAv,shot.camBv,e);
