@@ -558,7 +558,7 @@ addEventListener('pointerdown',()=>document.body.classList.add('turn-hint-done')
 function localDelta(dx,dy){return forcedLandscape?{x:dy,y:-dx}:{x:dx,y:dy};}
 
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.75));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
 renderer.setSize(stageW,stageH);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFShadowMap;
@@ -2330,7 +2330,19 @@ const G={
  state:'menu', // menu | playing | dialogue | overlay | dead | ending
  time:6, day:1, weather:'clear', weatherTimer:70,
  mission:0, flags:{}, discovered:{}, kills:0, collected:0, startClock:0,
- checkpoint:null, freeRoam:false, sensitivity:1, quality:'high',
+ checkpoint:null, freeRoam:false, sensitivity:1,
+ /* first-run graphics default by device strength: strong phones/desktops
+    get Cinematic, Android and low-memory phones start Balanced (or Low on
+    very weak hardware) so the game is smooth out of the box; the player can
+    still pick Cinematic in Settings at any time */
+ quality:(()=>{try{
+   const ua=navigator.userAgent||'';
+   const mem=navigator.deviceMemory||0, cores=navigator.hardwareConcurrency||0;
+   const android=/Android/i.test(ua), mobile=/Android|iPhone|iPad/i.test(ua);
+   if((mem&&mem<=2)||(cores&&cores<=2))return 'low';
+   if(android||(mobile&&((mem&&mem<=4)||(cores&&cores<=4))))return 'medium';
+   return 'high';
+ }catch(e){return 'high';}})(),
  musicOn:true, musicVolume:0.7, narrationOn:true, voiceVolume:0.95,
  camYaw:2.5, camPitch:0.34, camDist:8.5, shake:0, hitstop:0,
  spawnTimer:8, ambientTimer:3, thunderTimer:20, stepTimer:0, menuAngle:0
@@ -4269,27 +4281,40 @@ $('setVoiceVol').addEventListener('input',function(){
  });
 });
 $('setSens').addEventListener('input',function(){G.sensitivity=this.value/100;});
+/* Auto-quality: G.quality is the player's chosen setting; autoStep (0..2)
+   lowers the *effective* quality when frame rate stays low on weak phones,
+   and steps back up when there is plenty of headroom. Manual setting in
+   Settings always resets autoStep, so Cinematic stays available. */
+let autoStep=0;
+function effectiveQuality(){
+ const order=['low','medium','high'];
+ const idx=Math.max(0,order.indexOf(G.quality)-autoStep);
+ return order[idx];
+}
 function applyQuality(){
  const dpr=window.devicePixelRatio||1;
- if(G.quality==='high'){
-  renderer.setPixelRatio(Math.min(dpr,1.75));sun.castShadow=true;
+ const q=effectiveQuality();
+ if(q==='high'){
+  renderer.setPixelRatio(Math.min(dpr,1.5));sun.castShadow=true;
   if(sun.shadow.mapSize.x!==2048){sun.shadow.mapSize.set(2048,2048);
    if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
- }else if(G.quality==='medium'){
-  renderer.setPixelRatio(Math.min(dpr,1.35));sun.castShadow=true;
-  if(sun.shadow.mapSize.x!==1024){sun.shadow.mapSize.set(1024,1024);
+ }else if(q==='medium'){
+  renderer.setPixelRatio(Math.min(dpr,1.2));sun.castShadow=true;
+  if(sun.shadow.mapSize.x!==768){sun.shadow.mapSize.set(768,768);
    if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
  }else{
-  renderer.setPixelRatio(1);sun.castShadow=false;
+  renderer.setPixelRatio(0.9);sun.castShadow=false;
  }
- const density=G.quality==='high'?1:G.quality==='medium'?0.62:0.34;
+ const density=q==='high'?1:q==='medium'?0.62:0.34;
  for(const mesh of detailMeshes)mesh.count=Math.max(1,Math.floor(mesh.userData.fullCount*density));
- if(cloudGroup)cloudGroup.visible=G.quality!=='low';
- const grain=$('grain');if(grain)grain.style.display=G.quality==='low'?'none':'block';
+ if(cloudGroup)cloudGroup.visible=q!=='low';
+ if(typeof rainPts!=='undefined'&&rainPts&&rainPts.geometry)
+  rainPts.geometry.setDrawRange(0,q==='high'?1100:q==='medium'?650:350);
+ const grain=$('grain');if(grain)grain.style.display=q==='low'?'none':'block';
  onResize();
 }
 $('setQuality').addEventListener('change',function(){
- G.quality=this.value;applyQuality();
+ G.quality=this.value;autoStep=0;applyQuality();
 });
 function onResize(){
  applyStage();
@@ -4305,6 +4330,24 @@ if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
 
 /* ================= main loop ================= */
 resetGame();G.state='menu';G.time=18.05;
+try{$('setQuality').value=G.quality;}catch(e){}
+applyQuality();
+/* FPS monitor for auto-quality (gameplay + cinematic only) */
+let fpsFrames=0,fpsTime=0,fpsCooldown=6,fpsGoodWindows=0;
+function monitorFps(rawDt){
+ if(G.state!=='playing'&&G.state!=='cinematic')return;
+ if(fpsCooldown>0){fpsCooldown-=rawDt;return;}
+ fpsFrames++;fpsTime+=rawDt;
+ if(fpsTime<3)return;
+ const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
+ if(fps<24&&effectiveQuality()!=='low'){
+  autoStep=Math.min(2,autoStep+1);fpsGoodWindows=0;fpsCooldown=6;
+  applyQuality();
+  try{toast('Graphics adjusted for smooth play','Change it any time in Settings');}catch(e){}
+ }else if(fps>57&&autoStep>0){
+  if(++fpsGoodWindows>=3){autoStep--;fpsGoodWindows=0;fpsCooldown=6;applyQuality();}
+ }else fpsGoodWindows=0;
+}
 if(SOFT_GL){
  sun.castShadow=false;
  for(const mesh of detailMeshes)mesh.count=Math.max(1,Math.floor(mesh.userData.fullCount*0.45));
@@ -4314,7 +4357,10 @@ if(SOFT_GL){
 let lastT=performance.now(),acc=0;
 function frame(now){
  requestAnimationFrame(frame);
- let dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
+ if(document.hidden){lastT=now;return;}
+ const rawDt=(now-lastT)/1000;
+ let dt=Math.min(0.05,rawDt);lastT=now;
+ if(rawDt>0&&rawDt<0.5)monitorFps(rawDt);
  try{
   if(G.hitstop>0){G.hitstop-=dt;dt*=0.25;}
   const playing=G.state==='playing';
