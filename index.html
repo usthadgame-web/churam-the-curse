@@ -300,9 +300,18 @@ body.forced-landscape .overlay{padding-left:calc(16px + env(safe-area-inset-top,
 body.forced-landscape #btnSkipCine{right:calc(16px + var(--shell-bottom))}
 body.forced-landscape #cineTitle{left:calc(22px + env(safe-area-inset-top,0px))}
 body.forced-landscape #cineSub{left:calc(50% - var(--shell-bottom) / 2)}
+/* Android WebView: backdrop-filter blur over the WebGL canvas forces a
+   full-screen readback/composite every frame and hangs even good phones;
+   the grain layer and animated mist/pulse do the same. Kill them there. */
+body.android *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+body.android #grain{display:none!important}
+body.android .menuMist{animation:none}
+body.android #menuSoundHint{animation:none}
+body.android #gameTitle{filter:none}
 </style>
 </head>
 <body>
+<script>if(/Android/i.test(navigator.userAgent))document.body.classList.add('android');</script>
 <div id="stage">
 <div id="game"></div>
 <div id="errBox"></div>
@@ -359,7 +368,7 @@ body.forced-landscape #cineSub{left:calc(50% - var(--shell-bottom) / 2)}
     <div id="gameMal">ചുരം: ഇരുളിന്റെ ശാപം</div>
     <p id="menuStory">Something stepped into your headlights on the Churam hairpin road — and you crashed. In the forest below, something ancient is waiting to be picked up. Explore by day. Build shelter before dark. And when something knocks at night — do not open the door.</p>
     <button class="menuBtn primary" id="btnStart"><span class="ic">▶</span><span class="lbl">START GAME<small>Story intro · Malayalam narration</small></span><span class="chev">›</span></button>
-    <button class="menuBtn hidden" id="btnContinue"><span class="ic">↻</span><span class="lbl">CONTINUE<small id="continueSub">Resume your checkpoint</small></span><span class="chev">›</span></button>
+    <button class="menuBtn hidden" id="btnContinue"><span class="ic">↻</span><span class="lbl">RESUME GAME<small id="continueSub">Continue where you left</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnHow"><span class="ic">?</span><span class="lbl">HOW TO PLAY<small>Controls &amp; survival guide</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnSettings"><span class="ic">⚙</span><span class="lbl">SETTINGS<small>Music · narration · graphics</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnCredits"><span class="ic">✦</span><span class="lbl">CREDITS<small>The world of Churam</small></span><span class="chev">›</span></button>
@@ -557,12 +566,13 @@ addEventListener('pointerdown',()=>document.body.classList.add('turn-hint-done')
    (dx,dy) on screen is (dy,-dx) in the game. */
 function localDelta(dx,dy){return forcedLandscape?{x:dy,y:-dx}:{x:dx,y:dy};}
 
-const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+const IS_ANDROID=/Android/i.test(navigator.userAgent||'');
+const renderer=new THREE.WebGLRenderer({antialias:!IS_ANDROID,stencil:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_ANDROID?1:1.5));
 renderer.setSize(stageW,stageH);
 renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFShadowMap;
-const MAX_ANISO=Math.min(8,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():4);
+renderer.shadowMap.type=IS_ANDROID?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;   // soft shadows on iPhone/desktop, cheap shadows on Android
+const MAX_ANISO=Math.min(IS_ANDROID?2:8,renderer.capabilities.getMaxAnisotropy?renderer.capabilities.getMaxAnisotropy():4);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.12;
@@ -585,13 +595,13 @@ if(SOFT_GL){
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x9fc7d9);
 scene.fog=new THREE.Fog(0xa8c8c0,60,300);
-const camera=new THREE.PerspectiveCamera(58,stageW/stageH,0.3,1400);
+const camera=new THREE.PerspectiveCamera(58,stageW/stageH,0.3,720);
 
-const hemi=new THREE.HemisphereLight(0xcfe8ff,0x2e4a2a,0.95); scene.add(hemi);
+const hemi=new THREE.HemisphereLight(0xd6ecff,0x3a4a2c,0.95); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d8,2.4);
 sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048);
-sun.shadow.camera.left=-58;sun.shadow.camera.right=58;sun.shadow.camera.top=58;sun.shadow.camera.bottom=-58;
+sun.shadow.camera.left=-46;sun.shadow.camera.right=46;sun.shadow.camera.top=46;sun.shadow.camera.bottom=-46;
 sun.shadow.camera.near=1;sun.shadow.camera.far=340;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.035;
 scene.add(sun); scene.add(sun.target);
 const moonLight=new THREE.DirectionalLight(0x8fb4e8,0); scene.add(moonLight); scene.add(moonLight.target);
@@ -628,12 +638,41 @@ const LOC={
  school:{x:-58,z:58,name:'Village School',icon:'🏫'},
  busStop:{x:-44,z:30,name:'Bus Stop',icon:'🚌'}
 };
-const roadPts=[[6,168],[0,128],[-14,92],[-34,62],[-46,34],[-38,4],[-14,-18],[14,-34],[40,-52],[30,-78],[58,-96],[44,-120],[64,-140],[52,-164]]
+const roadPts=[[6,168],[0,128],[-14,92],[-34,62],[-46,34],[-38,4],[-14,-18],[14,-34],[40,-52],[30,-78],[58,-96],[44,-116],[38,-121]]
  .map(p=>new THREE.Vector3(p[0],0,p[1]));
 const roadCurve=new THREE.CatmullRomCurve3(roadPts);
 const roadSamples=roadCurve.getPoints(220);
 function distToRoad(x,z){let m=1e9;for(let i=0;i<roadSamples.length;i+=3){const p=roadSamples[i];const d=(p.x-x)*(p.x-x)+(p.z-z)*(p.z-z);if(d<m)m=d;}return Math.sqrt(m);}
 function smoothstep(a,b,x){const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
+/* ---------- THE CHURAM: hairpin bends carved into the mountain ----------
+   Centreline of the ghat road north of the crash site: four stacked
+   switchback levels climbing from the viewpoint/parking area (near the
+   wreck) to a top viewpoint. terrainH() benches the hillside to this
+   road, so groundY() follows it and the player can walk every bend.
+   [x, z, height] */
+const CHURAM_PTS=[
+ [34,-122,4.8],[58,-125,5.6],[80,-127,6.8],                 // level 1 (wreck on this stretch)
+ [86,-129.5,7.6],[88.5,-133,8.4],[86,-136.5,9.2],           // hairpin bend 1 (east)
+ [80,-139,10.0],[54,-141,11.2],[28,-143,12.4],              // level 2
+ [21,-145.5,13.2],[16.5,-148.5,14.0],[21,-151.5,14.8],      // hairpin bend 2 (west)
+ [28,-153,15.6],[54,-154.5,16.8],[78,-155.5,18.0],          // level 3
+ [84,-157.5,18.8],[88,-160.5,19.6],[84,-163.5,20.4],        // hairpin bend 3 (east)
+ [76,-164.5,21.2],[52,-165.5,22.4],[34,-165,23.2]           // level 4 -> top viewpoint
+];
+function churamInfo(x,z){
+ if(z>-110||z<-172||x<4||x>100)return null;
+ let best=1e9,bh=0;
+ for(let i=0;i<CHURAM_PTS.length-1;i++){
+  const a=CHURAM_PTS[i],b=CHURAM_PTS[i+1];
+  const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1;
+  let t=((x-a[0])*dx+(z-a[1])*dz)/l2;t=t<0?0:t>1?1:t;
+  const px=a[0]+dx*t,pz=a[1]+dz*t;
+  const d=(x-px)*(x-px)+(z-pz)*(z-pz);
+  if(d<best){best=d;bh=a[2]+(b[2]-a[2])*t;}
+ }
+ return {d:Math.sqrt(best),h:bh};
+}
+function distToChuram(x,z){const c=churamInfo(x,z);return c?c.d:1e9;}
 function terrainH(x,z){
  let h=Math.sin(x*0.021)*Math.cos(z*0.017)*3.2+Math.sin(x*0.055+z*0.03)*1.1+Math.cos(z*0.07-x*0.02)*0.7;
  const edge=Math.max(Math.abs(x),Math.abs(z));
@@ -644,6 +683,19 @@ function terrainH(x,z){
  for(const s of flatSpots){const d=Math.hypot(x-s[0].x,z-s[0].z);const t=smoothstep(s[1],s[1]*0.35,d);h=lerp(h,s[2],t*0.92);}
  const rd=distToRoad(x,z);
  if(rd<11){const t=smoothstep(11,3.5,rd);const rh=2.2+Math.sin(z*0.02)*1.4+smoothstep(-40,-150,z)*5;h=lerp(h,rh,t*0.9);}
+ /* Churam mountain: bench the hillside to the hairpin road. Near the
+    centreline the ground IS the road height (walkable ramps); the blend
+    band forms the cut slope above and the drop below each bend, so the
+    stacked switchbacks read clearly from the crash site. Confined to
+    the north mountain face — village/ritual/cave heights untouched. */
+ const ch=churamInfo(x,z);
+ if(ch){
+  if(ch.d<10)h=lerp(h,ch.h,smoothstep(10,4.2,ch.d)*0.96);
+  // viewpoint / parking aprons at the base and the top
+  const dBase=Math.hypot(x-36,z+120),dTop=Math.hypot(x-32,z+163);
+  if(dBase<11)h=lerp(h,4.7,smoothstep(11,5,dBase)*0.9);
+  if(dTop<10)h=lerp(h,23.0,smoothstep(10,4.5,dTop)*0.9);
+ }
  return h;
 }
 const groundY=(x,z)=>terrainH(x,z);
@@ -837,17 +889,17 @@ const M={
  rock:new THREE.MeshStandardMaterial({map:TEX.rock,bumpMap:TEX.rock,bumpScale:.5,color:0xcac2b4,roughness:.96,flatShading:true}),
  wood:new THREE.MeshStandardMaterial({map:TEX.wood,bumpMap:TEX.wood,bumpScale:.3,color:0xd6bd9e,roughness:.9}),
  woodDark:new THREE.MeshStandardMaterial({map:TEX.wood,bumpMap:TEX.wood,bumpScale:.3,color:0x977a5c,roughness:.92}),
- wall:new THREE.MeshStandardMaterial({map:TEX.plaster,bumpMap:TEX.plaster,bumpScale:.18,color:0xf2e6cc,roughness:.92}),
+ wall:new THREE.MeshStandardMaterial({map:TEX.plaster,bumpMap:TEX.plaster,bumpScale:.26,color:0xe9dcbf,roughness:.94}),
  wallBlue:new THREE.MeshStandardMaterial({map:TEX.plaster,bumpMap:TEX.plaster,bumpScale:.18,color:0xa9cdd2,roughness:.92}),
  wallPink:new THREE.MeshStandardMaterial({map:TEX.plaster,bumpMap:TEX.plaster,bumpScale:.18,color:0xe8bda6,roughness:.92}),
  wallGrey:new THREE.MeshStandardMaterial({map:TEX.plaster,bumpMap:TEX.plaster,bumpScale:.22,color:0x9d9a90,roughness:.96}),
- roof:new THREE.MeshStandardMaterial({map:TEX.roof,bumpMap:TEX.roof,bumpScale:.45,color:0xe0c0b0,roughness:.88}),
+ roof:new THREE.MeshStandardMaterial({map:TEX.roof,bumpMap:TEX.roof,bumpScale:.55,color:0xc7a184,roughness:.9}),
  roofDark:new THREE.MeshStandardMaterial({map:TEX.roof,bumpMap:TEX.roof,bumpScale:.45,color:0x8a7668,roughness:.92}),
  glass:new THREE.MeshStandardMaterial({color:0x33454e,roughness:.08,metalness:.15,envMapIntensity:1.5,emissive:0xffb85c,emissiveIntensity:0}),
  door:new THREE.MeshStandardMaterial({map:TEX.wood,bumpMap:TEX.wood,bumpScale:.3,color:0xb08a62,roughness:.9}),
- skin:new THREE.MeshStandardMaterial({color:0x8a5a3b,roughness:.58,envMapIntensity:.35}),
+ skin:new THREE.MeshStandardMaterial({color:0x8a5a3b,roughness:.5,envMapIntensity:.45}),
  hair:new THREE.MeshStandardMaterial({color:0x1b1512,roughness:.82}),
- jacket:new THREE.MeshStandardMaterial({map:TEX.fabric,bumpMap:TEX.fabric,bumpScale:.12,color:0x55705f,roughness:.88}),
+ jacket:new THREE.MeshStandardMaterial({map:TEX.fabric,bumpMap:TEX.fabric,bumpScale:.16,color:0x46594a,roughness:.9}),
  trousers:new THREE.MeshStandardMaterial({map:TEX.fabric,bumpMap:TEX.fabric,bumpScale:.12,color:0x5f5a4e,roughness:.92}),
  boots:new THREE.MeshStandardMaterial({color:0x2e231b,roughness:.72,envMapIntensity:.4}),
  pack:new THREE.MeshStandardMaterial({map:TEX.fabric,bumpMap:TEX.fabric,bumpScale:.12,color:0xa67c4c,roughness:.92}),
@@ -893,15 +945,37 @@ function cyl(rt,rb,h,mat,x,y,z,parent,seg){const m=new THREE.Mesh(new THREE.Cyli
 function sph(r,mat,x,y,z,parent){const m=new THREE.Mesh(new THREE.SphereGeometry(r,16,12),mat);m.position.set(x||0,y||0,z||0);m.castShadow=true;if(parent)parent.add(m);return m;}
 function capsule(r,len,mat,x,y,z,parent){const m=new THREE.Mesh(new THREE.CapsuleGeometry(r,len,5,10),mat);m.position.set(x||0,y||0,z||0);m.castShadow=true;if(parent)parent.add(m);return m;}
 
-const colliders=[]; // {x,z,r}
-function addCollider(x,z,r){colliders.push({x:x,z:z,r:r});}
+const colliders=[]; // circles {x,z,r}
+const boxColliders=[]; // rotated boxes {x,z,hw,hd,cos,sin,enemyOnly,tag}
+const segColliders=[]; // wall segments {ax,az,bx,bz,r,enemyOnly,tag}
+function addCollider(x,z,r,opts){const c={x:x,z:z,r:r};if(opts){c.enemyOnly=!!opts.enemyOnly;c.tag=opts.tag;}colliders.push(c);return c;}
+function addBoxCollider(x,z,hw,hd,rot,opts){
+ const c={x:x,z:z,hw:hw,hd:hd,cos:Math.cos(rot||0),sin:Math.sin(rot||0)};
+ if(opts){c.enemyOnly=!!opts.enemyOnly;c.tag=opts.tag;}
+ boxColliders.push(c);return c;
+}
+function addSegCollider(ax,az,bx,bz,r,opts){
+ const c={ax:ax,az:az,bx:bx,bz:bz,r:r||0.35};
+ if(opts){c.enemyOnly=!!opts.enemyOnly;c.tag=opts.tag;}
+ segColliders.push(c);return c;
+}
+function removeCollidersByTag(tag){
+ for(let i=colliders.length-1;i>=0;i--)if(colliders[i].tag===tag)colliders.splice(i,1);
+ for(let i=boxColliders.length-1;i>=0;i--)if(boxColliders[i].tag===tag)boxColliders.splice(i,1);
+ for(let i=segColliders.length-1;i>=0;i--)if(segColliders[i].tag===tag)segColliders.splice(i,1);
+}
+/* Distance culling: whole groups (houses, lamps, landmarks) stop being
+   drawn when far beyond the fog, instead of the entire 340m world being
+   rendered every frame. Checked a few times a second in updateWorld. */
+const cullables=[];
+function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});return obj;}
 
 /* ---------- terrain ---------- */
 (function buildTerrain(){
  const seg=140, geo=new THREE.PlaneGeometry(WORLD,WORLD,seg,seg);
  geo.rotateX(-Math.PI/2);
  const pos=geo.attributes.position, colors=[];
- const cGrass=new THREE.Color(0x59884a),cDeep=new THREE.Color(0x3a6b3c),cField=new THREE.Color(0x7fae4a),
+ const cGrass=new THREE.Color(0x4f7f42),cDeep=new THREE.Color(0x2f5c33),cField=new THREE.Color(0x74a843),
        cDry=new THREE.Color(0x8a9455),cRock=new THREE.Color(0x77705f),cMud=new THREE.Color(0x5d4c33),tmp=new THREE.Color();
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),z=pos.getZ(i),h=terrainH(x,z);
@@ -911,7 +985,10 @@ function addCollider(x,z,r){colliders.push({x:x,z:z,r:r});}
   if(z>55&&x>0)tmp.lerp(cField,0.65);                       // Malappuram fields
   if(z<-45)tmp.lerp(cDeep,0.45);                            // Wayanad forest floor
   if(h>13)tmp.lerp(cRock,smoothstep(13,26,h));
-  const rd=distToRoad(x,z); if(rd<7)tmp.lerp(cMud,smoothstep(7,3.6,rd)*0.8);
+  const rd=distToRoad(x,z); if(rd<7)tmp.lerp(cMud,smoothstep(7,3.6,rd)*0.35);
+  const chd=distToChuram(x,z);
+  if(chd<9)tmp.lerp(cRock,smoothstep(9,4.6,chd)*0.75);        // rocky cut slope by the bends
+  if(h>9&&z<-118&&x>4&&x<100)tmp.lerp(cRock,0.28);            // mountain face
   if(Math.hypot(x-LOC.village.x,z-LOC.village.z)<34)tmp.lerp(cDry,0.35);
   colors.push(tmp.r,tmp.g,tmp.b);
  }
@@ -940,17 +1017,15 @@ function addCollider(x,z,r){colliders.push({x:x,z:z,r:r});}
 (function buildRoad(){
  const pts=roadCurve.getPoints(240), verts=[],uvs=[],idx=[];
  const roadTex=canvasTex(256,256,(g,w,h)=>{
-  g.fillStyle='#33363a';g.fillRect(0,0,w,h);
-  speckle(g,w,h,950,['#454a50','#282b2f','#555b60','#3d4147','#6a6e66'],.7,2.6,.25,.7);
+  g.fillStyle='#4a4e54';g.fillRect(0,0,w,h);
+  speckle(g,w,h,950,['#5a5f66','#3c4046','#666b72','#50545b','#74787e'],.7,2.6,.25,.7);
   for(let i=0;i<14;i++){const x=trand()*w,y=trand()*h;g.fillStyle='rgba(20,22,25,.35)';
    g.beginPath();g.ellipse(x,y,trr(14,44),trr(8,22),trand()*3,0,7);g.fill();}
   for(let i=0;i<10;i++){let x=trand()*w,y=0;g.strokeStyle='rgba(12,13,15,.7)';g.lineWidth=trr(1,2.2);
    g.beginPath();g.moveTo(x,y);while(y<h){y+=trr(14,34);x+=trr(-9,9);g.lineTo(x,y);}g.stroke();}
-  g.fillStyle='rgba(96,84,62,.5)';g.fillRect(0,0,10,h);g.fillRect(w-10,0,10,h);
-  speckle(g,w,h,80,['#7a6a4e','#5d5138'],1,4,.3,.6);
-  g.fillStyle='rgba(232,226,210,.88)';g.fillRect(14,0,6,h);g.fillRect(w-20,0,6,h);
-  g.fillStyle='rgba(244,211,94,.92)';g.fillRect(w/2-4,14,8,104);
-  speckle(g,w,h,110,['#33363a','#454a50'],1,3,.25,.6);
+  g.fillStyle='rgba(255,255,255,.96)';g.fillRect(10,0,9,h);g.fillRect(w-19,0,9,h);   // solid white edge lines
+  g.fillStyle='rgba(255,255,255,.96)';g.fillRect(w/2-5,10,10,112);                    // dashed white centre line
+  speckle(g,w,h,60,['#4a4e54','#5a5f66'],1,3,.2,.45);
  });
  roadTex.anisotropy=MAX_ANISO;
  roadTex.wrapS=roadTex.wrapT=THREE.RepeatWrapping;
@@ -986,11 +1061,231 @@ function addCollider(x,z,r){colliders.push({x:x,z:z,r:r});}
   gv.set(sp.x,groundY(sp.x,sp.z)+.42,sp.z);gm.compose(gv,gq,gs);guards.setMatrixAt(i,gm);
   guards.setColorAt(i,gc.set(i%2?0xf0ead8:0x2c2c30));
  });
- guards.castShadow=guards.receiveShadow=true;scene.add(guards);
+ guards.castShadow=guards.receiveShadow=true;scene.add(guards);registerDetail(guards);
  const sign=new THREE.Group();sign.position.set(LOC.car.x+5,groundY(LOC.car.x+5,LOC.car.z+3),LOC.car.z+3);sign.rotation.y=-0.7;
  cyl(0.06,0.06,2.2,M.metal,0,1.1,0,sign);
  const board=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.2),new THREE.MeshStandardMaterial({map:signTex,side:THREE.DoubleSide,roughness:.7}));
  board.position.y=2.3;board.castShadow=true;sign.add(board);scene.add(sign);
+})();
+
+
+/* ---------- THE CHURAM scenery: hairpin ghat road up the mountain ----------
+   Neat grey asphalt ribbon with solid white edge lines and a dashed
+   white centre line following every bend (markings are in the texture,
+   so they cost nothing per frame and never scale away at low quality),
+   black-and-white concrete barrier blocks on the drop side, stone
+   retaining walls, reflector posts on the bends, CHURAM signboards,
+   a viewpoint/parking apron with a tea stall at the base, a top
+   viewpoint, mist between the bends and layered hills behind.
+   Everything is one merged ribbon/wall geometry or instanced meshes,
+   distance-culled as a group — cheap on Android. */
+(function buildChuram(){
+ const g=new THREE.Group();scene.add(g);registerCull(g,52,-144,205);
+ // sample the centreline every ~2m with tangent + height
+ const samples=[];let cum=0;
+ for(let i=0;i<CHURAM_PTS.length-1;i++){
+  const a=CHURAM_PTS[i],b=CHURAM_PTS[i+1];
+  const len=Math.hypot(b[0]-a[0],b[1]-a[1]),steps=Math.max(2,Math.round(len/2));
+  for(let s=(i===0?0:1);s<=steps;s++){
+   const t=s/steps;
+   const x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t,h=a[2]+(b[2]-a[2])*t;
+   if(samples.length)cum+=Math.hypot(x-samples[samples.length-1].x,z-samples[samples.length-1].z);
+   samples.push({x:x,z:z,h:h,cum:cum,dx:(b[0]-a[0])/len,dz:(b[1]-a[1])/len});
+  }
+ }
+ function valleyN(p){
+  let nx=-p.dz,nz=p.dx;if(nz<0){nx=-nx;nz=-nz;}
+  if(p.x<24&&p.z<-144&&p.z>-154){nx=-Math.abs(nx);nz=nz*0.2;}
+  const l=Math.hypot(nx,nz)||1;return [nx/l,nz/l];
+ }
+ function ribbon(width,yOff,mat,uvScale){
+  const verts=[],uvs=[],idx=[];
+  samples.forEach((p,i)=>{
+   const nx=-p.dz,nz=p.dx;
+   verts.push(p.x+nx*width,p.h+yOff,p.z+nz*width, p.x-nx*width,p.h+yOff,p.z-nz*width);
+   uvs.push(0,p.cum/(uvScale||6),1,p.cum/(uvScale||6));
+   if(i<samples.length-1){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+  });
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;g.add(m);return m;
+ }
+ // gravel shoulder under the asphalt
+ ribbon(4.9,0.07,new THREE.MeshStandardMaterial({map:TEX.rock,color:0x8a7f6e,roughness:1}),7);
+ // neat grey asphalt, white edge lines + dashed white centre line
+ const asphTex=canvasTex(256,256,(c,w,h)=>{
+  c.fillStyle='#4c5057';c.fillRect(0,0,w,h);
+  speckle(c,w,h,900,['#5c6169','#3e4249','#686d75','#53585f'],.7,2.4,.25,.65);
+  c.fillStyle='rgba(255,255,255,.97)';c.fillRect(9,0,10,h);c.fillRect(w-19,0,10,h);
+  c.fillRect(w/2-6,8,12,118);
+  speckle(c,w,h,50,['#4c5057','#5c6169'],1,3,.18,.4);
+ });
+ asphTex.wrapS=asphTex.wrapT=THREE.RepeatWrapping;asphTex.anisotropy=MAX_ANISO;
+ ribbon(3.6,0.16,new THREE.MeshStandardMaterial({map:asphTex,bumpMap:asphTex,bumpScale:.08,roughness:.55,envMapIntensity:.6}),6);
+ // stone retaining wall on the drop (valley/south) side of each bench
+ (function retainingWall(){
+  const verts=[],uvs=[],idx=[];
+  samples.forEach((p,i)=>{
+   let nx=-p.dz,nz=p.dx;if(nz<0){nx=-nx;nz=-nz;}       // valley side faces south
+   if(p.x<24&&p.z<-144&&p.z>-154){nx=-Math.abs(nx);nz=nz*0.2;}  // west hairpin: drop is west
+   const ex=p.x+nx*4.7,ez=p.z+nz*4.7;
+   verts.push(ex,p.h+0.12,ez, ex+nx*0.5,p.h-2.6,ez+nz*0.5);
+   uvs.push(p.cum/4,1,p.cum/4,0);
+   if(i<samples.length-1){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+  });
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const wallTex=TEX.rock.clone();wallTex.needsUpdate=true;wallTex.wrapS=wallTex.wrapT=THREE.RepeatWrapping;
+  const m=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({map:wallTex,color:0xb8ae9c,roughness:.97,side:THREE.DoubleSide}));
+  m.receiveShadow=true;g.add(m);
+ })();
+ // black-and-white concrete barrier blocks along the drop edge
+ (function barriers(){
+  const spots=samples.filter((p,i)=>i%2===0);
+  const inst=new THREE.InstancedMesh(new THREE.BoxGeometry(1.7,0.58,0.42),
+   new THREE.MeshStandardMaterial({map:TEX.rock,roughness:.9}),spots.length);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+        v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1),col=new THREE.Color();
+  spots.forEach((p,i)=>{
+   let nx=-p.dz,nz=p.dx;if(nz<0){nx=-nx;nz=-nz;}
+   if(p.x<24&&p.z<-144&&p.z>-154){nx=-Math.abs(nx);nz=nz*0.2;}
+   e.set(0,Math.atan2(p.dx,p.dz)+Math.PI/2,0);q.setFromEuler(e);
+   v.set(p.x+nx*3.95,p.h+0.42,p.z+nz*3.95);m4.compose(v,q,sc);
+   inst.setMatrixAt(i,m4);
+   inst.setColorAt(i,col.set(i%2?0x232326:0xf2eee2));
+  });
+  inst.castShadow=inst.receiveShadow=true;g.add(inst);
+  // solid barrier line: nobody walks/climbs through the drop edge.
+  // Gaps at the base entry (apron -> road) and the top viewpoint.
+  const total=samples[samples.length-1].cum;
+  for(let i=0;i<spots.length-1;i++){
+   const a=spots[i],b=spots[i+1];
+   if(a.cum<14||b.cum>total-26)continue;
+   const na=valleyN(a),nb=valleyN(b);
+   addSegCollider(a.x+na[0]*4.05,a.z+na[1]*4.05,b.x+nb[0]*4.05,b.z+nb[1]*4.05,0.34);
+  }
+ })();
+ // red reflector posts on the hairpin bends
+ (function reflectors(){
+  const bendPts=[[86,-129.5],[88.5,-133],[86,-136.5],[21,-145.5],[16.5,-148.5],[21,-151.5],[84,-157.5],[88,-160.5],[84,-163.5]];
+  const inst=new THREE.InstancedMesh(new THREE.BoxGeometry(0.16,0.85,0.16),
+   new THREE.MeshStandardMaterial({color:0xf2eee2,roughness:.6,emissive:0xcc2211,emissiveIntensity:.35}),bendPts.length*2);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
+  let n=0;
+  bendPts.forEach(bp=>{
+   const ci=churamInfo(bp[0],bp[1]);
+   [[4.1,0],[-4.1,0]].forEach(off=>{
+    v.set(bp[0]+off[0],(ci?ci.h:10)+0.55,bp[1]+off[1]);m4.compose(v,q,sc);
+    inst.setMatrixAt(n++,m4);
+   });
+  });
+  g.add(inst);
+ })();
+ // big green CHURAM signboard (Malayalam + English)
+ function signBoard(x,z,rotY,w,h,lines,sub){
+  const tex=canvasTex(512,256,(c,cw,ch)=>{
+   c.fillStyle='#0d5c34';c.fillRect(0,0,cw,ch);
+   c.strokeStyle='#fff';c.lineWidth=10;c.strokeRect(12,12,cw-24,ch-24);
+   c.fillStyle='#fff';c.textAlign='center';
+   c.font='bold 92px sans-serif';c.fillText(lines,cw/2,118);
+   c.font='bold 54px sans-serif';c.fillText(sub,cw/2,196);
+  });
+  const grp=new THREE.Group();grp.position.set(x,groundY(x,z),z);grp.rotation.y=rotY;
+  cyl(0.09,0.09,h*0.9,M.metal,-w*0.36,h*0.45,0,grp);
+  cyl(0.09,0.09,h*0.9,M.metal,w*0.36,h*0.45,0,grp);
+  const board=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.14),
+   new THREE.MeshStandardMaterial({map:tex,roughness:.55}));
+  board.position.y=h*0.9+h/2;board.castShadow=true;grp.add(board);
+  g.add(grp);addBoxCollider(x,z,w/2,0.3,rotY);return grp;
+ }
+ signBoard(36,-117.5,0.12,6.4,3.0,'ചുരം  CHURAM','വയനാട് · WAYANAD');
+ signBoard(30,-160.5,0,4.6,2.2,'CHURAM','VIEW POINT');
+ // base viewpoint: parking apron, railing, bench, tea stall
+ (function baseViewpoint(){
+  const apron=new THREE.Mesh(new THREE.CircleGeometry(8.5,26),
+   new THREE.MeshStandardMaterial({map:TEX.rock,color:0x7d7668,roughness:1}));
+  apron.rotation.x=-Math.PI/2;apron.position.set(36,groundY(36,-119)+0.1,-119);
+  apron.receiveShadow=true;g.add(apron);
+  box(2.2,0.12,0.6,M.wood,33,groundY(33,-121)+0.55,-121,g);
+  box(0.14,0.55,0.55,M.woodDark,32.1,groundY(33,-121)+0.27,-121,g);
+  box(0.14,0.55,0.55,M.woodDark,33.9,groundY(33,-121)+0.27,-121,g);
+  // little tea stall at the foot of the bends
+  const stall=new THREE.Group();stall.position.set(25.5,groundY(25.5,-118),-118);stall.rotation.y=0.25;
+  box(3.6,2.3,2.6,M.wallBlue,0,1.15,0,stall);
+  const roof=box(4.3,0.16,3.3,M.roofDark,0,2.62,0,stall);roof.rotation.z=0.1;
+  box(3.8,0.1,1.1,M.wood,0,1.05,1.75,stall);
+  const teaTex=canvasTex(256,96,(c,cw,ch)=>{
+   c.fillStyle='#f4d35e';c.fillRect(0,0,cw,ch);c.fillStyle='#171310';c.textAlign='center';
+   c.font='bold 52px sans-serif';c.fillText('ചായ · TEA',cw/2,64);});
+  const teaSign=new THREE.Mesh(new THREE.PlaneGeometry(3.2,1.2),
+   new THREE.MeshStandardMaterial({map:teaTex,side:THREE.DoubleSide,roughness:.7}));
+  teaSign.position.set(0,2.15,1.36);stall.add(teaSign);
+  g.add(stall);addBoxCollider(25.5,-118,1.95,1.45,0.25);
+ })();
+ // top viewpoint platform + railing overlooking the valley
+ (function topViewpoint(){
+  const y=groundY(32,-162);
+  const plat=new THREE.Mesh(new THREE.CircleGeometry(6.5,24),
+   new THREE.MeshStandardMaterial({map:TEX.rock,color:0x7d7668,roughness:1}));
+  plat.rotation.x=-Math.PI/2;plat.position.set(32,y+0.12,-162);plat.receiveShadow=true;g.add(plat);
+  for(let i=0;i<6;i++){
+   const x=27+i*2.1;
+   cyl(0.05,0.05,1.0,M.metal,x,groundY(x,-157.5)+0.5,-157.5,g,8);
+  }
+  const rail=box(11,0.09,0.09,M.metal,32,groundY(32,-157.5)+1.0,-157.5,g);rail.castShadow=false;
+  addSegCollider(26.5,-157.5,37.5,-157.5,0.3);   // viewpoint railing is solid
+ })();
+ // mist sheets hanging between the bends
+ (function bendMist(){
+  const mistTex=canvasTex(256,64,(c,w,h)=>{
+   c.clearRect(0,0,w,h);
+   for(let i=0;i<34;i++){
+    const x=trr(0,w),y=h/2+trr(-12,12),r=trr(18,50);
+    const gr=c.createRadialGradient(x,y,1,x,y,r);
+    gr.addColorStop(0,'rgba(240,248,244,.36)');gr.addColorStop(1,'rgba(240,248,244,0)');
+    c.fillStyle=gr;c.beginPath();c.arc(x,y,r,0,7);c.fill();
+   }});
+  [[52,-134,8],[52,-148,13.5],[52,-161,19],[84,-140,9],[20,-154,15],[40,-128,6.5]].forEach(m=>{
+   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex,transparent:true,opacity:.32,depthWrite:false}));
+   sp.position.set(m[0],m[2],m[1]);sp.scale.set(46,9,1);g.add(sp);
+  });
+ })();
+ // layered hills behind the mountain + pines on the upper slopes
+ (function backdrop(){
+  const hillMat=new THREE.MeshStandardMaterial({color:0x39543c,roughness:1,flatShading:true});
+  const hillMat2=new THREE.MeshStandardMaterial({color:0x2c4634,roughness:1,flatShading:true});
+  [[-30,-235,120,62,hillMat2],[85,-245,140,74,hillMat],[160,-215,105,52,hillMat2],[-140,-215,110,55,hillMat]].forEach(hd=>{
+   const cone=new THREE.Mesh(new THREE.ConeGeometry(hd[2],hd[3],9),hd[4]);
+   cone.position.set(hd[0],hd[3]/2-4,hd[1]);cone.scale.z=0.55;cone.rotation.y=rand()*3;
+   g.add(cone);
+  });
+  const spots=[];let guard=0;
+  while(spots.length<110&&guard++<3000){
+   const x=rr(4,102),z=rr(-170,-118);
+   if(distToChuram(x,z)<8.5)continue;
+   if(groundY(x,z)<9)continue;
+   spots.push({x:x,z:z,s:rr(.8,1.6),r:rand()*6.28});
+  }
+  const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14,0.3,2.6,7),M.trunk,spots.length);
+  const crowns=new THREE.InstancedMesh(new THREE.ConeGeometry(1.7,5.2,8),M.leafDark,spots.length);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+        v=new THREE.Vector3(),sc=new THREE.Vector3(),col=new THREE.Color();
+  spots.forEach((sp,i)=>{
+   const gy=groundY(sp.x,sp.z)-0.1;
+   e.set(0,sp.r,0);q.setFromEuler(e);
+   v.set(sp.x,gy+1.3*sp.s,sp.z);sc.set(sp.s,sp.s,sp.s);m4.compose(v,q,sc);
+   trunks.setMatrixAt(i,m4);
+   v.set(sp.x,gy+(2.6+2.4)*sp.s,sp.z);m4.compose(v,q,sc);
+   crowns.setMatrixAt(i,m4);
+   crowns.setColorAt(i,col.setHSL(0.34+rand()*0.04,0.42,0.5+rand()*0.3));
+  });
+  crowns.castShadow=true;g.add(trunks,crowns);
+  registerDetail(trunks);registerDetail(crowns);
+ })();
 })();
 
 /* ---------- river + waterfall ---------- */
@@ -1006,7 +1301,7 @@ let waterfallTex,riverTex,poolTex;const mistSprites=[];
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));g.setIndex(idx);g.computeVertexNormals();
  riverTex=TEX.water.clone();riverTex.needsUpdate=true;
- const river=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:riverTex,color:0x9fd2e2,roughness:.06,metalness:0,envMapIntensity:1.7,transparent:true,opacity:.9}));
+ const river=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:riverTex,color:0x7fb8cc,roughness:.04,metalness:0,envMapIntensity:1.95,transparent:true,opacity:.9}));
  scene.add(river);
  // waterfall cliff
  const wf=new THREE.Group();const wx=LOC.waterfall.x,wz=LOC.waterfall.z,wy=groundY(wx,wz);
@@ -1033,7 +1328,7 @@ let waterfallTex,riverTex,poolTex;const mistSprites=[];
   sp.userData={baseY:sp.position.y,baseO:sm.opacity,ph:rand()*6.28,sc:sc};
   wf.add(sp);mistSprites.push(sp);
  }
- scene.add(wf);addCollider(wx,wz-4,6);
+ scene.add(wf);registerCull(wf,wx,wz,170);addCollider(wx,wz-4,6);
 })();
 
 /* ---------- vegetation (instanced, layered) ----------
@@ -1069,6 +1364,8 @@ const treeSpots=[];
  while(spots.length<460&&guard++<9000){
   const x=rr(-HALF+6,HALF-6),z=rr(-HALF+6,HALF-6);
   if(distToRoad(x,z)<7.5)continue;
+  if(distToChuram(x,z)<9.5)continue;                       // keep the hairpins clear
+  if(Math.hypot(x-46,z+116)<15)continue;                   // viewpoint clearing at spawn
   let bad=false;
   for(const k in LOC){const L=LOC[k];if(Math.hypot(x-L.x,z-L.z)<(k==='village'?30:k==='fields'?34:13)){bad=true;break;}}
   if(bad)continue;
@@ -1088,8 +1385,8 @@ const treeSpots=[];
   v.set(sp.x,gy,sp.z);sc.set(sp.s,sy,sp.s);
   m4.compose(v,q,sc);
   trunks.setMatrixAt(i,m4);can1.setMatrixAt(i,m4);can2.setMatrixAt(i,m4);can3.setMatrixAt(i,m4);
-  col.setHSL(0.32+rand()*0.05,0.42,0.62+rand()*0.3);can1.setColorAt(i,col);
-  col.setHSL(0.29+rand()*0.06,0.45,0.66+rand()*0.3);can2.setColorAt(i,col);
+  col.setHSL(0.30+rand()*0.07,0.46,0.5+rand()*0.42);can1.setColorAt(i,col);
+  col.setHSL(0.27+rand()*0.08,0.5,0.54+rand()*0.4);can2.setColorAt(i,col);
   col.setHSL(0.34+rand()*0.04,0.4,0.55+rand()*0.28);can3.setColorAt(i,col);
   for(let b=0;b<2;b++){
    const ba=sp.r+b*2.4+rr(-.5,.5);
@@ -1103,7 +1400,7 @@ const treeSpots=[];
  trunks.castShadow=can1.castShadow=can2.castShadow=true;
  trunks.receiveShadow=true;
  scene.add(trunks,branches,can1,can2,can3);
- registerDetail(can3);
+ [trunks,branches,can1,can2,can3].forEach(registerDetail);
  /* --- coconut palms: curved trunks, feather fronds, coconuts --- */
  const palmCurve=new THREE.QuadraticBezierCurve3(
   new THREE.Vector3(0,0,0),new THREE.Vector3(0.25,3.9,0),new THREE.Vector3(1.25,7.6,0));
@@ -1148,6 +1445,7 @@ const treeSpots=[];
  });
  pt.castShadow=true;
  scene.add(pt,pf,cocos);
+ [pt,pf,cocos].forEach(registerDetail);
  /* --- banana plants near homes, fields and forest edge --- */
  const bananaSpots=[];guard=0;
  while(bananaSpots.length<135&&guard++<4000){
@@ -1156,7 +1454,7 @@ const treeSpots=[];
   if(zone<0.45){x=rr(-10,150);z=rr(45,155);}
   else if(zone<0.75){x=rr(-135,-35);z=rr(-5,90);}
   else{x=rr(-120,120);z=rr(-130,-25);}
-  if(distToRoad(x,z)<5)continue;
+  if(distToRoad(x,z)<5||distToChuram(x,z)<7)continue;
   let bad=false;for(const k in LOC){if(Math.hypot(x-LOC[k].x,z-LOC[k].z)<9){bad=true;break;}}
   if(bad)continue;bananaSpots.push({x:x,z:z,s:rr(.8,1.35),r:rand()*6.28});
  }
@@ -1183,13 +1481,13 @@ const treeSpots=[];
  });
  stems.castShadow=true;
  scene.add(stems,bleaves);
- registerDetail(bleaves);
+ registerDetail(stems);registerDetail(bleaves);
  /* --- shrubs, ferns, rocks, grass --- */
  const bushGeo=displacedCanopy(0.9,0,3.3);bushGeo.scale(1,0.72,1);bushGeo.translate(0,0.52,0);
  const bushes=new THREE.InstancedMesh(bushGeo,M.leaf2,340);
  for(let i=0;i<340;i++){
   let x,z,tries=0;
-  do{x=rr(-HALF+4,HALF-4);z=rr(-HALF+4,HALF-4);}while(distToRoad(x,z)<5&&tries++<9);
+  do{x=rr(-HALF+4,HALF-4);z=rr(-HALF+4,HALF-4);}while((distToRoad(x,z)<5||distToChuram(x,z)<6)&&tries++<9);
   e.set(0,rand()*6.28,0);q.setFromEuler(e);
   const bs=rr(.6,1.9);v.set(x,groundY(x,z),z);sc.set(bs,bs*rr(.75,1.1),bs);
   m4.compose(v,q,sc);bushes.setMatrixAt(i,m4);
@@ -1203,7 +1501,7 @@ const treeSpots=[];
   if(i<400&&treeSpots.length){const t=treeSpots[Math.floor(rand()*treeSpots.length)];
    const a=rand()*6.28,d=rr(1.2,4.2);x=t.x+Math.cos(a)*d;z=t.z+Math.sin(a)*d;}
   else{x=rr(-HALF+4,HALF-4);z=rr(-HALF+4,HALF-4);}
-  if(distToRoad(x,z)<4.4){x+=7;}
+  if(distToRoad(x,z)<4.4||distToChuram(x,z)<5.5){x+=9;z+=6;}
   e.set(0,rand()*6.28,0);q.setFromEuler(e);
   const fs=rr(.7,1.6);v.set(x,groundY(x,z)-.03,z);sc.set(fs,fs,fs);
   m4.compose(v,q,sc);ferns.setMatrixAt(i,m4);
@@ -1213,18 +1511,19 @@ const treeSpots=[];
  const rockGeo=new THREE.DodecahedronGeometry(0.8,0);
  const rocks=new THREE.InstancedMesh(rockGeo,M.rock,170);
  for(let i=0;i<170;i++){
-  const x=rr(-HALF+4,HALF-4),z=rr(-HALF+4,HALF-4),rs=rr(.35,2.1);
+  let x=rr(-HALF+4,HALF-4),z=rr(-HALF+4,HALF-4);const rs=rr(.35,2.1);
+  if(distToChuram(x,z)<6){x+=10;z+=8;}
   e.set(rand()*3,rand()*3,rand()*3);q.setFromEuler(e);
   v.set(x,groundY(x,z)+0.15*rs,z);sc.set(rs,rs*rr(.55,1),rs);
   m4.compose(v,q,sc);rocks.setMatrixAt(i,m4);
   if(rs>1.15)addCollider(x,z,0.8*rs);
  }
- rocks.castShadow=rocks.receiveShadow=true;scene.add(rocks);
+ rocks.castShadow=rocks.receiveShadow=true;scene.add(rocks);registerDetail(rocks);
  const grassGeo=mergeCrossPlanes(1.05,0.95,0.1);
- const grass=new THREE.InstancedMesh(grassGeo,M.grassBlade,2000);
+ const grass=new THREE.InstancedMesh(grassGeo,M.grassBlade,1150);
  for(let i=0;i<1150;i++){
   let x=rr(-HALF+3,HALF-3),z=rr(-HALF+3,HALF-3);
-  if(distToRoad(x,z)<3.9)x+=6;
+  if(distToRoad(x,z)<3.9||distToChuram(x,z)<4.6)x+=8;
   e.set(rr(-.08,.08),rand()*6.28,rr(-.08,.08));q.setFromEuler(e);
   const gs=rr(.65,1.7);v.set(x,groundY(x,z)-.04,z);sc.set(gs,gs*rr(.8,1.35),gs);
   m4.compose(v,q,sc);grass.setMatrixAt(i,m4);
@@ -1301,8 +1600,8 @@ function makeHouse(x,z,rot,opts){
   for(let i=0;i<4;i++){const pl=box(1.5,0.22,0.06,M.woodDark,rr(-w/3,w/3),rr(.6,2.2),d/2+0.14,g);pl.rotation.z=rr(-.5,.5);}
   for(let i=0;i<5;i++){const vine=sph(rr(.5,1),M.palmLeaf,rr(-w/2,w/2),rr(.4,h),d/2+0.25,g);vine.scale.y=1.5;}
  }
- scene.add(g);
- addCollider(x,z,Math.max(w,d)*0.52);
+ scene.add(g);registerCull(g,x,z,165);
+ addBoxCollider(x,z,w/2+0.12,d/2+0.12,rot);   // solid house walls, corners included
  return g;
 }
 const lampLights=[];
@@ -1313,7 +1612,7 @@ function makeLamp(x,z,withLight){
  bulb.castShadow=false;
  if(withLight){const pl=new THREE.PointLight(0xffb85c,0,17,1.8);pl.position.y=3.6;g.add(pl);lampLights.push({light:pl,bulb:bulb.material});}
  else lampLights.push({light:null,bulb:bulb.material});
- scene.add(g);addCollider(x,z,0.3);return g;
+ scene.add(g);registerCull(g,x,z,130);addCollider(x,z,0.3);return g;
 }
 /* village (Kozhikode) */
 makeHouse(-88,44,0.4,{wall:M.wall,porch:true});
@@ -1402,7 +1701,7 @@ let carSmoke=[],carGroup=null,carHeadMat=null,carBeam=null,carLight=null;
  carLight.position.set(2.2,0.7,0);carLight.visible=false;g.add(carLight);
  carLight.target.position.set(20,-0.6,0);g.add(carLight.target);
  box(0.5,0.28,1.7,M.metal,2.2,0.18,0,g);box(0.5,0.28,1.7,M.metal,-2.2,0.18,0,g);
- scene.add(g);addCollider(x,z,2.6);
+ scene.add(g);registerCull(g,x,z,170);addBoxCollider(x,z,2.3,1.05,2.35);   // wreck body
  for(let i=0;i<10;i++){const s=sph(rr(.25,.5),new THREE.MeshStandardMaterial({color:0x9aa0a4,transparent:true,opacity:.4,roughness:1}),x+1.8,groundY(x,z)+1.6+i*0.35,z+0.6,scene);s.castShadow=false;carSmoke.push(s);}
 })();
 
@@ -1432,7 +1731,7 @@ let cursedObj,curseLight,ritualFlames=[];
   fl.scale.y=1.8;fl.castShadow=false;ritualFlames.push(fl);}
  // bones + skull
  sph(0.24,M.bone,3.4,0.2,1.8,g);sph(0.2,M.bone,-3.1,0.18,-2.2,g);
- scene.add(g);addCollider(x,z,1.6);
+ scene.add(g);registerCull(g,x,z,170);addCollider(x,z,1.6);
 })();
 
 /* ---------- cave ---------- */
@@ -1457,7 +1756,7 @@ let caveRecord;
   c.fillStyle='#8e2620';c.beginPath();c.arc(w/2,26,12,0,7);c.fill();});
  const glyph=new THREE.Mesh(new THREE.PlaneGeometry(0.95,1.35),new THREE.MeshStandardMaterial({map:glyphTex,roughness:.9}));
  glyph.position.set(1.72,0.78,1.8);glyph.rotation.y=0.5;g.add(glyph);
- scene.add(g);addCollider(x,z-1,3.4);
+ scene.add(g);registerCull(g,x,z,170);addCollider(x,z-1,3.4);
 })();
 
 /* ---------- shelter (buildable) ---------- */
@@ -1465,6 +1764,27 @@ const shelterGroup=new THREE.Group();
 let shelterLevel=0;
 function buildShelterVisual(){
  while(shelterGroup.children.length)shelterGroup.remove(shelterGroup.children[0]);
+ removeCollidersByTag('shelter');
+ (function shelterColliders(){
+  const cx=LOC.shelter.x,cz=LOC.shelter.z,rot=0.55,cs=Math.cos(rot),sn=Math.sin(rot);
+  const W=(lx,lz)=>[cx+lx*cs+lz*sn,cz-lx*sn+lz*cs];
+  if(shelterLevel===0){
+   [[-2.4,-2],[2.4,-2],[-2.4,2],[2.4,2]].forEach(p=>{const w=W(p[0],p[1]);addCollider(w[0],w[1],0.22,{tag:'shelter'});});
+   return;
+  }
+  const wall=(lx,lz,hw,hd,enemyOnly)=>{const w=W(lx,lz);addBoxCollider(w[0],w[1],hw,hd,rot,{tag:'shelter',enemyOnly:!!enemyOnly});};
+  wall(0,-2.2,2.7,0.22);            // back wall
+  wall(-2.6,0,0.22,2.4);            // left wall
+  wall(2.6,0,0.22,2.4);             // right wall
+  wall(-1.65,2.2,1.0,0.22);         // front wall left of door
+  wall(1.65,2.2,1.0,0.22);          // front wall right of door
+  wall(0,2.24,0.68,0.24,true);      // door: player slips in/out, enemies cannot
+  if(shelterLevel>=3){              // barricade line (gap at door for player)
+   const a=W(-2.6,3.15),b=W(-0.75,3.15),c=W(0.75,3.15),d=W(2.6,3.15);
+   addSegCollider(a[0],a[1],b[0],b[1],0.3,{tag:'shelter'});
+   addSegCollider(c[0],c[1],d[0],d[1],0.3,{tag:'shelter'});
+  }
+ })();
  const x=LOC.shelter.x,z=LOC.shelter.z;
  shelterGroup.position.set(x,groundY(x,z),z);shelterGroup.rotation.y=0.55;
  if(shelterLevel===0){ // ruined frame
@@ -1597,9 +1917,21 @@ const valleyMist=[];
  fireflies=new THREE.Points(fg,new THREE.PointsMaterial({map:sprite,color:0xffe9a0,size:0.55,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending}));
  scene.add(fireflies);
  const rn=1100,rarr=new Float32Array(rn*3);
- for(let i=0;i<rn;i++){rarr[i*3]=rr(-45,45);rarr[i*3+1]=rr(0,34);rarr[i*3+2]=rr(-45,45);}
+ for(let i=0;i<rn;i++){rarr[i*3]=rr(-26,26);rarr[i*3+1]=rr(0,30);rarr[i*3+2]=rr(-26,26);}
  const rg=new THREE.BufferGeometry();rg.setAttribute('position',new THREE.BufferAttribute(rarr,3));
- rainMat=new THREE.PointsMaterial({color:0xbcd6e8,size:0.16,transparent:true,opacity:0,depthWrite:false});
+ /* Rain streak sprite: bright elongated drops. (Before v1.3 opacity was
+    0 and size 0.16 — literally invisible.) Large size/opacity so drops
+    read clearly at Balanced/Low on Android; only count scales. */
+ const rainTex=canvasTex(32,64,(c,w,h)=>{
+  c.clearRect(0,0,w,h);
+  const gr=c.createLinearGradient(0,0,0,h);
+  gr.addColorStop(0,'rgba(220,238,255,0)');
+  gr.addColorStop(0.35,'rgba(225,242,255,.95)');
+  gr.addColorStop(0.8,'rgba(200,228,255,.9)');
+  gr.addColorStop(1,'rgba(200,228,255,0)');
+  c.fillStyle=gr;c.fillRect(w/2-2.2,2,4.4,h-4);
+ });
+ rainMat=new THREE.PointsMaterial({map:rainTex,color:0xd8ecff,size:0.62,transparent:true,opacity:0.85,depthWrite:false,sizeAttenuation:true});
  rainPts=new THREE.Points(rg,rainMat);rainPts.visible=false;scene.add(rainPts);
 })();
 /* drifting clouds/mist, flowing water, waterfall foam — runs in every state */
@@ -1789,7 +2121,7 @@ function setWeaponVisual(kind){
  hand.add(weaponMesh);
 }
 /* flashlight */
-const flashlight=new THREE.SpotLight(0xfff0d0,0,42,0.52,0.45,1.1);
+const flashlight=new THREE.SpotLight(0xffe9c4,0,46,0.5,0.62,1.25);   // warmer, softer falloff
 scene.add(flashlight);scene.add(flashlight.target);
 const playerBeam=new THREE.Mesh(new THREE.ConeGeometry(1.9,8.6,18,1,true),
  new THREE.MeshBasicMaterial({color:0xfff0d0,transparent:true,opacity:0.075,depthWrite:false,
@@ -1937,14 +2269,14 @@ function addNPC(name,x,z,rot,opts,lines){
  const npc={name:name,mesh:mesh,x:x,z:z,rot:rot,lines:lines,phase:rand()*6};
  npcs.push(npc);return npc;
 }
-addNPC('Ravi — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
+addNPC('Sabith — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xd8cfb8,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x7d5a34,roughness:.9}),beard:true,bareLegs:true,sandal:true,sleeveSkin:true,mundu:true},
  null);
 addNPC('Old Mariamma',-84,40.5,1.2,
  {top:new THREE.MeshStandardMaterial({map:TEX.sari,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x8e6b3a,roughness:.9}),longHair:true,bareLegs:true,sandal:true,sleeveSkin:true,skirt:true},null);
 addNPC('Forest Guard Suresh',-44,27,2.9,
  {top:new THREE.MeshStandardMaterial({color:0x4a5d3a,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x3d4a32,roughness:.9}),cap:0x4a5d3a,beard:true},null);
-addNPC('Farmer Balan',70,99,-0.8,
+addNPC('Farmer Bilal',70,99,-0.8,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x9c4a32,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.9}),bareLegs:true,sandal:true,sleeveSkin:true,mundu:true,moustache:true},null);
 
 /* ---------- collectible resources ---------- */
@@ -1999,7 +2331,7 @@ function spawnPickup(type,x,z,amount){
  const types=['wood','wood','stone','food','water','cloth','metal','rope','nails','battery','medicine'];
  for(let i=0;i<46;i++){
   const x=rr(-140,140),z=rr(-150,150);
-  if(distToRoad(x,z)<4)continue;
+  if(distToRoad(x,z)<4||distToChuram(x,z)<5)continue;
   spawnPickup(types[Math.floor(rand()*types.length)],x,z,rand()<0.3?2:1);
  }
 })();
@@ -2035,7 +2367,7 @@ const AudioSys={
  },
  init(){if(this.ctx){if(this.ctx.state!=='running'){const pr=this.ctx.resume();if(pr&&pr.catch)pr.catch(()=>{});}return;}
   try{
-   this.ctx=new (window.AudioContext||window.webkitAudioContext)();
+   this.ctx=new (window.AudioContext||window.webkitAudioContext)(/Android/i.test(navigator.userAgent||'')?{latencyHint:'playback'}:undefined);
    this.ctx.addEventListener('statechange',()=>{this._onRunning();});
    this.master=this.ctx.createGain();this.master.gain.value=this.enabled?1:0;
    const comp=this.ctx.createDynamicsCompressor();
@@ -2055,7 +2387,7 @@ const AudioSys={
    const rbuf=this.ctx.createBuffer(1,len,this.ctx.sampleRate),rd=rbuf.getChannelData(0);
    for(let i=0;i<len;i++)rd[i]=Math.random()*2-1;
    const rsrc=this.ctx.createBufferSource();rsrc.buffer=rbuf;rsrc.loop=true;
-   const rf=this.ctx.createBiquadFilter();rf.type='bandpass';rf.frequency.value=2600;rf.Q.value=0.4;
+   const rf=this.ctx.createBiquadFilter();rf.type='bandpass';rf.frequency.value=1650;rf.Q.value=0.35;   // softer, less hiss
    this.rainGain=this.ctx.createGain();this.rainGain.gain.value=0;
    rsrc.connect(rf);rf.connect(this.rainGain);this.rainGain.connect(this.master);rsrc.start();
   }catch(e){}
@@ -2167,21 +2499,36 @@ const AudioSys={
   M.gain=ctx.createGain();M.gain.gain.value=0;
   M.gain.connect(this.master);
   M.gain.gain.linearRampToValueAtTime(this.musicLevel(),ctx.currentTime+2.8);
-  // generated impulse reverb
-  const verbLen=Math.floor(ctx.sampleRate*4.2);
-  const verbBuf=ctx.createBuffer(2,verbLen,ctx.sampleRate);
-  for(let ch=0;ch<2;ch++){const d=verbBuf.getChannelData(ch);
-   for(let i=0;i<verbLen;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/verbLen,2.6);}
-  M.verb=ctx.createConvolver();M.verb.buffer=verbBuf;
+  // Reverb: a 4.2s stereo convolver is the single most expensive node
+  // here and chokes Android WebView audio (menu music hanging/stutter).
+  // Android gets a cheap feedback-delay echo with the same send interface;
+  // other platforms keep the generated impulse reverb.
   const verbGain=ctx.createGain();verbGain.gain.value=0.85;
-  M.verb.connect(verbGain);verbGain.connect(M.gain);
+  verbGain.connect(M.gain);
+  if(/Android/i.test(navigator.userAgent||'')){
+   M.verb=ctx.createGain();M.verb.gain.value=0.9;
+   const echo=ctx.createDelay(1);echo.delayTime.value=0.34;
+   const echoFilter=ctx.createBiquadFilter();echoFilter.type='lowpass';echoFilter.frequency.value=1400;
+   const echoFb=ctx.createGain();echoFb.gain.value=0.38;
+   M.verb.connect(echo);echo.connect(echoFilter);
+   echoFilter.connect(echoFb);echoFb.connect(echo);
+   echoFilter.connect(verbGain);
+   M.nodes.push(echo,echoFilter,echoFb);
+  }else{
+   const verbLen=Math.floor(ctx.sampleRate*4.2);
+   const verbBuf=ctx.createBuffer(2,verbLen,ctx.sampleRate);
+   for(let ch=0;ch<2;ch++){const d=verbBuf.getChannelData(ch);
+    for(let i=0;i<verbLen;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/verbLen,2.6);}
+   M.verb=ctx.createConvolver();M.verb.buffer=verbBuf;
+   M.verb.connect(verbGain);
+  }
   const track=n=>{M.nodes.push(n);return n;};
   // sub drone: D1/D2/A1 through a dark lowpass, breathing slowly
   const droneFilter=track(ctx.createBiquadFilter());
   droneFilter.type='lowpass';droneFilter.frequency.value=230;
   const droneGain=track(ctx.createGain());droneGain.gain.value=0.24;
   droneFilter.connect(droneGain);droneGain.connect(M.gain);
-  [[36.71,'sine',0.5],[73.42,'sine',0.34],[55,'triangle',0.2],[110,'sine',0.1]].forEach(cfg=>{
+  (/Android/i.test(navigator.userAgent||'')?[[36.71,'sine',0.5],[73.42,'sine',0.34]]:[[36.71,'sine',0.5],[73.42,'sine',0.34],[55,'triangle',0.2],[110,'sine',0.1]]).forEach(cfg=>{
    const o=track(ctx.createOscillator());o.type=cfg[1];o.frequency.value=cfg[0];
    const og=track(ctx.createGain());og.gain.value=cfg[2];
    o.connect(og);og.connect(droneFilter);o.start();
@@ -2194,7 +2541,7 @@ const AudioSys={
   stringFilter.type='lowpass';stringFilter.frequency.value=640;stringFilter.Q.value=0.6;
   const stringGain=track(ctx.createGain());stringGain.gain.value=0.065;
   stringFilter.connect(stringGain);stringGain.connect(M.gain);stringGain.connect(M.verb);
-  [[146.83,-6],[155.56,5],[220,-4],[293.66,7]].forEach(cfg=>{
+  (/Android/i.test(navigator.userAgent||'')?[[146.83,-6],[155.56,5]]:[[146.83,-6],[155.56,5],[220,-4],[293.66,7]]).forEach(cfg=>{
    const o=track(ctx.createOscillator());o.type='sawtooth';
    o.frequency.value=cfg[0];o.detune.value=cfg[1];
    const og=track(ctx.createGain());og.gain.value=0.24;
@@ -2222,7 +2569,7 @@ const AudioSys={
   const ctx=this.ctx,M=this.music,beat=1.154;
   const note=(freq,t,vol,dur)=>{
    // detuned music-box / broken piano tone into the reverb
-   [1,2.001,3.98].forEach((mult,i)=>{
+   (/Android/i.test(navigator.userAgent||'')?[1,2.001]:[1,2.001,3.98]).forEach((mult,i)=>{
     const o=ctx.createOscillator();o.type=i?'sine':'triangle';
     o.frequency.value=freq*mult;o.detune.value=i?4:-3;
     const g=ctx.createGain();
@@ -2246,7 +2593,7 @@ const AudioSys={
    });
   };
   const bell=(t)=>{
-   [[73.42,0.4],[146.8,0.3],[219.5,0.18],[294.6,0.1]].forEach(cfg=>{
+   (/Android/i.test(navigator.userAgent||'')?[[73.42,0.4],[146.8,0.3]]:[[73.42,0.4],[146.8,0.3],[219.5,0.18],[294.6,0.1]]).forEach(cfg=>{
     const o=ctx.createOscillator();o.type='sine';o.frequency.value=cfg[0];
     const g=ctx.createGain();
     g.gain.setValueAtTime(0,t);
@@ -2344,11 +2691,11 @@ const G={
    return 'high';
  }catch(e){return 'high';}})(),
  musicOn:true, musicVolume:0.7, narrationOn:true, voiceVolume:0.95,
- camYaw:2.5, camPitch:0.34, camDist:8.5, shake:0, hitstop:0,
+ camYaw:-0.35, camPitch:0.34, camDist:8.5, shake:0, hitstop:0,
  spawnTimer:8, ambientTimer:3, thunderTimer:20, stepTimer:0, menuAngle:0
 };
 const P={
- x:42,z:-112,y:0,vy:0,heading:2.4,speedNorm:0,phase:0,
+ x:42,z:-112,y:0,vy:0,heading:2.75,speedNorm:0,phase:0,
  hp:100,maxHp:100,stamina:100,hunger:100,thirst:100,battery:100,
  crouch:false,sprinting:false,flashlight:false,weapon:'fists',owned:{fists:true},
  attackCd:0,attackT:9,collectT:9,hurtT:0,dead:false,
@@ -2409,7 +2756,7 @@ const MISSIONS=[
  {title:'4 · The First Night',text:()=>'Collect wood for shelter walls ('+Math.min(P.inv.wood,5)+'/5). Glowing rings mark supplies.',target:()=>nearestPickupTarget('wood')||LOC.shelter},
  {title:'4 · The First Night',text:()=>'Build the shelter — stand at the frame and press USE.',target:()=>LOC.shelter},
  {title:'4 · The First Night',text:()=>'Rest at your shelter. Survive whatever knocks.',target:()=>LOC.shelter},
- {title:'5 · The Abandoned Village',text:()=>'Ask Ravi at the tea shop about the curse. Follow the road west.',target:()=>LOC.tea},
+ {title:'5 · The Abandoned Village',text:()=>'Ask Sabith at the tea shop about the curse. Follow the road west.',target:()=>LOC.tea},
  {title:'6 · The Old Records',text:()=>'Search the abandoned village for the missing diary.',target:()=>({x:LOC.oldVillage.x+3.2,z:LOC.oldVillage.z+3.6})},
  {title:'7 · The Hidden Cave',text:()=>'Find the carved record inside the hidden cave, east in the deep forest.',target:()=>LOC.cave},
  {title:'8 · The Ritual',text:()=>'Return the cursed object to the ritual altar.',target:()=>LOC.ritual},
@@ -2424,6 +2771,7 @@ function nearestPickupTarget(type){
 }
 function setMission(n){
  G.mission=n;updateMissionHUD();
+ if(G.state==='playing'||G.state==='dialogue')writeSave(false);
 }
 function updateMissionHUD(){
  const m=MISSIONS[G.mission];if(!m)return;
@@ -2578,15 +2926,15 @@ function firstNightEvent(){
 }
 function talkNPC(n){
  const m=G.mission;
- if(n.name.indexOf('Ravi')===0){
+ if(n.name.indexOf('Sabith')===0){
   if(m===7){
-   showDialogue('Ravi — Tea Shop Owner',['“You came down the Churam road? At night?? Sit. Drink. Your hands are shaking.”',
+   showDialogue('Sabith — Tea Shop Owner',['“You came down the Churam road? At night?? Sit. Drink. Your hands are shaking.”',
     '“Listen… people here do not say her name after dark. Long ago a ritual was done in the stone circle. They buried the idol to keep the curse asleep.”',
     '“An old diary in the abandoned village — north-west of here — tells the rest. Take food. And whatever you picked up in that forest… do not keep it.”'],
-    ()=>{P.inv.food+=2;P.inv.water+=2;toast('+2 Food · +2 Water','Ravi refuses payment.');setMission(8);});
+    ()=>{P.inv.food+=2;P.inv.water+=2;toast('+2 Food · +2 Water','Sabith refuses payment.');setMission(8);});
    return;
   }
-  showDialogue('Ravi — Tea Shop Owner',[m<7?'“Churam road is closed, friend. Landslide, they say. Strange, no rain…”':'“You are still alive. Good. Tea?”',
+  showDialogue('Sabith — Tea Shop Owner',[m<7?'“Churam road is closed, friend. Landslide, they say. Strange, no rain…”':'“You are still alive. Good. Tea?”',
    '“Rule of this village: after dark, if someone calls your name from the trees — it is not someone.”']);
   return;
  }
@@ -2600,7 +2948,7 @@ function talkNPC(n){
    '“Crouch and stay dark and they lose you. Sprint and they hear you from the ridge. Remember that.”']);
   return;
  }
- showDialogue('Farmer Balan',['“Coconut, banana, paddy — Malappuram side is peaceful. Mostly.”',
+ showDialogue('Farmer Bilal',['“Coconut, banana, paddy — Malappuram side is peaceful. Mostly.”',
   '“Mostly. Last week something stood in my field all night. It never moved. In the morning, only footprints. Backwards.”']);
 }
 function readDiary(){
@@ -2648,7 +2996,10 @@ function finishEnding(kind){
 document.querySelectorAll('[data-ending]').forEach(b=>b.addEventListener('click',()=>finishEnding(b.dataset.ending)));
 
 /* ================= vitals / inventory UI ================= */
+let _vitalsKey='';
 function updateVitals(){
+ const key=Math.round(P.hp)+'|'+Math.round(P.stamina)+'|'+Math.round(P.hunger)+'|'+Math.round(P.thirst)+'|'+P.weapon+'|'+(P.flashlight?Math.round(P.battery):-1);
+ if(key===_vitalsKey)return;_vitalsKey=key;
  $('hpFill').style.width=clamp(P.hp/P.maxHp*100,0,100)+'%';
  $('stFill').style.width=clamp(P.stamina,0,100)+'%';
  $('huFill').style.width=clamp(P.hunger,0,100)+'%';
@@ -2795,7 +3146,7 @@ bindBtn('btnAtk',doAttack);bindBtn('btnJump',doJump);bindBtn('btnUse',doInteract
 bindBtn('btnRun',toggleRun);bindBtn('btnCrouch',toggleCrouch);bindBtn('btnTorch',toggleTorch);
 $('btnMap').addEventListener('click',()=>{AudioSys.init();openMap();});
 $('btnInv').addEventListener('click',()=>{AudioSys.init();openInventory();});
-$('btnPause').addEventListener('click',()=>{AudioSys.init();openOverlay('pauseOverlay');});
+$('btnPause').addEventListener('click',()=>{AudioSys.init();writeSave(false);openOverlay('pauseOverlay');});
 function toggleRun(){if(G.state!=='playing')return;P.sprinting=!P.sprinting;if(P.sprinting)P.crouch=false;syncToggles();}
 function toggleCrouch(){if(G.state!=='playing')return;P.crouch=!P.crouch;if(P.crouch)P.sprinting=false;syncToggles();}
 function toggleTorch(){
@@ -2841,11 +3192,11 @@ function openInventory(){if(G.state!=='playing'&&G.state!=='overlay')return;rend
 const SKY_STOPS=[
  {h:0,sky:0x070d18,fog:0x0a1210,hemi:0.16,sun:0,near:16,far:95},
  {h:4.8,sky:0x0a1220,fog:0x0c1614,hemi:0.18,sun:0,near:17,far:100},
- {h:6,sky:0xeab27e,fog:0xcdb08c,hemi:0.72,sun:1.0,near:38,far:180},
+ {h:6,sky:0xf0b47e,fog:0xd8b98f,hemi:0.74,sun:1.1,near:38,far:185},
  {h:7.6,sky:0xa8cdd8,fog:0xaecabd,hemi:0.92,sun:2.2,near:55,far:240},
- {h:12,sky:0x8fc3dd,fog:0xa8c8c0,hemi:1.0,sun:2.6,near:60,far:255},
+ {h:12,sky:0x86bcd8,fog:0x9fc4b8,hemi:1.02,sun:2.7,near:60,far:260},
  {h:16.6,sky:0x9fc0cf,fog:0xa9bda6,hemi:0.9,sun:2.1,near:52,far:230},
- {h:18,sky:0xe07b45,fog:0xb98a68,hemi:0.5,sun:0.75,near:36,far:165},
+ {h:18,sky:0xe87f42,fog:0xc08a5e,hemi:0.52,sun:0.85,near:36,far:170},
  {h:19.2,sky:0x101a2c,fog:0x0d1714,hemi:0.2,sun:0,near:18,far:105},
  {h:24,sky:0x070d18,fog:0x0a1210,hemi:0.16,sun:0,near:16,far:95}
 ];
@@ -2904,26 +3255,87 @@ function updateDayNight(){
   l.bulb.emissiveIntensity=lampsOn?2.2:0.05;
  }
  for(const wm of windowMats)wm.emissiveIntensity=lampsOn?1.25:0;
- flashlight.intensity=SOFT_GL?0:((P.flashlight||G.state==='menu')?165:0);
+ flashlight.visible=!SOFT_GL&&(P.flashlight||G.state==='menu');
+ flashlight.intensity=flashlight.visible?165:0;
  playerBeam.visible=P.flashlight||G.state==='menu';
  playerBeam.material.opacity=G.state==='menu'?0.15:0.075;
- renderer.toneMappingExposure=lerp(0.94,1.16,dayF);
+ renderer.toneMappingExposure=lerp(0.96,1.22,dayF);
  // clock HUD
  let hh=Math.floor(t),mm=Math.floor((t-hh)*60);
  const ap=hh>=12?'PM':'AM';let h12=hh%12;if(h12===0)h12=12;
- $('clockTime').textContent=h12+':'+(mm<10?'0':'')+mm+' '+ap;
+ const clockTxt=h12+':'+(mm<10?'0':'')+mm+' '+ap;
+ if(clockTxt!==updateDayNight._ct){updateDayNight._ct=clockTxt;$('clockTime').textContent=clockTxt;}
  const phase=t<5.6?'Deep Night':t<7?'Dawn':t<11?'Morning':t<15?'Midday':t<17.6?'Afternoon':t<19?'Dusk':'Night';
- $('clockPhase').textContent='Day '+G.day+' · '+phase+(G.weather==='rain'?' · 🌧️ Rain':'');
+ const phaseTxt='Day '+G.day+' · '+phase+(G.weather==='rain'?' · 🌧️ Rain':'');
+ if(phaseTxt!==updateDayNight._cp){updateDayNight._cp=phaseTxt;$('clockPhase').textContent=phaseTxt;}
 }
 
 /* ================= update: player ================= */
-function collide(x,z,r){
+function collide(x,z,r,enemy){
  x=clamp(x,-HALF+4,HALF-4);z=clamp(z,-HALF+4,HALF-4);
- for(const c of colliders){
-  const dx=x-c.x,dz=z-c.z,d2=dx*dx+dz*dz,rr2=c.r+r;
-  if(d2<rr2*rr2&&d2>0.0001){const d=Math.sqrt(d2);x=c.x+dx/d*rr2;z=c.z+dz/d*rr2;}
+ for(let pass=0;pass<2;pass++){
+  for(const c of colliders){
+   if(c.enemyOnly&&!enemy)continue;
+   const dx=x-c.x,dz=z-c.z,rr2=c.r+r;
+   if(dx>rr2||dx<-rr2||dz>rr2||dz<-rr2)continue;
+   const d2=dx*dx+dz*dz;
+   if(d2<rr2*rr2){
+    if(d2>0.0001){const d=Math.sqrt(d2);x=c.x+dx/d*rr2;z=c.z+dz/d*rr2;}
+    else x=c.x+rr2;
+   }
+  }
+  for(const b of boxColliders){
+   if(b.enemyOnly&&!enemy)continue;
+   const dx=x-b.x,dz=z-b.z,reach=b.hw+b.hd+r;
+   if(dx>reach||dx<-reach||dz>reach||dz<-reach)continue;
+   let lx=dx*b.cos-dz*b.sin, lz=dx*b.sin+dz*b.cos;
+   const qx=clamp(lx,-b.hw,b.hw),qz=clamp(lz,-b.hd,b.hd);
+   let ddx=lx-qx,ddz=lz-qz;const d2=ddx*ddx+ddz*ddz;
+   if(d2>r*r)continue;
+   if(d2>0.000001){
+    const d=Math.sqrt(d2);lx=qx+ddx/d*r;lz=qz+ddz/d*r;
+   }else{
+    // centre inside the box: push out through the nearest face
+    const px=b.hw-Math.abs(lx),pz=b.hd-Math.abs(lz);
+    if(px<pz)lx=(lx>=0?1:-1)*(b.hw+r);else lz=(lz>=0?1:-1)*(b.hd+r);
+   }
+   x=b.x+lx*b.cos+lz*b.sin; z=b.z-lx*b.sin+lz*b.cos;
+  }
+  for(const s of segColliders){
+   if(s.enemyOnly&&!enemy)continue;
+   const dx=s.bx-s.ax,dz=s.bz-s.az,l2=dx*dx+dz*dz||1;
+   let t=((x-s.ax)*dx+(z-s.az)*dz)/l2;t=t<0?0:t>1?1:t;
+   const px=s.ax+dx*t,pz=s.az+dz*t;
+   let ddx=x-px,ddz=z-pz;const rr2=s.r+r,d2=ddx*ddx+ddz*ddz;
+   if(d2<rr2*rr2){
+    if(d2>0.000001){const d=Math.sqrt(d2);x=px+ddx/d*rr2;z=pz+ddz/d*rr2;}
+    else{x=px+rr2;z=pz;}
+   }
+  }
  }
  return {x:x,z:z};
+}
+/* Stepped movement: substeps prevent tunnelling at sprint speed, and a
+   slope limit stops climbing retaining walls/cliffs while ramps and
+   hillsides stay walkable. Axis-separated fallback gives wall sliding. */
+function moveActor(x,z,dx,dz,r,enemy,slopeLimit){
+ const dist=Math.hypot(dx,dz);
+ const steps=Math.max(1,Math.ceil(dist/0.22));
+ let cx=x,cz=z;
+ for(let i=0;i<steps;i++){
+  const sx=dx/steps,sz=dz/steps;
+  const tries=[[cx+sx,cz+sz],[cx+sx,cz],[cx,cz+sz]];
+  let moved=false;
+  for(const t of tries){
+   const np=collide(t[0],t[1],r,enemy);
+   if(slopeLimit&&groundY(np.x,np.z)-groundY(cx,cz)>0.42)continue;
+   if(Math.abs(np.x-cx)>0.0001||Math.abs(np.z-cz)>0.0001||t===tries[2]){
+    cx=np.x;cz=np.z;moved=true;break;
+   }
+  }
+  if(!moved)break;
+ }
+ return {x:cx,z:cz};
 }
 function updatePlayer(dt){
  let ix=joy.x,iy=joy.y;
@@ -2946,7 +3358,8 @@ function updatePlayer(dt){
   while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
   P.heading+=dh*Math.min(1,dt*11);
   const step=speed*dt*Math.min(1,il+0.25);
-  const np=collide(P.x+mx*step,P.z+mz*step,0.45);
+  const airborne=P.y>groundY(P.x,P.z)+0.35;
+  const np=moveActor(P.x,P.z,mx*step,mz*step,0.45,false,!airborne);
   P.x=np.x;P.z=np.z;
   P.speedNorm=lerp(P.speedNorm,speed/4.6,dt*8);
   P.phase+=dt*speed*1.85;
@@ -3046,12 +3459,12 @@ function updateEnemies(dt){
    const ddx=tx-e.x,ddz=tz-e.z,dd=Math.hypot(ddx,ddz);
    const stopAt=e.state==='chase'?e.def.range*0.82:0.6;
    if(dd>stopAt){
-    let nx=e.x+ddx/dd*spd*dt,nz=e.z+ddz/dd*spd*dt;
+    let mvx=ddx/dd*spd*dt,mvz=ddz/dd*spd*dt;
     if(playerInShelter&&!e.scripted){
-     const sd=Math.hypot(nx-LOC.shelter.x,nz-LOC.shelter.z);
-     if(sd<4.6){nx=e.x;nz=e.z;}
+     const sd=Math.hypot(e.x+mvx-LOC.shelter.x,e.z+mvz-LOC.shelter.z);
+     if(sd<4.6){mvx=0;mvz=0;}
     }
-    const cp=collide(nx,nz,e.type==='guardian'?0.9:0.45);
+    const cp=moveActor(e.x,e.z,mvx,mvz,e.type==='guardian'?0.9:0.45,true,true);
     e.x=cp.x;e.z=cp.z;movingNow=true;
    }
    const targetHeading=Math.atan2(ddx,ddz);
@@ -3096,9 +3509,26 @@ function updateEnemies(dt){
 }
 
 /* ================= spawns / weather / ambience ================= */
+let _cullTimer=0;
 function updateWorld(dt){
+ _cullTimer-=dt;
+ if(_cullTimer<=0){
+  _cullTimer=0.3;
+  for(const c of cullables){
+   const dx=c.x-P.x,dz=c.z-P.z;
+   c.obj.visible=(dx*dx+dz*dz)<c.r*c.r;
+  }
+  // point lights far away still cost every fragment; gate them (with the
+  // cull check, not per frame) so only nearby lights are in the shader
+  if(typeof curseLight!=='undefined'&&curseLight)
+   curseLight.visible=Math.hypot(LOC.ritual.x-P.x,LOC.ritual.z-P.z)<70;
+  if(typeof diaryMesh!=='undefined'&&diaryMesh)
+   diaryMesh.visible=Math.hypot(LOC.oldVillage.x-P.x,LOC.oldVillage.z-P.z)<90;
+ }
  // time: full cycle 12 real minutes
  if(G.state==='playing'||G.state==='dialogue')G.time+=dt*(24/720);
+ // autosave every ~12s of play (cheap JSON, never per frame)
+ if(G.state==='playing'&&!P.dead){_saveTimer-=dt;if(_saveTimer<=0){_saveTimer=12;writeSave(false);}}
  if(G.time>=24){G.time-=24;G.day++;toast('🌅 Day '+G.day,'You are still alive.');}
  // weather
  G.weatherTimer-=dt;
@@ -3109,11 +3539,21 @@ function updateWorld(dt){
  }
  const raining=G.weather==='rain';
  rainPts.visible=raining;
- if(AudioSys.rainGain)AudioSys.rainGain.gain.value=raining?0.14:0;
+ if(AudioSys.rainGain&&AudioSys._rainOn!==raining){
+   AudioSys._rainOn=raining;
+   const rt=AudioSys.ctx?AudioSys.ctx.currentTime:0;
+   AudioSys.rainGain.gain.setTargetAtTime(raining?0.045:0,rt,0.9);   // ~-10dB vs before: background only
+  }
  if(raining){
   rainPts.position.set(P.x,P.y,P.z);
   const pos=rainPts.geometry.attributes.position;
-  for(let i=0;i<pos.count;i++){let y=pos.getY(i)-dt*26;if(y<0)y=34;pos.setY(i,y);}
+  const rainN=Math.min(pos.count,rainPts.geometry.drawRange.count===Infinity?pos.count:rainPts.geometry.drawRange.count);
+  for(let i=0;i<rainN;i++){
+   let y=pos.getY(i)-dt*24;let x=pos.getX(i)+dt*3.2;   // fall + wind slant
+   if(y<0){y=30;x=rr(-26,26);}
+   if(x>27)x=-27;
+   pos.setY(i,y);pos.setX(i,x);
+  }
   pos.needsUpdate=true;
   G.thunderTimer-=dt;
   if(G.thunderTimer<=0){G.thunderTimer=rr(9,26);AudioSys.thunder();
@@ -3225,19 +3665,24 @@ function updateWorld(dt){
   beacon.position.set(target.x,groundY(target.x,target.z)+13,target.z);
   beaconRing.position.set(target.x,groundY(target.x,target.z)+0.5,target.z);
   beaconRing.scale.setScalar(1+Math.sin(t*3)*0.16);
-  $('missionDist').textContent='◆ '+Math.round(d)+' m';
- }else{beacon.visible=beaconRing.visible=false;$('missionDist').textContent='';}
+  const mdTxt='◆ '+Math.round(d)+' m';
+  if(mdTxt!==updateWorld._md){updateWorld._md=mdTxt;$('missionDist').textContent=mdTxt;}
+ }else{beacon.visible=beaconRing.visible=false;if(updateWorld._md){updateWorld._md='';$('missionDist').textContent='';}}
  // interact prompt
  if(G.state==='playing'){
   currentInteract=nearestInteract();
   const pr=$('prompt');
-  if(currentInteract){pr.innerHTML='<b>USE</b> · '+currentInteract.label;pr.classList.remove('hidden');}
-  else pr.classList.add('hidden');
+  if(currentInteract){
+   if(updateWorld._pr!==currentInteract.label){updateWorld._pr=currentInteract.label;
+    pr.innerHTML='<b>USE</b> · '+currentInteract.label;}
+   pr.classList.remove('hidden');
+  }else{updateWorld._pr=null;pr.classList.add('hidden');}
  }else{$('prompt').classList.add('hidden');currentInteract=null;}
  // compass
  const dirs=['N','NE','E','SE','S','SW','W','NW'];
  let headingDeg=((Math.atan2(-Math.sin(G.camYaw),Math.cos(G.camYaw))*180/Math.PI)+360)%360;
- $('compass').textContent='· '+dirs[Math.round(headingDeg/45)%8]+' ·';
+ const compTxt='· '+dirs[Math.round(headingDeg/45)%8]+' ·';
+ if(compTxt!==updateWorld._comp){updateWorld._comp=compTxt;$('compass').textContent=compTxt;}
 }
 
 /* ================= camera ================= */
@@ -3246,10 +3691,10 @@ function updateCamera(dt){
  if(G.state==='menu'){
   G.menuAngle+=dt*(reducedMotion?0.006:0.022);
   const sway=Math.sin(G.menuAngle*2.2)*0.16;
-  const baseAng=2.62+sway,dist=9.8-Math.sin(G.menuAngle)*1.1;
+  const baseAng=-0.35+sway,dist=10.5-Math.sin(G.menuAngle)*1.1;
   const cx=P.x+Math.sin(baseAng)*dist,cz=P.z+Math.cos(baseAng)*dist;
-  camera.position.set(cx,groundY(cx,cz)+2.25+Math.sin(G.menuAngle*1.4)*0.3,cz);
-  camera.lookAt(P.x-5,P.y+1.5,P.z-2);
+  camera.position.set(cx,groundY(cx,cz)+2.4+Math.sin(G.menuAngle*1.4)*0.3,cz);
+  camera.lookAt(P.x+4,P.y+2.6,P.z-7);   // survivor framed against the hairpin bends
   playerMesh.position.set(P.x,P.y,P.z);playerMesh.rotation.y=P.heading;
   animateHumanoid(playerMesh,0,0,{headYaw:Math.sin(G.menuAngle*1.7)*0.3});
   const fx=Math.sin(P.heading),fz=Math.cos(P.heading);
@@ -3291,6 +3736,12 @@ function drawMap(){
  roadSamples.forEach((p,i)=>{if(i===0)g.moveTo(mx(p.x),mz(p.z));else g.lineTo(mx(p.x),mz(p.z));});
  g.stroke();
  g.strokeStyle='#8e6b3a';g.lineWidth=1.6;g.setLineDash([7,7]);g.stroke();g.setLineDash([]);
+ // the Churam hairpin bends up the mountain
+ g.strokeStyle='#e8e4da';g.lineWidth=4;g.beginPath();
+ CHURAM_PTS.forEach((p,i)=>{if(i===0)g.moveTo(mx(p[0]),mz(p[1]));else g.lineTo(mx(p[0]),mz(p[1]));});
+ g.stroke();
+ g.fillStyle='#f2ead8';g.font='bold 15px Manrope,sans-serif';g.textAlign='center';
+ g.fillText('⛰️ CHURAM HAIRPINS',mx(52),mz(-136));g.textAlign='left';
  // locations
  g.font='20px sans-serif';g.textAlign='center';
  for(const k in LOC){
@@ -3319,27 +3770,137 @@ function drawMap(){
  $('mapLegend').innerHTML='<span>◆ gold = mission</span><span>▲ white = you</span><span>? = undiscovered</span><span>Day '+G.day+' · '+$('clockTime').textContent+'</span>';
 }
 
-/* ================= save checkpoint (in-session) ================= */
-function saveCheckpoint(){
- G.checkpoint=JSON.parse(JSON.stringify({
-  x:P.x,z:P.z,heading:P.heading,hp:P.hp,hunger:P.hunger,thirst:P.thirst,battery:P.battery,
-  inv:P.inv,owned:P.owned,weapon:P.weapon,mission:G.mission,flags:G.flags,discovered:G.discovered,
-  time:G.time,day:G.day,shelterLevel:shelterLevel,kills:G.kills,collected:G.collected
- }));
- toast('💾 Checkpoint saved','Progress kept for this session.');
+/* ================= persistent save + resume =================
+   Android APK: save JSON lives in app-private SharedPreferences via the
+   ChuramSave JavascriptInterface bridge (file:// localStorage in WebView
+   is unreliable across app restarts). Web/iPhone/GitHub: localStorage.
+   Autosaves during play, on mission change, pause and app hide, so
+   closing the game and coming back offers RESUME on the menu. */
+const SaveStore={
+ get(key){
+  try{
+   if(window.ChuramSave&&window.ChuramSave.get)return window.ChuramSave.get(key);
+   return localStorage.getItem(key);
+  }catch(e){return null;}
+ },
+ put(key,val){
+  try{
+   if(window.ChuramSave&&window.ChuramSave.put){window.ChuramSave.put(key,val);return true;}
+   localStorage.setItem(key,val);return true;
+  }catch(e){return false;}
+ },
+ remove(key){
+  try{
+   if(window.ChuramSave&&window.ChuramSave.remove)window.ChuramSave.remove(key);
+   localStorage.removeItem(key);
+  }catch(e){}
+ }
+};
+const SAVE_KEY='churam-save-v1',SETTINGS_KEY='churam-settings-v1';
+function serializeSave(){
+ return {
+  v:1,savedAt:Date.now(),
+  x:P.x,z:P.z,heading:P.heading,camYaw:G.camYaw,
+  hp:P.hp,stamina:P.stamina,hunger:P.hunger,thirst:P.thirst,battery:P.battery,
+  inv:P.inv,owned:P.owned,weapon:P.weapon,
+  mission:G.mission,flags:G.flags,discovered:G.discovered,
+  time:G.time,day:G.day,weather:G.weather,freeRoam:!!G.freeRoam,
+  shelterLevel:shelterLevel,kills:G.kills,collected:G.collected,
+  pickupsTaken:pickups.map(p=>p.taken?1:0)
+ };
 }
-function loadCheckpoint(){
- const s=G.checkpoint;if(!s)return false;
- P.x=s.x;P.z=s.z;P.y=groundY(P.x,P.z);P.heading=s.heading;P.hp=Math.max(s.hp,55);
- P.hunger=s.hunger;P.thirst=s.thirst;P.battery=s.battery;P.inv=s.inv;P.owned=s.owned;P.weapon=s.weapon;
- G.mission=s.mission;G.flags=s.flags;G.discovered=s.discovered;G.time=s.time;G.day=s.day;
- G.kills=s.kills;G.collected=s.collected;
- if(shelterLevel!==s.shelterLevel){shelterLevel=s.shelterLevel;buildShelterVisual();}
+function readSave(){
+ try{
+  const raw=SaveStore.get(SAVE_KEY);
+  if(!raw)return null;
+  const s=JSON.parse(raw);
+  if(!s||s.v!==1)return null;
+  if(!isFinite(s.x)||!isFinite(s.z)||!isFinite(s.mission))return null;
+  s.x=clamp(s.x,-HALF+4,HALF-4);s.z=clamp(s.z,-HALF+4,HALF-4);
+  s.mission=clamp(Math.floor(s.mission),0,MISSIONS.length-1);
+  return s;
+ }catch(e){return null;}   // corrupt save: ignore, never crash the menu
+}
+let _saveTimer=6;
+function writeSave(showToast){
+ if(P.dead||G.state==='menu'||G.state==='cinematic')return false;
+ try{
+  const ok=SaveStore.put(SAVE_KEY,JSON.stringify(serializeSave()));
+  if(ok){G.checkpoint=serializeSave();if(showToast)toast('💾 Game saved','Resume any time from the menu.');}
+  return ok;
+ }catch(e){return false;}
+}
+function clearSave(){SaveStore.remove(SAVE_KEY);G.checkpoint=null;refreshResumeButton();}
+function applySave(s){
+ if(!s)return false;
+ clearEnemies();restoreCar();playerMesh.visible=true;P.dead=false;playerMesh.rotation.x=0;
+ P.x=s.x;P.z=s.z;P.y=groundY(P.x,P.z);P.vy=0;P.heading=isFinite(s.heading)?s.heading:2.75;
+ G.camYaw=isFinite(s.camYaw)?s.camYaw:P.heading+Math.PI;G.camPitch=0.34;
+ P.hp=clamp(isFinite(s.hp)?s.hp:100,20,100);
+ P.stamina=clamp(isFinite(s.stamina)?s.stamina:100,0,100);
+ P.hunger=clamp(isFinite(s.hunger)?s.hunger:100,0,100);
+ P.thirst=clamp(isFinite(s.thirst)?s.thirst:100,0,100);
+ P.battery=clamp(isFinite(s.battery)?s.battery:100,0,100);
+ if(s.inv)P.inv=Object.assign({wood:0,stone:0,food:1,water:1,medicine:0,cloth:0,metal:0,battery:0,rope:0,nails:0},s.inv);
+ if(s.owned)P.owned=Object.assign({fists:true},s.owned);
+ P.weapon=(s.weapon&&WEAPONS[s.weapon]&&P.owned[s.weapon])?s.weapon:'fists';
+ G.mission=s.mission;G.flags=s.flags||{};G.discovered=s.discovered||{car:true};
+ G.time=isFinite(s.time)?s.time:6.05;G.day=isFinite(s.day)?s.day:1;
+ G.weather=s.weather==='rain'?'rain':'clear';G.weatherTimer=70;G.freeRoam=!!s.freeRoam;
+ G.kills=s.kills||0;G.collected=s.collected||0;G.hideTimer=undefined;
+ if(shelterLevel!==(s.shelterLevel||0)){shelterLevel=s.shelterLevel||0;buildShelterVisual();}
+ if(Array.isArray(s.pickupsTaken))pickups.forEach((p,i)=>{
+  p.taken=!!s.pickupsTaken[i];p.mesh.visible=!p.taken;p.respawn=p.taken?150:0;
+ });
  cursedObj.visible=!G.flags.hasObject||G.flags.placed;
  diaryMesh.visible=!G.flags.diary;
- setWeaponVisual(P.weapon);updateMissionHUD();updateVitals();
+ setWeaponVisual(P.weapon);syncToggles();updateMissionHUD();updateVitals();
+ playerMesh.position.set(P.x,P.y,P.z);playerMesh.rotation.y=P.heading;
  return true;
 }
+function saveCheckpoint(){writeSave(true);}
+function loadCheckpoint(){
+ if(G.checkpoint&&applySave(G.checkpoint))return true;
+ const s=readSave();
+ return s?applySave(s):false;
+}
+function refreshResumeButton(){
+ const s=readSave();
+ const cont=$('btnContinue'),start=$('btnStart');
+ if(s){
+  cont.classList.remove('hidden');
+  const m=MISSIONS[s.mission];
+  $('continueSub').textContent='Day '+(s.day||1)+' · '+(m?m.title:'Continue')+' · tap to resume';
+  start.querySelector('.lbl').innerHTML='NEW GAME<small>Start again · story intro (erases save)</small>';
+ }else{
+  cont.classList.add('hidden');
+  start.querySelector('.lbl').innerHTML='START GAME<small>Story intro · Malayalam narration</small>';
+ }
+ return s;
+}
+function saveSettings(){
+ try{SaveStore.put(SETTINGS_KEY,JSON.stringify({
+  quality:G.quality,musicOn:G.musicOn,musicVolume:G.musicVolume,
+  narrationOn:G.narrationOn,voiceVolume:G.voiceVolume,
+  sensitivity:G.sensitivity,soundOn:AudioSys.enabled
+ }));}catch(e){}
+}
+function loadSettings(){
+ try{
+  const raw=SaveStore.get(SETTINGS_KEY);if(!raw)return;
+  const s=JSON.parse(raw);if(!s)return;
+  if(['low','medium','high'].includes(s.quality))G.quality=s.quality;
+  if(typeof s.musicOn==='boolean')G.musicOn=s.musicOn;
+  if(isFinite(s.musicVolume))G.musicVolume=clamp(s.musicVolume,0,1);
+  if(typeof s.narrationOn==='boolean')G.narrationOn=s.narrationOn;
+  if(isFinite(s.voiceVolume))G.voiceVolume=clamp(s.voiceVolume,0,1);
+  if(isFinite(s.sensitivity))G.sensitivity=clamp(s.sensitivity,0.4,2);
+  if(typeof s.soundOn==='boolean')AudioSys.enabled=s.soundOn;
+ }catch(e){}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)writeSave(false);});
+addEventListener('pagehide',()=>writeSave(false));
+addEventListener('beforeunload',()=>writeSave(false));
 
 /* ================= reset / start / menus ================= */
 function resetGame(){
@@ -3349,13 +3910,13 @@ function resetGame(){
  cursedObj.visible=true;curseLight.intensity=14;diaryMesh.visible=true;
  G.time=6.05;G.day=1;G.mission=0;G.flags={};G.discovered={car:true};
  G.kills=0;G.collected=0;G.weather='clear';G.weatherTimer=80;G.freeRoam=false;
- G.hideTimer=undefined;G.checkpoint=null;G.startClock=performance.now();
- P.x=42;P.z=-112;P.y=groundY(P.x,P.z);P.vy=0;P.heading=-0.92;
+ G.hideTimer=undefined;G.startClock=performance.now();
+ P.x=42;P.z=-112;P.y=groundY(P.x,P.z);P.vy=0;P.heading=2.75;   // facing the hairpin mountain + wreck
  P.hp=100;P.stamina=100;P.hunger=100;P.thirst=100;P.battery=100;
  P.crouch=false;P.sprinting=false;P.flashlight=false;P.dead=false;P.weapon='fists';P.owned={fists:true};
  P.inv={wood:0,stone:0,food:1,water:1,medicine:0,cloth:0,metal:0,battery:0,rope:0,nails:0};
  setWeaponVisual('fists');syncToggles();updateMissionHUD();updateVitals();
- G.camYaw=2.21;G.camPitch=0.34;G.camDist=8.5;
+ G.camYaw=-0.35;G.camPitch=0.34;G.camDist=8.5;
  playerMesh.rotation.x=0;
 }
 function tryLandscape(){
@@ -4181,8 +4742,17 @@ $('menuSoundHint').addEventListener('click',()=>{
  AudioSys.bell();AudioSys.tone(196,1.4,'sine',0.22,98,0.05);
  updateSoundHint();
 });
+let _newGameArmed=false,_newGameTimer=null;
 $('btnStart').addEventListener('click',()=>{
- AudioSys.unlock();primeSpeech();AudioSys.stopMenuMusic(1.8);tryLandscape();
+ AudioSys.unlock();primeSpeech();
+ if(readSave()&&!_newGameArmed){
+  _newGameArmed=true;
+  toast('⚠️ Start a NEW GAME?','Your saved progress will be erased. Tap NEW GAME again to confirm.');
+  clearTimeout(_newGameTimer);_newGameTimer=setTimeout(()=>{_newGameArmed=false;},4000);
+  return;
+ }
+ _newGameArmed=false;clearSave();
+ AudioSys.stopMenuMusic(1.8);tryLandscape();
  document.body.classList.add('turn-hint-done');
  resetGame();
  $('menu').classList.add('hidden');
@@ -4195,12 +4765,9 @@ $('btnCredits').addEventListener('click',()=>{AudioSys.init();$('creditsOverlay'
 $('btnPauseSettings').addEventListener('click',()=>{$('settingsOverlay').classList.remove('hidden');});
 $('btnCheckpoint').addEventListener('click',()=>{saveCheckpoint();});
 function quitToMenu(){
- if(!P.dead&&G.mission>0&&G.state!=='menu')saveCheckpoint();
+ if(!P.dead&&G.state!=='menu'&&G.state!=='cinematic')writeSave(false);
  document.querySelectorAll('.overlay').forEach(o=>o.classList.add('hidden'));
- const cont=$('btnContinue');
- if(G.checkpoint){cont.classList.remove('hidden');
-  $('continueSub').textContent='Day '+G.checkpoint.day+' · Mission '+(Math.min(G.checkpoint.mission+1,10))+' of 10';}
- else cont.classList.add('hidden');
+ refreshResumeButton();
  $('dialogue').classList.add('hidden');
  $('hud').classList.add('hidden');
  $('menu').classList.remove('hidden');
@@ -4210,9 +4777,17 @@ function quitToMenu(){
 $('btnContinue').addEventListener('click',()=>{
  AudioSys.unlock();primeSpeech();AudioSys.stopMenuMusic(1.4);tryLandscape();
  document.body.classList.add('turn-hint-done');
- $('menu').classList.add('hidden');
- $('hud').classList.remove('hidden');
- if(loadCheckpoint()){G.state='playing';chapterCard('CHURAM','THE CURSE CONTINUES','Day '+G.day);}
+ const s=readSave();
+ if(s&&applySave(s)){
+  $('menu').classList.add('hidden');
+  $('hud').classList.remove('hidden');
+  G.state='playing';
+  chapterCard('CHURAM','WELCOME BACK','Day '+G.day+' · '+(MISSIONS[G.mission]?MISSIONS[G.mission].title:''));
+  toast('▶️ Resumed','You are back where you left the Churam.');
+ }else{
+  toast('No saved game found','Tap START GAME to begin.');
+  refreshResumeButton();
+ }
 });
 $('btnQuitMenu').addEventListener('click',quitToMenu);
 $('btnDeathMenu').addEventListener('click',quitToMenu);
@@ -4242,7 +4817,7 @@ $('setSound').addEventListener('click',function(){
  if(AudioSys.master)AudioSys.master.gain.value=AudioSys.enabled?1:0;
  if(!AudioSys.enabled)stopNarration();
  else if(G.state==='menu')AudioSys.startMenuMusic();
- updateSoundHint();
+ saveSettings();updateSoundHint();
 });
 $('setTestSound').addEventListener('click',()=>{
  AudioSys.unlock();primeSpeech();findVoices();
@@ -4260,16 +4835,16 @@ $('setMusic').addEventListener('click',function(){
  G.musicOn=!G.musicOn;
  this.textContent=G.musicOn?'ON':'OFF';
  if(G.musicOn&&G.state==='menu')AudioSys.startMenuMusic();
- if(!G.musicOn)AudioSys.stopMenuMusic(0.5);
+ if(!G.musicOn)AudioSys.stopMenuMusic(0.5);saveSettings();
  updateSoundHint();
 });
 $('setMusicVol').addEventListener('input',function(){
- G.musicVolume=this.value/100;AudioSys.setMusicVolume();
+ G.musicVolume=this.value/100;AudioSys.setMusicVolume();saveSettings();
 });
 $('setNarration').addEventListener('click',function(){
  G.narrationOn=!G.narrationOn;
  this.textContent=G.narrationOn?'ON':'OFF';
- if(!G.narrationOn)stopNarration();
+ if(!G.narrationOn)stopNarration();saveSettings();
 });
 $('setVoiceVol').addEventListener('input',function(){
  G.voiceVolume=this.value/100;
@@ -4280,7 +4855,7 @@ $('setVoiceVol').addEventListener('input',function(){
   try{entry.gainNode.gain.value=clamp(G.voiceVolume*(entry._volScale||1),0,1);}catch(e){}
  });
 });
-$('setSens').addEventListener('input',function(){G.sensitivity=this.value/100;});
+$('setSens').addEventListener('input',function(){G.sensitivity=this.value/100;saveSettings();});
 /* Auto-quality: G.quality is the player's chosen setting; autoStep (0..2)
    lowers the *effective* quality when frame rate stays low on weak phones,
    and steps back up when there is plenty of headroom. Manual setting in
@@ -4294,27 +4869,29 @@ function effectiveQuality(){
 function applyQuality(){
  const dpr=window.devicePixelRatio||1;
  const q=effectiveQuality();
+ const shadowSize=q==='high'?(IS_ANDROID?1024:2048):768;
  if(q==='high'){
-  renderer.setPixelRatio(Math.min(dpr,1.5));sun.castShadow=true;
-  if(sun.shadow.mapSize.x!==2048){sun.shadow.mapSize.set(2048,2048);
-   if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1.25:1.5));sun.castShadow=true;
  }else if(q==='medium'){
-  renderer.setPixelRatio(Math.min(dpr,1.2));sun.castShadow=true;
-  if(sun.shadow.mapSize.x!==768){sun.shadow.mapSize.set(768,768);
-   if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
+  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1:1.2));
+  sun.castShadow=!IS_ANDROID; // shadow pass doubles draw cost on Android
  }else{
-  renderer.setPixelRatio(0.9);sun.castShadow=false;
+  renderer.setPixelRatio(IS_ANDROID?0.8:0.9);sun.castShadow=false;
  }
- const density=q==='high'?1:q==='medium'?0.62:0.34;
+ if(sun.castShadow&&sun.shadow.mapSize.x!==shadowSize){
+  sun.shadow.mapSize.set(shadowSize,shadowSize);
+  if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
+ }
+ const density=q==='high'?1:q==='medium'?(IS_ANDROID?0.5:0.62):0.3;
  for(const mesh of detailMeshes)mesh.count=Math.max(1,Math.floor(mesh.userData.fullCount*density));
  if(cloudGroup)cloudGroup.visible=q!=='low';
  if(typeof rainPts!=='undefined'&&rainPts&&rainPts.geometry)
   rainPts.geometry.setDrawRange(0,q==='high'?1100:q==='medium'?650:350);
- const grain=$('grain');if(grain)grain.style.display=q==='low'?'none':'block';
+ const grain=$('grain');if(grain)grain.style.display=(q==='low'||IS_ANDROID)?'none':'block';
  onResize();
 }
 $('setQuality').addEventListener('change',function(){
- G.quality=this.value;autoStep=0;applyQuality();
+ G.quality=this.value;autoStep=0;applyQuality();saveSettings();
 });
 function onResize(){
  applyStage();
@@ -4329,23 +4906,33 @@ addEventListener('orientationchange',()=>setTimeout(onResize,120));
 if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
 
 /* ================= main loop ================= */
+loadSettings();
 resetGame();G.state='menu';G.time=18.05;
-try{$('setQuality').value=G.quality;}catch(e){}
+try{
+ $('setQuality').value=G.quality;
+ $('setMusic').textContent=G.musicOn?'ON':'OFF';
+ $('setMusicVol').value=Math.round(G.musicVolume*100);
+ $('setNarration').textContent=G.narrationOn?'ON':'OFF';
+ $('setVoiceVol').value=Math.round(G.voiceVolume*100);
+ $('setSens').value=Math.round(G.sensitivity*100);
+ $('setSound').textContent=AudioSys.enabled?'ON':'OFF';
+}catch(e){}
 applyQuality();
+refreshResumeButton();
 /* FPS monitor for auto-quality (gameplay + cinematic only) */
-let fpsFrames=0,fpsTime=0,fpsCooldown=6,fpsGoodWindows=0;
+let fpsFrames=0,fpsTime=0,fpsCooldown=2,fpsGoodWindows=0;
 function monitorFps(rawDt){
- if(G.state!=='playing'&&G.state!=='cinematic')return;
+ if(G.state!=='playing'&&G.state!=='cinematic'&&G.state!=='menu')return;
  if(fpsCooldown>0){fpsCooldown-=rawDt;return;}
  fpsFrames++;fpsTime+=rawDt;
- if(fpsTime<3)return;
+ if(fpsTime<1.5)return;
  const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
- if(fps<24&&effectiveQuality()!=='low'){
-  autoStep=Math.min(2,autoStep+1);fpsGoodWindows=0;fpsCooldown=6;
+ if(fps<28&&effectiveQuality()!=='low'){
+  autoStep=Math.min(2,autoStep+1);fpsGoodWindows=0;fpsCooldown=2.5;
   applyQuality();
   try{toast('Graphics adjusted for smooth play','Change it any time in Settings');}catch(e){}
  }else if(fps>57&&autoStep>0){
-  if(++fpsGoodWindows>=3){autoStep--;fpsGoodWindows=0;fpsCooldown=6;applyQuality();}
+  if(++fpsGoodWindows>=4){autoStep--;fpsGoodWindows=0;fpsCooldown=2.5;applyQuality();}
  }else fpsGoodWindows=0;
 }
 if(SOFT_GL){
@@ -4354,10 +4941,18 @@ if(SOFT_GL){
  if(cloudGroup)cloudGroup.visible=false;
  const gr=$('grain');if(gr)gr.style.display='none';
 }
-let lastT=performance.now(),acc=0;
+let lastT=performance.now(),acc=0,lastFrameT=0;
 function frame(now){
  requestAnimationFrame(frame);
  if(document.hidden){lastT=now;return;}
+ // Android: the menu only needs a slow camera pan behind the title, and
+ // the story is a film — pacing them leaves CPU/GPU headroom so the menu
+ // music and narration never stutter. Gameplay stays uncapped.
+ if(IS_ANDROID){
+  const minGap=G.state==='menu'?50:G.state==='cinematic'?33:0;
+  if(minGap&&now-lastFrameT<minGap)return;
+ }
+ lastFrameT=now;
  const rawDt=(now-lastT)/1000;
  let dt=Math.min(0.05,rawDt);lastT=now;
  if(rawDt>0&&rawDt<0.5)monitorFps(rawDt);
