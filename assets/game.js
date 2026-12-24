@@ -261,6 +261,10 @@ const groundY=(x,z)=>{
   y=cs.y;
   const toe=cs.off>0?7.0:9.0;                 // where authored strips end
   if(cs.d>toe)y=lerp(y,terrainMeshY(x,z),smoothstep(toe,toe+1.2,cs.d));
+  /* v2.1.1: retaining profile plunges below drawn valley terrain;
+     feet/camera use whichever drawn surface is on top (hero was
+     1.95m underground at the call scene). */
+  y=Math.max(y,terrainMeshY(x,z));
  }
  if(y===null){
   y=terrainMeshY(x,z);
@@ -2157,6 +2161,10 @@ function setWeaponVisual(kind){
 /* flashlight */
 const flashlight=new THREE.SpotLight(0xffe9c4,0,46,0.5,0.62,1.25);   // warmer, softer falloff
 scene.add(flashlight);scene.add(flashlight.target);
+/* v2.1.1: soft warm fill so the hero reads clearly in night story
+   scenes 8-14; cinematic only, off in gameplay */
+const cineHeroLight=new THREE.PointLight(0xffd9a8,0,13,1.7);
+scene.add(cineHeroLight);
 const playerBeam=new THREE.Mesh(new THREE.ConeGeometry(1.9,8.6,18,1,true),
  new THREE.MeshBasicMaterial({color:0xfff0d0,transparent:true,opacity:0.075,depthWrite:false,
   side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
@@ -4244,24 +4252,24 @@ const CINE_SHOTS=[
   mal:'വാതിൽ തള്ളിത്തുറന്ന് അവൻ പുറത്തിറങ്ങി. ഫോണിൽ സിഗ്നലില്ല.',
   en:'He forced the door open and climbed out. No signal on his phone.',
   playerA:[53.4,-123.2],playerB:[47,-117],
-  camA:[57,2.0,-119],camB:[51,1.8,-113],lookA:[53,1.4,-123],lookB:[47,1.4,-117]},
+  camA:[55.5,1.9,-118.5],camB:[50,1.9,-112.8],lookA:[52.5,1.35,-122.5],lookB:[47,1.35,-117]},
  {dur:8,mode:'call',t0:19.15,t1:19.35,sound:'call',flashlight:true,heading:-0.92,
   mal:'“ആരെങ്കിലും ഉണ്ടോ?” അവൻ വിളിച്ചു. മറുപടിയായി കാട്ടിൽ നിന്ന് ഒരു ശബ്ദം മാത്രം.',
   en:'“Is anyone there?” he called. From the forest, only a voice answered.',
   whisperMal:'ഇവിടെ വാ...',whisperEn:'“Come here…”',whisperLatin:'Ivide vaa...',
   playerA:[47,-117],playerB:[47,-117],
-  camA:[51.5,1.9,-112.5],camB:[51,1.8,-113],lookA:[47,1.5,-117],lookB:[47,1.5,-117]},
+  camA:[51,1.85,-113.2],camB:[50.4,1.75,-113.8],lookA:[47,1.35,-117],lookB:[47,1.35,-117]},
  {dur:10,mode:'walk',t0:19.35,t1:19.55,sound:'forestWalk',walk:true,flashlight:true,heading:-0.86,
   mal:'സഹായം തേടി അവൻ ടോർച്ചുമായി കാടിനുള്ളിലേക്ക് നടന്നു.',
   en:'Torch in hand, he walked into the forest to find help.',
   playerA:[47,-117],playerB:[30,-102],
-  camA:[51,2.4,-111],camB:[36,2.2,-97],lookA:[44,1.5,-114],lookB:[28,1.5,-101]},
+  camA:[50.5,2.1,-112.5],camB:[35,2.0,-97.5],lookA:[45,1.35,-115.5],lookB:[29,1.35,-101.5]},
  {dur:9,mode:'whispers',t0:19.55,t1:19.7,sound:'whispers',flashlight:true,heading:-0.86,
   mal:'മരങ്ങൾക്കിടയിൽ നിന്ന് മന്ത്രങ്ങൾ. അവന്റെ പേര് ചൊല്ലി ആരോ വിളിക്കുന്നു.',
   en:'Whispers between the trees. Something was calling his name.',
   whisperMal:'ഞങ്ങളെ കാണുന്നില്ലേ?',whisperEn:'“Can’t you see us?”',whisperLatin:'Njangale kaanunnille?',
   playerA:[30,-102],playerB:[30,-102],
-  camA:[36.5,2.2,-97],camB:[34.5,1.9,-99.5],lookA:[30,1.5,-102],lookB:[28,1.5,-101]},
+  camA:[35,2.0,-97.8],camB:[33.8,1.85,-99.2],lookA:[30,1.35,-102],lookB:[29.2,1.35,-101.6]},
  {dur:9,mode:'circle',t0:19.7,t1:19.85,sound:'circle',walk:true,flashlight:true,heading:-1.08,
   mal:'കല്ലുവൃത്തത്തിനുള്ളിൽ, മെഴുകുതിരികൾക്കിടയിൽ, പുരാതനമായ എന്തോ അവനെ കാത്തിരുന്നു.',
   en:'Inside a circle of standing stones, among old candles, something ancient was waiting.',
@@ -4805,6 +4813,7 @@ function startCinematic(){
 }
 function finishCinematic(){
  if(cine.done)return;cine.done=true;
+ cineHeroLight.intensity=0;
  stopNarration();AudioSys.stopMenuMusic(0.8);AudioSys.engineStop(0.3);
  $('fadeBlack').style.opacity=1;
  setTimeout(()=>{
@@ -4975,7 +4984,9 @@ function updateCinematic(dt){
   const fx=Math.sin(P.heading),fz=Math.cos(P.heading);
   flashlight.position.set(P.x+fx*0.3,P.y+1.65,P.z+fz*0.3);
   flashlight.target.position.set(P.x+fx*18,P.y+0.55,P.z+fz*18);
- }
+  cineHeroLight.position.set(P.x+fx*2.2,P.y+2.6,P.z+fz*2.2);
+  cineHeroLight.intensity=15;
+ }else cineHeroLight.intensity=0;
  /* --- camera --- */
  /* Driving cameras anchor to route points (behind/ahead on the road
     itself) offset to the valley side — straight-line offsets from the
