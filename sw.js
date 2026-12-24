@@ -1,31 +1,20 @@
 /* CHURAM offline service worker (GitHub Pages copy).
-   Open the game once with internet and it downloads itself into the
-   phone; after that it opens and plays with no internet at all.
-   Bump CACHE_VERSION when the cached shell files change in a way
-   that must replace the old copy immediately. */
-const CACHE_VERSION = 'churam-v2-2026-12-24';
+   v2.0.1 loading fix: precache ONLY the small shell. The big model/
+   texture/game files are cached at runtime as the loading screen
+   downloads them, so the phone never downloads 8 MB twice at once
+   and first load is as fast as the connection allows. After one
+   full online load everything is cached and the game opens offline.
+   Bump CACHE_VERSION when shell files change. */
+const CACHE_VERSION = 'churam-v2.0.1-2026-12-24';
 
-/* The game shell: page (with all 19 recorded voice clips embedded),
-   the 3D library, the v2.0 model/texture data files, and the
-   web-app manifest. All of these exist in the repo, so precaching
-   them must succeed. */
 const CORE = [
   './',
   './index.html',
-  './assets/three.min.js',
-  './assets/models-1.js',
-  './assets/models-2.js',
-  './assets/models-3.js',
-  './assets/models-4.js',
-  './assets/models-5.js',
-  './assets/textures.js',
   './manifest.webmanifest'
 ];
 
-/* Nice to have, but the real icon PNGs are not in the repo yet
-   (only .b64 copies), so these may 404. Cache each one separately
-   and never let a missing icon fail the install. Once the PNGs are
-   uploaded they will be picked up automatically. */
+/* Real icon PNGs are not in the repo yet (only .b64 copies), so
+   these may 404. Never let a missing icon fail the install. */
 const OPTIONAL = [
   './apple-touch-icon.png',
   './icon-192.png',
@@ -92,23 +81,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  /* Static assets (three.min.js, manifest, icons): cache-first for
-     instant offline starts, refreshed in the background when online. */
+  /* Assets (three.min.js, models-*.js, textures.js, game.js):
+     cache-first once downloaded, stored at runtime on first fetch.
+     ignoreSearch so the ?v= cache-buster still hits the cache. */
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_VERSION);
     const cached = await cache.match(request, { ignoreSearch: true });
-    const network = fetch(request)
-      .then((fresh) => {
-        if (fresh && fresh.ok) cache.put(request, fresh.clone());
-        return fresh;
-      })
-      .catch(() => null);
-    if (cached) {
-      event.waitUntil(network);
-      return cached;
+    if (cached) return cached;
+    const fresh = await fetch(request);
+    if (fresh && fresh.ok) {
+      event.waitUntil(cache.put(request, fresh.clone()));
     }
-    const fresh = await network;
-    if (fresh) return fresh;
-    throw new Error('Offline and not cached: ' + request.url);
+    return fresh;
   })());
 });
