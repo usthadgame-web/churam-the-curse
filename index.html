@@ -523,7 +523,7 @@ body.android #gameTitle{filter:none}
 <div id="turnHint"><span class="arr">↺</span><span>Turn your phone sideways — top to the left.<br>CHURAM plays in landscape.</span></div>
 <div id="bootLoad" style="position:fixed;inset:0;z-index:200;background:#060a08;color:#f2ead8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px">
 <div style="font-size:30px;font-weight:900;letter-spacing:.28em">CHURAM</div>
-<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v2.0</div>
+<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v2.1</div>
 <div style="width:min(320px,80vw);height:8px;border:1px solid rgba(216,169,78,.5);border-radius:99px;overflow:hidden"><div id="bootBar" style="height:100%;width:2%;background:#d8a94e;transition:width .3s"></div></div>
 <div id="bootMsg" style="font-size:14px;font-weight:600">Loading…</div>
 <div style="font-size:12px;color:#b9ac8d;max-width:340px">First time only: downloading the new graphics (about 8 MB). Please wait on this screen — after this it opens fast, even offline.</div>
@@ -549,7 +549,7 @@ body.android #gameTitle{filter:none}
   msg.textContent='Loading '+f[1]+'… '+(i+1)+' of '+files.length;
   bar.style.width=Math.round((i/files.length)*100)+'%';
   var sc=document.createElement('script');
-  sc.src=f[0]+'?v=201';
+  sc.src=f[0]+'?v=210';
   sc.onload=function(){i++;bar.style.width=Math.round((i/files.length)*100)+'%';setTimeout(step,30);};
   sc.onerror=function(){msg.textContent='Download stopped at '+f[1]+'. Check internet and retry.';retry.style.display='block';};
   document.body.appendChild(sc);
