@@ -3,15 +3,22 @@
    phone; after that it opens and plays with no internet at all.
    Bump CACHE_VERSION when the cached shell files change in a way
    that must replace the old copy immediately. */
-const CACHE_VERSION = 'churam-v1-2026-12-22';
+const CACHE_VERSION = 'churam-v2-2026-12-24';
 
 /* The game shell: page (with all 19 recorded voice clips embedded),
-   the 3D library, and the web-app manifest. All of these exist in
-   the repo, so precaching them must succeed. */
+   the 3D library, the v2.0 model/texture data files, and the
+   web-app manifest. All of these exist in the repo, so precaching
+   them must succeed. */
 const CORE = [
   './',
   './index.html',
   './assets/three.min.js',
+  './assets/models-1.js',
+  './assets/models-2.js',
+  './assets/models-3.js',
+  './assets/models-4.js',
+  './assets/models-5.js',
+  './assets/textures.js',
   './manifest.webmanifest'
 ];
 
