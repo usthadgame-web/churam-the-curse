@@ -110,7 +110,7 @@ const LOC={
  school:{x:-58,z:58,name:'Village School',icon:'🏫'},
  busStop:{x:-44,z:30,name:'Bus Stop',icon:'🚌'}
 };
-const roadPts=[[6,168],[0,128],[-14,92],[-34,62],[-46,34],[-38,4],[-14,-18],[14,-34],[40,-52],[30,-78],[58,-96],[44,-116],[38,-121]]
+const roadPts=[[6,168],[0,128],[-14,92],[-34,62],[-46,34],[-38,4],[-14,-18],[14,-34],[40,-52],[30,-78],[58,-96],[46,-112]]
  .map(p=>new THREE.Vector3(p[0],0,p[1]));
 const roadCurve=new THREE.CatmullRomCurve3(roadPts);
 const roadSamples=roadCurve.getPoints(220);
@@ -133,7 +133,7 @@ const CHURAM_PTS=[
 ];
 function churamInfo(x,z){
  if(z>-110||z<-172||x<4||x>100)return null;
- let best=1e9,bh=0,cap=1e9;
+ let best=1e9,bh=0,cap=1e9,boff=0;
  for(let i=0;i<CHURAM_PTS.length-1;i++){
   const a=CHURAM_PTS[i],b=CHURAM_PTS[i+1];
   const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1;
@@ -141,7 +141,12 @@ function churamInfo(x,z){
   const px=a[0]+dx*t,pz=a[1]+dz*t;
   const d=Math.sqrt((x-px)*(x-px)+(z-pz)*(z-pz));
   const hh=a[2]+(b[2]-a[2])*t;
-  if(d*d<best){best=d*d;bh=hh;}
+  if(d*d<best){best=d*d;bh=hh;
+   /* signed offset: + = valley side, - = hillside (v2.1 ground/terrace) */
+   let vnx=-dz,vnz=dx;const vl=Math.hypot(vnx,vnz)||1;vnx/=vl;vnz/=vl;
+   if(vnz<0){vnx=-vnx;vnz=-vnz;}
+   if(px<24&&pz<-144&&pz>-154){vnx=-Math.abs(vnx);vnz*=0.2;const l2=Math.hypot(vnx,vnz)||1;vnx/=l2;vnz/=l2;}
+   boff=(x-px)*vnx+(z-pz)*vnz;}
   /* Height cap from EVERY segment, not just the nearest: the stacked
      levels are only ~12m apart, so terrain benched to the level above
      used to poke through the road below (coarse mesh facets reached
@@ -153,7 +158,7 @@ function churamInfo(x,z){
   const c=hh-0.08+over*over*0.28;
   if(c<cap)cap=c;
  }
- return {d:Math.sqrt(best),h:bh,cap:cap};
+ return {d:Math.sqrt(best),h:bh,cap:cap,off:boff};
 }
 function distToChuram(x,z){const c=churamInfo(x,z);return c?c.d:1e9;}
 function terrainH(x,z){
@@ -180,7 +185,9 @@ function terrainH(x,z){
      architecture that kept poking through the asphalt. */
   const valley=2.4+Math.sin(x*0.05)*0.5+smoothstep(-108,-125,z)*0.8;
   const apron=smoothstep(14,7,Math.hypot(x-36,z+118));
-  h=Math.min(h,lerp(valley,4.55,apron));
+  /* v2.1: cap only near the corridor; far from any leg the natural
+     hillside returns gradually instead of a 13m cliff at the box edge */
+  h=lerp(h,Math.min(h,lerp(valley,4.55,apron)),smoothstep(26,12,ch.d)); // full cap within 12m of road
   if(z<-166)h=Math.max(h,smoothstep(-166,-172,z)*30+2.4); // massif rise behind top level
  }else if(false){
   /* Flat bench: terrain sits just under the asphalt ribbon (h+0.16)
@@ -198,13 +205,70 @@ function terrainH(x,z){
  }
  return h;
 }
+/* v2.1: ground height = the surface actually drawn.
+   - Terrain: bilinear sample of the same 170-seg grid the mesh uses
+     (analytic terrainH vs 2m mesh facets made feet sink/float).
+   - Churam: authored terrace cross-section (asphalt/shoulder/walls),
+     same numbers buildChuram draws with. Old formula lerped road
+     height down to valley-floor terrain at the road edge, so the
+     hero sank through the bench/shoulder.
+   - Main road: flat ribbon height (was edge-sampled, cross-sloped). */
+const _terrGrid=(()=>{const seg=170,step=WORLD/seg,g=new Float32Array((seg+1)*(seg+1));
+ for(let j=0;j<=seg;j++)for(let i=0;i<=seg;i++)
+  g[j*(seg+1)+i]=terrainH(-HALF+i*step,-HALF+j*step);
+ return {seg:seg,step:step,g:g};})();
+function terrainMeshY(x,z){
+ const seg=_terrGrid.seg,step=_terrGrid.step,g=_terrGrid.g;
+ const fx=clamp((x+HALF)/step,0,seg-0.001),fz=clamp((z+HALF)/step,0,seg-0.001);
+ const ix=Math.floor(fx),iz=Math.floor(fz),tx=fx-ix,tz=fz-iz;
+ const a=g[iz*(seg+1)+ix],b=g[iz*(seg+1)+ix+1],c=g[(iz+1)*(seg+1)+ix],d=g[(iz+1)*(seg+1)+ix+1];
+ return lerp(lerp(a,b,tx),lerp(c,d,tx),tz);
+}
+function roadH(x,z){return 2.2+Math.sin(z*0.02)*1.4+smoothstep(-40,-150,z)*5;}
+function churamSurface(x,z){
+ /* candidate surface height from every nearby leg; on the road the
+    nearest leg wins, off-road the highest wall surface wins (that is
+    the strip actually drawn on top between stacked legs) */
+ let near=null,bestD=1e9,top=null;
+ for(let i=0;i<CHURAM_PTS.length-1;i++){
+  const a=CHURAM_PTS[i],b=CHURAM_PTS[i+1];
+  const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1;
+  let t=((x-a[0])*dx+(z-a[1])*dz)/l2;t=t<0?0:t>1?1:t;
+  const px=a[0]+dx*t,pz=a[1]+dz*t;
+  const d=Math.hypot(x-px,z-pz);if(d>10)continue;
+  const h=a[2]+(b[2]-a[2])*t;
+  let vnx=-dz,vnz=dx;const vl=Math.hypot(vnx,vnz)||1;vnx/=vl;vnz/=vl;
+  if(vnz<0){vnx=-vnx;vnz=-vnz;}
+  if(px<24&&pz<-144&&pz>-154){vnx=-Math.abs(vnx);vnz*=0.2;const l3=Math.hypot(vnx,vnz)||1;vnx/=l3;vnz/=l3;}
+  const off=(x-px)*vnx+(z-pz)*vnz;
+  let y;
+  if(d<=3.6)y=h+0.16;                                   // asphalt
+  else if(d<=4.6)y=h+0.07;                              // gravel shoulder
+  else if(off>0)y=lerp(h-0.1,h-5.2,clamp((d-4.6)/2.4,0,1));   // retaining face
+  else if(d<=7.2)y=lerp(h-0.1,h+4.35,clamp((d-4.55)/2.65,0,1)); // cut wall
+  else y=lerp(h+4.35,h+4.9,clamp((d-7.2)/1.8,0,1));     // vegetated slope
+  const cand={y:y,d:d,off:off};
+  if(d<bestD){bestD=d;near=cand;}
+  if(!top||y>top.y)top=cand;
+ }
+ if(!near)return null;
+ return near.d<=4.6?near:top;
+}
 const groundY=(x,z)=>{
- const h=terrainH(x,z),ch=churamInfo(x,z);
- let y=h;
- if(ch&&ch.d<9.5)y=Math.max(y,lerp(ch.h-0.12,h,smoothstep(7.6,9.5,ch.d))); // authored bench top
- if(ch&&ch.d<4.9)y=Math.max(h,lerp(ch.h+0.16,h,smoothstep(3.6,4.9,ch.d)));
- // top viewpoint deck (raised platform at the end of level 4)
- if(Math.hypot(x-30,z+164)<4.2)y=Math.max(y,23.05);
+ let y=null;
+ const cs=(z<=-110&&z>=-172&&x>=4&&x<=100)?churamSurface(x,z):null;
+ if(cs){
+  y=cs.y;
+  const toe=cs.off>0?7.0:9.0;                 // where authored strips end
+  if(cs.d>toe)y=lerp(y,terrainMeshY(x,z),smoothstep(toe,toe+1.2,cs.d));
+ }
+ if(y===null){
+  y=terrainMeshY(x,z);
+  const rd=distToRoad(x,z);
+  if(rd<4.4)y=Math.max(y,lerp(roadH(x,z)+0.14,y,smoothstep(3.4,4.4,rd)));
+ }
+ if(Math.hypot(x-34,z+118.6)<6.2)y=Math.max(y,4.72);   // base parking apron
+ if(Math.hypot(x-30,z+164)<4.2)y=Math.max(y,23.15);    // top viewpoint deck
  return y;
 };
 
@@ -541,7 +605,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   const p=pts[i],q=pts[Math.min(i+1,pts.length-1)],o=pts[Math.max(i-1,0)];
   let dx=q.x-o.x,dz=q.z-o.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
   const nx=-dz,nz=dx,W=3.4;
-  verts.push(p.x+nx*W,groundY(p.x+nx*W,p.z+nz*W)+0.14,p.z+nz*W, p.x-nx*W,groundY(p.x-nx*W,p.z-nz*W)+0.14,p.z-nz*W);
+  verts.push(p.x+nx*W,roadH(p.x,p.z)+0.14,p.z+nz*W, p.x-nx*W,roadH(p.x,p.z)+0.14,p.z-nz*W); // v2.1 flat ribbon = groundY
   uvs.push(0,i*0.55,1,i*0.55);
   if(i<pts.length-1){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
  }
@@ -608,13 +672,97 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   if(p.x<24&&p.z<-144&&p.z>-154){nx=-Math.abs(nx);nz=nz*0.2;}
   const l=Math.hypot(nx,nz)||1;return [nx/l,nz/l];
  }
- function ribbon(width,yOff,mat,uvScale){
+ /* v2.1: largest offset from this sample (side +1 valley / -1 hill)
+    whose endpoint still clears EVERY road segment's corridor.
+    Stacked legs are only ~10-16m apart and converge at bends, so
+    fixed offsets (bench 7-9m, slope 11.5m, trees 8.6-11.5m) landed
+    on the next leg's asphalt — trees/mountain in the road. */
+ const ptCum=[0];
+ for(let i=1;i<CHURAM_PTS.length;i++)
+  ptCum.push(ptCum[i-1]+Math.hypot(CHURAM_PTS[i][0]-CHURAM_PTS[i-1][0],CHURAM_PTS[i][1]-CHURAM_PTS[i-1][1]));
+ const _clampSmooth={};
+ function clampOff(p,side,desired,clear){
+  const vn=valleyN(p);
+  /* clearance vs OTHER legs only: segments within 14m along the route
+     are this bend itself, whose asphalt the offset already clears */
+  const ok=o=>{
+   const x=p.x+vn[0]*side*o,z=p.z+vn[1]*side*o;
+   for(let i=0;i<CHURAM_PTS.length-1;i++){
+    if(Math.abs((ptCum[i]+ptCum[i+1])/2-p.cum)<=6)continue;
+    const a=CHURAM_PTS[i],b=CHURAM_PTS[i+1];
+    const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1;
+    let t=((x-a[0])*dx+(z-a[1])*dz)/l2;t=t<0?0:t>1?1:t;
+    if(Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)<clear)return false;
+   }
+   return true;
+  };
+  let result;
+  if(ok(desired))result=desired;
+  else{
+   /* at hairpin apexes even 3.85m can land on the exit arm: shrink
+      further (strip Y follows the profile at the shrunk offset) */
+   let lo=0.5,hi=desired;
+   if(!ok(lo))result=lo;
+   else{
+    for(let i=0;i<14;i++){const mid=(lo+hi)/2;if(ok(mid))lo=mid;else hi=mid;}
+    result=lo;
+   }
+  }
+  /* smooth offset changes along the route: a sudden 7m->0.5m shrink
+     between samples draws a long spike triangle across the bend.
+     triClear() drops the few triangles that still intrude. */
+  const key=side+'_'+desired,prev=_clampSmooth[key];
+  if(prev&&p.cum>=prev.cum&&p.cum-prev.cum<3)
+   result=clamp(result,prev.o-0.45,prev.o+0.45);
+  _clampSmooth[key]={o:result,cum:p.cum};
+  return result;
+ }
+ /* v2.1: drop any terrace/shoulder triangle whose centre lies over
+    another leg's asphalt above its surface (bend-apex wedge). */
+ function triClear(verts,ia,ib,ic){
+  /* test centroid, vertices and edge midpoints: a quad chord across
+     a hairpin can cross the exit arm even when its centre clears */
+  const pts=[];
+  [ia,ib,ic].forEach(i=>pts.push([verts[i*3],verts[i*3+1],verts[i*3+2]]));
+  pts.push([(pts[0][0]+pts[1][0])/2,(pts[0][1]+pts[1][1])/2,(pts[0][2]+pts[1][2])/2]);
+  pts.push([(pts[1][0]+pts[2][0])/2,(pts[1][1]+pts[2][1])/2,(pts[1][2]+pts[2][2])/2]);
+  pts.push([(pts[2][0]+pts[0][0])/2,(pts[2][1]+pts[0][1])/2,(pts[2][2]+pts[0][2])/2]);
+  pts.push([(pts[0][0]+pts[1][0]+pts[2][0])/3,(pts[0][1]+pts[1][1]+pts[2][1])/3,
+            (pts[0][2]+pts[1][2]+pts[2][2])/3]);
+  for(const pt of pts)for(let i=0;i<CHURAM_PTS.length-1;i++){
+   const a=CHURAM_PTS[i],b=CHURAM_PTS[i+1];
+   const dx=b[0]-a[0],dz=b[1]-a[1],l2=dx*dx+dz*dz||1;
+   let t=((pt[0]-a[0])*dx+(pt[2]-a[1])*dz)/l2;t=t<0?0:t>1?1:t;
+   const d=Math.hypot(pt[0]-a[0]-dx*t,pt[2]-a[1]-dz*t);
+   const h=a[2]+(b[2]-a[2])*t;
+   if(d<3.9&&pt[1]>h+0.2)return false;
+  }
+  return true;
+ }
+ /* v2.1 dense samples (~0.65m) so strip chords follow hairpins
+    instead of cutting across the exit arm */
+ const denseSamples=(()=>{
+  const out=[];
+  for(let i=0;i<samples.length-1;i++){
+   const a=samples[i],b=samples[i+1];
+   for(let s=0;s<3;s++){const t=s/3;
+    out.push({x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t),h:lerp(a.h,b.h,t),
+     cum:lerp(a.cum,b.cum,t),dx:a.dx,dz:a.dz});}
+  }
+  out.push(samples[samples.length-1]);return out;
+ })();
+ function ribbon(width,yOff,mat,uvScale,clampClear){
   const verts=[],uvs=[],idx=[];
-  samples.forEach((p,i)=>{
+  const src=clampClear?denseSamples:samples;
+  src.forEach((p,i)=>{
    const nx=-p.dz,nz=p.dx;
-   verts.push(p.x+nx*width,p.h+yOff,p.z+nz*width, p.x-nx*width,p.h+yOff,p.z-nz*width);
+   let w=width;
+   if(clampClear)w=Math.min(w,clampOff(p,1,width,clampClear),clampOff(p,-1,width,clampClear));
+   verts.push(p.x+nx*w,p.h+yOff,p.z+nz*w, p.x-nx*w,p.h+yOff,p.z-nz*w);
    uvs.push(0,p.cum/(uvScale||6),1,p.cum/(uvScale||6));
-   if(i<samples.length-1){const a=i*2;idx.push(a,a+1,a+2,a+1,a+3,a+2);}
+   if(i<src.length-1){const a=i*2;
+    if(!clampClear||triClear(verts,a,a+1,a+2))idx.push(a,a+1,a+2);
+    if(!clampClear||triClear(verts,a+1,a+3,a+2))idx.push(a+1,a+3,a+2);}
   });
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
@@ -623,7 +771,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;g.add(m);return m;
  }
  // gravel shoulder under the asphalt
- ribbon(5.4,0.07,new THREE.MeshStandardMaterial({map:TEX.rock,color:0x6e6455,roughness:1,side:THREE.DoubleSide}),7);
+ ribbon(5.4,0.07,new THREE.MeshStandardMaterial({map:TEX.rock,color:0x6e6455,roughness:1,side:THREE.DoubleSide}),7,3.85);
  // neat grey asphalt, white edge lines + dashed white centre line
  const asphTex=canvasTex(256,256,(c,w,h)=>{
   c.fillStyle='#141518';c.fillRect(0,0,w,h);
@@ -644,12 +792,14 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
     the road — by construction, not by sampling. */
  function stripGeo(fn){
   const verts=[],uvs=[],idx=[];
-  samples.forEach((p,i)=>{
+  denseSamples.forEach((p,i)=>{
    const vn=valleyN(p);
    const a=fn(p,vn,0),b=fn(p,vn,1);
    verts.push(a[0],a[1],a[2],b[0],b[1],b[2]);
    uvs.push(p.cum/5,0,p.cum/5,3.2);
-   if(i<samples.length-1){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
+   if(i<denseSamples.length-1){const k=i*2;
+    if(triClear(verts,k,k+1,k+2))idx.push(k,k+1,k+2);
+    if(triClear(verts,k+1,k+3,k+2))idx.push(k+1,k+3,k+2);}
   });
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
@@ -664,14 +814,26 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
  const stoneMat=new THREE.MeshStandardMaterial({map:TEX.rock,bumpMap:TEX.rock,bumpScale:.5,color:0x9a9182,roughness:.98,side:THREE.DoubleSide});
  const cutMat=new THREE.MeshStandardMaterial({map:TEX.rock,bumpMap:TEX.rock,bumpScale:.7,color:0x8d8474,roughness:1,side:THREE.DoubleSide,flatShading:true});
  const slopeMat=new THREE.MeshStandardMaterial({map:TEX.foliage,bumpMap:TEX.foliage,bumpScale:.4,color:0x7d9a68,roughness:1,side:THREE.DoubleSide});
- // bench top: 7.2m to valley edge, 9m into hillside, just under asphalt
- stripMesh((p,vn,k)=>k===0?[p.x+vn[0]*7.2,p.h-0.12,p.z+vn[1]*7.2]:[p.x-vn[0]*9,p.h-0.12,p.z-vn[1]*9],benchMat);
- // valley retaining face: stone wall dropping from bench edge
- stripMesh((p,vn,k)=>k===0?[p.x+vn[0]*7.2,p.h-0.1,p.z+vn[1]*7.2]:[p.x+vn[0]*8.8,p.h-7.6,p.z+vn[1]*8.8],stoneMat);
+ /* v2.1 narrow clamped cross-section: fits the ~2.8m gap between
+    stacked road edges; every strip endpoint clears all corridors.
+    Heights match churamSurface() so feet/car/ground agree. */
+ const off=(p,vn,side,desired)=>{const o=clampOff(p,side,desired,3.85);
+  return [p.x+vn[0]*side*o,p.z+vn[1]*side*o,o];};
+ const hillY=(p,o)=>o<=4.55?p.h-0.1:o<=7.2?lerp(p.h-0.1,p.h+4.35,(o-4.55)/2.65)
+  :lerp(p.h+4.35,p.h+4.9,clamp((o-7.2)/2,0,1));
+ const valleyY=(p,o)=>o<=4.6?p.h-0.1:lerp(p.h-0.1,p.h-5.2,clamp((o-4.6)/2.4,0,1));
+ // bench top just under shoulder
+ stripMesh((p,vn,k)=>{const q=k===0?off(p,vn,1,4.6):off(p,vn,-1,4.6);
+  return [q[0],p.h-0.12,q[1]];},benchMat);
+ // valley retaining face: stone wall dropping from shoulder edge
+ stripMesh((p,vn,k)=>{const q=k===0?off(p,vn,1,4.6):off(p,vn,1,7.0);
+  return [q[0],valleyY(p,q[2]),q[1]];},stoneMat);
  // hillside cut wall: rock face rising behind the road
- stripMesh((p,vn,k)=>k===0?[p.x-vn[0]*5.1,p.h-0.1,p.z-vn[1]*5.1]:[p.x-vn[0]*7.9,p.h+4.7,p.z-vn[1]*7.9],cutMat);
- // vegetated slope from cut-wall top up to the next terrace
- stripMesh((p,vn,k)=>k===0?[p.x-vn[0]*7.9,p.h+4.7,p.z-vn[1]*7.9]:[p.x-vn[0]*11.5,p.h+6.4,p.z-vn[1]*11.5],slopeMat);
+ stripMesh((p,vn,k)=>{const q=k===0?off(p,vn,-1,4.55):off(p,vn,-1,7.2);
+  return [q[0],hillY(p,q[2]),q[1]];},cutMat);
+ // vegetated slope from cut-wall top toward the next terrace
+ stripMesh((p,vn,k)=>{const q=k===0?off(p,vn,-1,7.2):off(p,vn,-1,9.2);
+  return [q[0],hillY(p,q[2]),q[1]];},slopeMat);
  // massif wall behind the top level + side ridges framing the ghat
  (function massif(){
   const wall=new THREE.Mesh(new THREE.PlaneGeometry(190,64,24,6),cutMat);
@@ -694,9 +856,9 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
     c.lineWidth=trr(1,3.4);c.beginPath();c.moveTo(x,trr(-20,40));c.lineTo(x+trr(-3,3),h);c.stroke();}
   });
   foamTex.wrapS=foamTex.wrapT=THREE.RepeatWrapping;
-  [[64,-133.4,8.6,0],[38,-146.6,13.6,0],[70,-159.6,18.6,0]].forEach(f=>{
-   const fall=new THREE.Mesh(new THREE.PlaneGeometry(1.7,6.4),
-    new THREE.MeshBasicMaterial({map:foamTex,transparent:true,opacity:.42,depthWrite:false,side:THREE.DoubleSide}));
+  [[64,-135.4,9.6,0],[38,-148.6,14.6,0],[70,-161.6,19.6,0]].forEach(f=>{
+   const fall=new THREE.Mesh(new THREE.PlaneGeometry(1.25,5.2),
+    new THREE.MeshBasicMaterial({map:foamTex,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide}));
    fall.position.set(f[0],f[2],f[1]);fall.rotation.x=0.32;g.add(fall);
   });
  })();
@@ -706,10 +868,20 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   samples.forEach((p,i)=>{
    if(i%2)return;
    const vn=valleyN(p);
-   // hillside slope trees above the cut wall
-   spots.push({x:p.x-vn[0]*(8.6+((i*37)%10)/6),z:p.z-vn[1]*(8.6+((i*37)%10)/6),y:p.h+5.1,s:0.9+((i*53)%10)/14,r:i*1.7});
-   // valley-edge trees below the retaining wall, sparse
-   if(i%6===0)spots.push({x:p.x+vn[0]*11.5,z:p.z+vn[1]*11.5,y:Math.max(2.2,p.h-8.2),s:1.15,r:i*2.3});
+   /* v2.1: hillside trees only where they clear EVERY leg (old fixed
+      8.6-10.3m offset = middle of the leg above). Base sits on the
+      cut-wall/slope surface churamSurface() reports. */
+   const ho=7.4+((i*37)%10)/7;
+   const hx=p.x-vn[0]*ho,hz=p.z-vn[1]*ho;
+   if(distToChuram(hx,hz)>=6.4)
+    spots.push({x:hx,z:hz,y:groundY(hx,hz)-0.25,s:0.85+((i*53)%10)/16,r:i*1.7});
+   // valley-floor trees below the retaining wall, sparse
+   if(i%6===0&&p.h>9){
+    const vo=10.5+((i*29)%10)/5;
+    const vx=p.x+vn[0]*vo,vz=p.z+vn[1]*vo;
+    if(distToChuram(vx,vz)>=6.4)
+     spots.push({x:vx,z:vz,y:terrainMeshY(vx,vz)-0.15,s:1.1,r:i*2.3});
+   }
   });
   const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16,0.34,3,7),M.trunk,spots.length);
   const crowns=new THREE.InstancedMesh(new THREE.ConeGeometry(1.45,4.8,8),M.leafDark,spots.length);
@@ -749,7 +921,11 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
  }
  // black-and-white concrete barrier blocks along the drop edge
  (function barriers(){
-  const spots=samples.filter((p,i)=>i%2===0);
+  const spots=samples.filter((p,i)=>{
+   if(i%2)return false;
+   const vn=valleyN(p);
+   return distToChuram(p.x+vn[0]*3.95,p.z+vn[1]*3.95)>=3.8; // not on next leg
+  });
   const inst=new THREE.InstancedMesh(new THREE.BoxGeometry(1.7,0.58,0.42),
    new THREE.MeshStandardMaterial({map:TEX.rock,roughness:.9}),spots.length);
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
@@ -782,7 +958,9 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1);
   bendIdx.forEach((bi,i)=>{
    const b=CHURAM_PTS[bi],out=b[0]>50?1:-1;
-   v.set(b[0]+out*4.6,b[2]+0.55,b[1]);m4.compose(v,q,sc);
+   const rx=b[0]+out*4.35,rz=b[1];
+   const hide=distToChuram(rx,rz)<3.85?0.001:1;
+   v.set(rx,b[2]+0.55,rz);sc.set(hide,hide,hide);m4.compose(v,q,sc);
    inst.setMatrixAt(i,m4);
   });
   g.add(inst);
@@ -804,8 +982,8 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   board.position.y=h*0.9+h/2;board.castShadow=true;grp.add(board);
   g.add(grp);addBoxCollider(x,z,w/2,0.3,rotY);return grp;
  }
- signBoard(36,-117.5,0.12,6.4,3.0,'ചുരം  CHURAM','വയനാട് · WAYANAD');
- signBoard(25.2,-166.5,0.35,4.6,2.2,'CHURAM','VIEW POINT');
+ signBoard(36,-116.6,0.12,6.4,3.0,'ചുരം  CHURAM','വയനാട് · WAYANAD');
+ signBoard(26.5,-163.2,0.35,4.6,2.2,'CHURAM','VIEW POINT');
  // base viewpoint: parking apron, railing, bench, tea stall
  (function baseViewpoint(){
   const apron=new THREE.Mesh(new THREE.CircleGeometry(6.2,26),
@@ -817,6 +995,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   box(0.14,0.55,0.55,M.woodDark,33.9,groundY(33,-117.8)+0.27,-117.8,g);
   // little tea stall at the foot of the bends
   const stall=new THREE.Group();stall.position.set(25.5,groundY(25.5,-118),-118);stall.rotation.y=0.25;
+  box(3.9,1.7,2.9,M.rock,0,-0.7,0,stall); // foundation to valley floor
   box(3.6,2.3,2.6,M.wallBlue,0,1.15,0,stall);
   const roof=box(4.3,0.16,3.3,M.roofDark,0,2.62,0,stall);roof.rotation.z=0.1;
   box(3.8,0.1,1.1,M.wood,0,1.05,1.75,stall);
@@ -857,8 +1036,8 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
     c.fillStyle=gr;c.beginPath();c.arc(x,y,r,0,7);c.fill();
    }});
   [[52,-134,8],[52,-148,13.5],[52,-161,19],[84,-140,9],[20,-154,15],[40,-128,6.5]].forEach(m=>{
-   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex,transparent:true,opacity:.17,depthWrite:false}));
-   sp.position.set(m[0],m[2]+2.5,m[1]+7);sp.scale.set(40,6,1);g.add(sp);
+   const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:mistTex,transparent:true,opacity:.12,depthWrite:false}));
+   sp.position.set(m[0],m[2]+2.5,m[1]+11);sp.scale.set(34,5,1);g.add(sp);
   });
  })();
  // layered hills behind the mountain + pines on the upper slopes
@@ -872,9 +1051,8 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   });
   const spots=[];let guard=0;
   while(spots.length<110&&guard++<3000){
-   const x=rr(4,102),z=rr(-170,-118);
-   if(distToChuram(x,z)<8.5)continue;
-   if(groundY(x,z)<9)continue;
+   const x=rr(4,102),z=rr(-170,-131); // v2.1 not in spawn/menu foreground
+   if(distToChuram(x,z)<7.2||distToRoad(x,z)<7)continue;
    spots.push({x:x,z:z,s:rr(.8,1.6),r:rand()*6.28});
   }
   const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.14,0.3,2.6,7),M.trunk,spots.length);
@@ -882,7 +1060,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
         v=new THREE.Vector3(),sc=new THREE.Vector3(),col=new THREE.Color();
   spots.forEach((sp,i)=>{
-   const gy=groundY(sp.x,sp.z)-0.1;
+   const gy=terrainMeshY(sp.x,sp.z)-0.1; // v2.1: valley floor, not bench formula
    e.set(0,sp.r,0);q.setFromEuler(e);
    v.set(sp.x,gy+1.3*sp.s,sp.z);sc.set(sp.s,sp.s,sp.s);m4.compose(v,q,sc);
    trunks.setMatrixAt(i,m4);
@@ -1109,7 +1287,7 @@ const treeSpots=[];
    const a=rand()*6.28,d=rr(1.2,4.2);x=t.x+Math.cos(a)*d;z=t.z+Math.sin(a)*d;}
   else{x=rr(-HALF+4,HALF-4);z=rr(-HALF+4,HALF-4);}
   e.set(0,rand()*6.28,0);q.setFromEuler(e);
-  const fs=(distToRoad(x,z)<4.4||distToChuram(x,z)<6.5)?0.001:rr(.7,1.6);v.set(x,groundY(x,z)-.03,z);sc.set(fs,fs,fs);
+  const fs=(distToRoad(x,z)<4.8||distToChuram(x,z)<7.2)?0.001:rr(.7,1.6);v.set(x,groundY(x,z)-.03,z);sc.set(fs,fs,fs);
   m4.compose(v,q,sc);ferns.setMatrixAt(i,m4);
   ferns.setColorAt(i,col.setHSL(.33+rand()*.05,.5,.5+rand()*.4));
  }
@@ -1130,7 +1308,7 @@ const treeSpots=[];
  for(let i=0;i<1150;i++){
   let x=rr(-HALF+3,HALF-3),z=rr(-HALF+3,HALF-3);
   e.set(rr(-.08,.08),rand()*6.28,rr(-.08,.08));q.setFromEuler(e);
-  const gs=(distToRoad(x,z)<3.9||distToChuram(x,z)<5.4)?0.001:rr(.65,1.7);v.set(x,groundY(x,z)-.04,z);sc.set(gs,gs*rr(.8,1.35),gs);
+  const gs=(distToRoad(x,z)<4.6||distToChuram(x,z)<6.4)?0.001:rr(.65,1.7); // v2.1 clear of asphaltv.set(x,groundY(x,z)-.04,z);sc.set(gs,gs*rr(.8,1.35),gs);
   m4.compose(v,q,sc);grass.setMatrixAt(i,m4);
   grass.setColorAt(i,col.setHSL(.3+rand()*.07,.52,.5+rand()*.45));
  }
@@ -1145,7 +1323,7 @@ function makeHouse(x,z,rot,opts){
  const wallMat=opts.wall||M.wall, roofMat=opts.roof||M.roof;
  const roofH=opts.roofH||2.1;
  // laterite-stone foundation plinth + wall body + corner trim
- box(w+0.35,0.55,d+0.35,M.rock,0,0.24,0,g);
+ box(w+0.35,1.7,d+0.35,M.rock,0,-0.34,0,g); // v2.1 deep plinth: no floating corners
  box(w,h,d,wallMat,0,h/2+0.18,0,g);
  [[-w/2,-d/2],[w/2,-d/2],[-w/2,d/2],[w/2,d/2]].forEach(cn=>{
   box(0.22,h,0.22,M.woodDark,cn[0],h/2+0.18,cn[1],g);});
@@ -1298,7 +1476,7 @@ let carSmoke=[],carGroup=null,carHeadMat=null,carBeam=null,carLight=null;
  sph(0.11,new THREE.MeshStandardMaterial({color:0x7e1d17,emissive:0xd8231a,emissiveIntensity:.5}),-2.16,0.58,0.62,g);
  sph(0.11,new THREE.MeshStandardMaterial({color:0x7e1d17,emissive:0xd8231a,emissiveIntensity:.5}),-2.16,0.58,-0.62,g);
  // headlight beam cone + spotlight (cinematic driving)
- carBeam=new THREE.Mesh(new THREE.ConeGeometry(2.6,12,20,1,true),
+ carBeam=new THREE.Mesh(new THREE.ConeGeometry(1.7,11,20,1,true), // v2.1 slimmer beam
   new THREE.MeshBasicMaterial({color:0xffe9bb,transparent:true,opacity:0,depthWrite:false,
    side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
  carBeam.rotation.z=Math.PI/2-0.055;carBeam.position.set(8.1,0.42,0);g.add(carBeam);
@@ -1428,7 +1606,7 @@ function scatterModel(name,spots){
    const inst=new THREE.InstancedMesh(p.geo,p.mat,spots.length);
    spots.forEach((sp,i)=>{
     e.set(0,sp.r,0);q.setFromEuler(e);
-    v.set(sp.x,groundY(sp.x,sp.z)-0.08,sp.z);
+    v.set(sp.x,groundY(sp.x,sp.z)-0.12,sp.z);
     sc.set(sp.s,sp.s*(sp.sy||1),sp.s);
     m4.compose(v,q,sc);inst.setMatrixAt(i,m4);
    });
@@ -1482,7 +1660,7 @@ scatterModel('palm-bend',modelSpots(12,palmSpot));
 /* Boulders on the cut slopes beside the hairpin bends. */
 function rockSpot(){
  const x=mrr(8,102),z=mrr(-170,-110),d=distToChuram(x,z);
- if(d<7.5||d>16||Math.hypot(x-36,z+119)<11||Math.hypot(x-42,z+112)<9)return null;
+ if(d<8.5||d>16||Math.hypot(x-36,z+119)<11||Math.hypot(x-42,z+112)<9)return null;
  const s=Math.min(mrr(2.6,4.6),(d-4.4)*1.15);
  return {x:x,z:z,s:s,sy:mrr(.8,1.15),r:mrand()*6.28,col:s>3.6?1.7:0};
 }
@@ -1494,7 +1672,7 @@ scatterModel('bush',modelSpots(36,()=>{
  if(zone<0.45){x=mrr(5,95);z=mrr(-140,-85);}
  else if(zone<0.75){x=mrr(-100,-45);z=mrr(-5,75);}
  else{x=mrr(25,120);z=mrr(55,140);}
- if(!clearOfWorld(x,z,5,7.2,9))return null;
+ if(!clearOfWorld(x,z,5,8.2,9))return null;
  return {x:x,z:z,s:mrr(2.2,3.6),sy:mrr(.85,1.1),r:mrand()*6.28};
 }));
 /* Hero props: a real parked sedan at the viewpoint apron (the wreck
@@ -1510,7 +1688,7 @@ placeModel('tent',-21.5,-57.5,0.85,4,{circle:1.9});
 placeModel('sign',44.5,-107.5,2.75,3.4,{circle:0.35});
 placeModel('sign',-65.5,28.5,2.2,3.4,{circle:0.35});
 placeModel('log-stack',LOC.tea.x+6.5,LOC.tea.z+3.5,1.9,3,{circle:0.8});
-placeModel('campfire',42,-118.2,1.1,3.4,{circle:1.0});
+placeModel('campfire',41,-116.6,1.1,3.4,{circle:1.0}); // v2.1 off the shoulder
 [27,30.5,34].forEach(fx=>{
  placeModel('fence',fx,-110.8,0,3.2,{seg:[fx-1.6,-110.8,fx+1.6,-110.8]});
 });
@@ -2314,7 +2492,7 @@ addNPC('Farmer Bilal',70,99,-0.8,
  scatterModel('palm-detailed-short',modelSpots(8,palmSpot));
  scatterModel('pine-crooked',modelSpots(14,()=>{
   const x=mrr(-15,105),z=mrr(-168,-75);
-  if(!clearOfWorld(x,z,7.5,9.5,12))return null;
+  if(!clearOfWorld(x,z,7.5,11.5,12))return null; // v2.1 wide crooked canopy
   return {x:x,z:z,s:mrr(4.6,6.4),sy:mrr(.95,1.2),r:mrand()*6.28,col:0.5};
  }));
  scatterModel('rock-tall',modelSpots(10,rockSpot));
@@ -4066,18 +4244,18 @@ const CINE_SHOTS=[
   mal:'വാതിൽ തള്ളിത്തുറന്ന് അവൻ പുറത്തിറങ്ങി. ഫോണിൽ സിഗ്നലില്ല.',
   en:'He forced the door open and climbed out. No signal on his phone.',
   playerA:[53.4,-123.2],playerB:[47,-117],
-  camA:[58,2.6,-118],camB:[52,2.2,-112],lookA:[53,1.4,-123],lookB:[47,1.4,-117]},
+  camA:[57,2.0,-119],camB:[51,1.8,-113],lookA:[53,1.4,-123],lookB:[47,1.4,-117]},
  {dur:8,mode:'call',t0:19.15,t1:19.35,sound:'call',flashlight:true,heading:-0.92,
   mal:'“ആരെങ്കിലും ഉണ്ടോ?” അവൻ വിളിച്ചു. മറുപടിയായി കാട്ടിൽ നിന്ന് ഒരു ശബ്ദം മാത്രം.',
   en:'“Is anyone there?” he called. From the forest, only a voice answered.',
   whisperMal:'ഇവിടെ വാ...',whisperEn:'“Come here…”',whisperLatin:'Ivide vaa...',
   playerA:[47,-117],playerB:[47,-117],
-  camA:[52,2.2,-112],camB:[50.5,1.9,-113.5],lookA:[47,1.5,-117],lookB:[44,1.5,-115]},
+  camA:[51.5,1.9,-112.5],camB:[51,1.8,-113],lookA:[47,1.5,-117],lookB:[47,1.5,-117]},
  {dur:10,mode:'walk',t0:19.35,t1:19.55,sound:'forestWalk',walk:true,flashlight:true,heading:-0.86,
   mal:'സഹായം തേടി അവൻ ടോർച്ചുമായി കാടിനുള്ളിലേക്ക് നടന്നു.',
   en:'Torch in hand, he walked into the forest to find help.',
   playerA:[47,-117],playerB:[30,-102],
-  camA:[52,3.4,-110],camB:[37,2.8,-96],lookA:[44,1.5,-114],lookB:[28,1.5,-101]},
+  camA:[51,2.4,-111],camB:[36,2.2,-97],lookA:[44,1.5,-114],lookB:[28,1.5,-101]},
  {dur:9,mode:'whispers',t0:19.55,t1:19.7,sound:'whispers',flashlight:true,heading:-0.86,
   mal:'മരങ്ങൾക്കിടയിൽ നിന്ന് മന്ത്രങ്ങൾ. അവന്റെ പേര് ചൊല്ലി ആരോ വിളിക്കുന്നു.',
   en:'Whispers between the trees. Something was calling his name.',
@@ -4094,13 +4272,13 @@ const CINE_SHOTS=[
   en:'It was warm. Almost alive. And still, he picked it up.',
   whisperMal:'എടുക്കൂ...',whisperEn:'“Take it…”',whisperLatin:'Edukkku...',
   playerA:[16.9,-94.7],playerB:[16.9,-94.7],
-  camA:[21.5,2.5,-89.5],camB:[18.8,1.9,-91.6],lookA:[14,1.7,-94],lookB:[14.8,1.9,-94]},
+  camA:[23,2.8,-88],camB:[20.5,2.2,-90.5],lookA:[14,1.7,-94],lookB:[14.8,1.9,-94]},
  {dur:10,mode:'awaken',t0:19.95,t1:20.3,sound:'awaken',flashlight:true,heading:-1.47,shake:0.35,
   mal:'എന്തോ ഉണർന്നു. കാട് മുഴുവൻ നിശ്ശബ്ദമായി. ഇരുട്ട് അവന്റെ പേര് അറിഞ്ഞു.',
   en:'Something awakened. The whole forest fell silent. The darkness learned his name.',
   whisperMal:'ഇനി നീ ഞങ്ങളുടേതാണ്.',whisperEn:'“Now you are ours.”',whisperLatin:'Ini nee njangaludethaanu.',
   playerA:[16.9,-94.7],playerB:[16.9,-94.7],
-  camA:[18.8,1.9,-91.6],camB:[33,13,-74],lookA:[15,1.8,-94],lookB:[14,2,-94]}
+  camA:[20.5,2.2,-90.5],camB:[33,13,-74],lookA:[15,1.8,-94],lookB:[14,2,-94]}
 ];
 const CINE_TOTAL=CINE_SHOTS.reduce((a,sh)=>a+sh.dur,0);
 const cine={t:0,shot:-1,p:0,phase:0,done:true,carRy:0};
@@ -4731,7 +4909,7 @@ function updateCinematic(dt){
  if(driving){
   const u=lerp(shot.carFrom,shot.carTo,shot.mode==='figure'?smoothstep(0,1,p):p);
   setCarOnDrive(u);
-  if(carBeam)carBeam.material.opacity=0.15;
+  if(carBeam)carBeam.material.opacity=0.07;
   if(carLight){carLight.visible=true;carLight.intensity=shot.mode==='figure'&&p>0.55?(Math.sin(now*37)>0?260:60):270;}
   if(carHeadMat)carHeadMat.emissiveIntensity=2.4;
  }else if(shot.mode==='swerve'||shot.mode==='crash'){
@@ -4807,9 +4985,9 @@ function updateCinematic(dt){
   const u=cine.carU||0,routeLen=CINE_DRIVE.getLength();
   let rp,side,up;
   if(shot.mode==='drive'){rp=cineRoutePoint(u-16/routeLen);side=13;up=12;}
-  else if(shot.mode==='track'){rp=cineRoutePoint(u-9/routeLen);side=6;up=3.4;}
-  else if(shot.mode==='figure'){rp=cineRoutePoint(u-7.5/routeLen);side=5.5;up=2.6;}
-  else{rp=cineRoutePoint(u+11/routeLen);side=2.8;up=1.9;}
+  else if(shot.mode==='track'){rp=cineRoutePoint(u-9/routeLen);side=5.2;up=3.2;}
+  else if(shot.mode==='figure'){rp=cineRoutePoint(u-8.5/routeLen);side=4.6;up=2.9;}
+  else{rp=cineRoutePoint(u+13/routeLen);side=4.4;up=2.7;} // v2.1 front cam clear of slope/trees
   _camPos.set(rp.x+rp.vn[0]*side,rp.h+up,rp.z+rp.vn[1]*side);
   _camPos.y=Math.max(_camPos.y,groundY(_camPos.x,_camPos.z)+1.8);
   _camLook.copy(carGroup.position);_camLook.y+=0.9;
