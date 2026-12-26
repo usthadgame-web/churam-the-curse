@@ -2231,12 +2231,12 @@ loadModelFull('hero-survivor',gltf=>{
   hero.mixer=new THREE.AnimationMixer(root);
   gltf.animations.forEach(clip=>{hero.actions[clip.name]=hero.mixer.clipAction(clip);});
   if(!hero.actions['Idle_Loop']||!hero.actions['Walk_Loop'])return; /* keep code hero */
-  hero.bones={};
+  hero.bones={};hero.rest={};
   root.traverse(o=>{
    if(o.name==='hand_r')hero.handR=o;
    if(o.name==='hand_l')hero.handL=o;
    if(o.name==='spine_02')hero.spine=o;
-   if(o.isBone)hero.bones[o.name]=o;
+   if(o.isBone){hero.bones[o.name]=o;hero.rest[o.name]=o.quaternion.clone();}
   });
   /* backpack + straps on the spine bone (survivor look) */
   if(hero.spine){
@@ -2270,23 +2270,68 @@ loadModelFull('hero-survivor',gltf=>{
    CC0 motorcycle in the Kenney/Quaternius packs already downloaded),
    parked at the viewpoint apron near spawn. */
 scene.add(camera);
+/* Proper first-person hand, built in camera space so it always frames
+   in the lower corners: angled jacket forearm + cuff from the corner,
+   wrist, palm with thenar mound, four 3-joint fingers with knuckles +
+   nails curled in a grip, 2-joint thumb across. (v2.2's was a sleeve
+   cylinder ending in a ball — "a roll and a flower", Ameen.) */
 function fpArm(side){
  const g=new THREE.Group();
- const sleeveMat=new THREE.MeshStandardMaterial({color:0x5d7050,roughness:.92});
- const skinMat=new THREE.MeshStandardMaterial({color:0x9a6b4a,roughness:.75});
- const sleeve=cyl(0.055,0.075,0.42,sleeveMat,0,0,0.1,g,12);
- sleeve.rotation.x=Math.PI/2-0.35;
- const cuff=cyl(0.062,0.062,0.07,new THREE.MeshStandardMaterial({color:0x33402c,roughness:.95}),0,0.055,-0.09,g,12);
- cuff.rotation.x=Math.PI/2-0.35;
- const palm=sph(0.055,skinMat,0,0.07,-0.17,g);palm.scale.set(0.85,0.55,1.25);
+ const sleeveMat=new THREE.MeshStandardMaterial({color:0x55663f,roughness:.94});
+ const cuffMat=new THREE.MeshStandardMaterial({color:0x33402c,roughness:.95});
+ const skinMat=new THREE.MeshStandardMaterial({color:0x8a5a3c,roughness:.68});
+ const skinDark=new THREE.MeshStandardMaterial({color:0x7d5538,roughness:.72});
+ const nailMat=new THREE.MeshStandardMaterial({color:0xd9bda6,roughness:.45});
+ const V=(x,y,z)=>new THREE.Vector3(x,y,z);
+ /* forearm from bottom-outside corner up to the wrist */
+ tubeBetween(V(side*0.24,-0.30,0.10),V(side*0.10,-0.13,-0.10),0.078,sleeveMat,g);
+ tubeBetween(V(side*0.10,-0.13,-0.10),V(side*0.045,-0.055,-0.20),0.058,sleeveMat,g);
+ tubeBetween(V(side*0.055,-0.068,-0.17),V(side*0.035,-0.040,-0.235),0.060,cuffMat,g);
+ tubeBetween(V(side*0.035,-0.040,-0.235),V(side*0.012,-0.012,-0.30),0.037,skinMat,g);
+ /* hand: palm centred near origin, fingers forward (-Z) */
+ const hand=new THREE.Group();hand.position.set(0,0,-0.315);
+ hand.rotation.set(0.35,side*-0.15,side*0.10);g.add(hand);
+ const palm=sph(0.052,skinMat,0,0,-0.030,hand);palm.scale.set(0.92,0.54,1.32);
+ const mound=sph(0.034,skinMat,side*-0.030,-0.014,-0.040,hand);
+ mound.scale.set(0.8,0.62,1.25);
+ const heel=sph(0.040,skinDark,0,-0.010,0.026,hand);heel.scale.set(0.95,0.56,0.9);
+ const fingers=[];
+ const flen=[[0.040,0.030,0.024],[0.044,0.033,0.026],[0.041,0.031,0.024],[0.032,0.024,0.019]];
  for(let i=0;i<4;i++){
-  const f=capsule(0.013,0.045,skinMat,-0.033+i*0.022,0.055,-0.245,g);
-  f.rotation.x=1.9;
+  let parent=hand,px=side*(0.036-i*0.0245),py=0.006,pz=-0.092;
+  const joints=[];
+  for(let j=0;j<3;j++){
+   const jg=new THREE.Group();jg.position.set(px,py,pz);parent.add(jg);
+   const L=flen[i][j],r=0.0105-j*0.0016-(i===3?0.0015:0);
+   const seg=capsule(r,L-r*1.2,skinMat,0,0,-L/2,jg);seg.rotation.x=Math.PI/2;
+   const kn=sph(r*1.07,skinMat,0,0,0,jg);kn.scale.set(1,0.9,1);
+   if(j===2)box(r*1.25,0.0035,L*0.55,nailMat,0,r*0.82,-L*0.55,jg);
+   joints.push(jg);parent=jg;px=0;py=0;pz=-L;
+  }
+  fingers.push(joints);
  }
- const thumb=capsule(0.014,0.04,skinMat,side*-0.055,0.06,-0.2,g);
- thumb.rotation.z=side*0.8;thumb.rotation.x=1.2;
- g.position.set(side*0.24,-0.26,-0.5);
- g.rotation.y=side*-0.12;
+ const thumbJ=[];
+ let tp=hand,tpx=side*-0.046,tpy=-0.008,tpz=-0.050;
+ for(let j=0;j<2;j++){
+  const jg=new THREE.Group();jg.position.set(tpx,tpy,tpz);
+  jg.rotation.set(-0.5-j*0.55,side*(0.85-j*0.35),side*0.35);tp.add(jg);
+  const L=j===0?0.042:0.032,r=0.0125-j*0.002;
+  const seg=capsule(r,L-r*1.2,skinMat,0,0,-L/2,jg);seg.rotation.x=Math.PI/2;
+  if(j===1)box(r*1.3,0.0035,L*0.5,nailMat,0,r*0.82,-L*0.55,jg);
+  thumbJ.push(jg);tp=jg;tpx=0;tpy=0;tpz=-L;
+ }
+ g.userData.setGrip=curl=>{
+  fingers.forEach(js=>{
+   js[0].rotation.x=-(0.35+curl*0.75);
+   js[1].rotation.x=-(0.30+curl*0.95);
+   js[2].rotation.x=-(0.20+curl*0.70);
+  });
+  thumbJ[0].rotation.x=-0.35-curl*0.35;
+  thumbJ[1].rotation.x=-0.45-curl*0.55;
+ };
+ g.userData.setGrip(0.72);
+ g.position.set(side*0.23,-0.20,-0.42);
+ g.rotation.y=side*-0.08;
  return g;
 }
 const fpArms=new THREE.Group();
@@ -2298,7 +2343,7 @@ function syncFpWeapon(kind){
  if(fpWeapon){fpWeapon.parent.remove(fpWeapon);fpWeapon=null;}
  if(!kind||kind==='fists')return;
  fpWeapon=new THREE.Group();
- fpWeapon.position.set(0,0.05,-0.18);fpWeapon.rotation.x=-0.35;fpWeapon.rotation.z=-0.55;fpWeapon.scale.setScalar(0.72);
+ fpWeapon.position.set(0.01,-0.01,-0.36);fpWeapon.rotation.x=-0.30;fpWeapon.rotation.z=-0.50;fpWeapon.scale.setScalar(0.72);
  if(kind==='stick'){const s=cyl(0.03,0.045,0.85,M.wood,0,0.3,-0.1,fpWeapon);s.rotation.x=0.5;}
  else if(kind==='pipe'){const s=cyl(0.035,0.035,0.78,M.metal,0,0.28,-0.08,fpWeapon);s.rotation.x=0.5;}
  else if(kind==='machete'){const b=box(0.045,0.66,0.12,M.metal,0,0.34,-0.1,fpWeapon);b.rotation.x=0.5;
@@ -2308,7 +2353,7 @@ function syncFpWeapon(kind){
  fpArmR.add(fpWeapon);
 }
 (function fpTorchProp(){
- fpTorch=new THREE.Group();fpTorch.position.set(0,0.07,-0.2);fpTorch.rotation.x=-0.6;
+ fpTorch=new THREE.Group();fpTorch.position.set(-0.01,-0.01,-0.37);fpTorch.rotation.x=-0.85;
  cyl(0.026,0.032,0.19,M.woodDark,0,0.05,-0.03,fpTorch,10);
  const lens=sph(0.038,new THREE.MeshBasicMaterial({color:0xffe9bb}),0,0.15,-0.07,fpTorch);
  lens.castShadow=false;fpTorch.visible=false;fpArmL.add(fpTorch);
@@ -2333,7 +2378,12 @@ function updateFpArms(dt){
  const t=performance.now()*0.001;
  const bob=BIKE.riding?Math.sin(t*31)*0.004*Math.min(1,Math.abs(BIKE.speed)/8)
   :Math.sin(P.phase*2)*0.012*Math.min(1,P.speedNorm);
- const tx=BIKE.riding?0.38:0.24,ty=BIKE.riding?-0.38:-0.26,tz=BIKE.riding?-0.58:-0.5;
+ const tx=BIKE.riding?0.31:0.23,ty=BIKE.riding?-0.32:-0.20,tz=BIKE.riding?-0.62:-0.42;
+ /* grip: tight on handlebar/weapon, relaxed when empty-handed */
+ const gripR=BIKE.riding?1:(P.weapon&&P.weapon!=='fists'?0.92:0.38);
+ const gripL=BIKE.riding?1:(P.flashlight?0.92:0.38);
+ if(fpArmR.userData.setGrip)fpArmR.userData.setGrip(gripR);
+ if(fpArmL.userData.setGrip)fpArmL.userData.setGrip(gripL);
  fpArmL.position.x=lerp(fpArmL.position.x,-tx,dt*7);
  fpArmR.position.x=lerp(fpArmR.position.x,tx,dt*7);
  fpArmL.position.y=lerp(fpArmL.position.y,ty+bob,dt*7);
@@ -2458,33 +2508,49 @@ function syncBikeTransform(){
 }
 function mountBike(){
  if(BIKE.riding||P.dead)return;
- BIKE.riding=true;BIKE.speed=0;P.crouch=false;P.sprinting=false;syncToggles();
+ BIKE.riding=true;BIKE.speed=0;P.crouch=false;P.sprinting=false;syncToggles();syncRideUI();
  P.x=BIKE.x;P.z=BIKE.z;P.y=BIKE.y;P.heading=BIKE.heading;P.vy=0;
  G.camYaw=BIKE.heading+Math.PI;
  AudioSys.bikeStart();
  if(weaponMesh)weaponMesh.visible=false;
- toast('🏍️ KANNAPPI SHAFI','Joystick up = ride · left/right = steer · USE = get off');
+ toast('🏍️ KANNAPPI SHAFI','ACCELERATE pedal = ride · ◀ ▶ steer · GET OFF to park');
  syncBikeTransform();
 }
 function dismountBike(){
  if(!BIKE.riding)return;
- BIKE.riding=false;BIKE.speed=0;BIKE.lean=0;
+ BIKE.riding=false;BIKE.speed=0;BIKE.lean=0;syncRideUI();
+ playerMesh.rotation.x=0;
  const rx=Math.cos(BIKE.heading),rz=-Math.sin(BIKE.heading);
  const np=moveActor(BIKE.x+rx*1.1,BIKE.z+rz*1.1,0,0,0.45,false,false);
  P.x=np.x;P.z=np.z;P.y=groundY(P.x,P.z);P.heading=BIKE.heading;P.vy=0;
  AudioSys.bikeStop();if(weaponMesh)weaponMesh.visible=true;syncBikeTransform();writeSave(false);
  toast('🏍️ Parked','KANNAPPI SHAFI will wait here.');
 }
+/* Seated rider pose, applied AFTER the mixer every frame while riding
+   (v2.2 defined this but never called it — the crouch clip played
+   instead, which is why sitting looked bad). Bone rotations are in the
+   Quaternius rig's local space; values tuned against render frames:
+   hips on the seat, thighs forward along the tank, knees bent, feet
+   back on the pegs, arms reaching forward-down to the grips. */
 function poseRider(){
- if(!hero.ready||!hero.bones)return;
+ if(!hero.ready||!hero.bones||!hero.rest)return;
  const b=hero.bones;
- const set=(n,x,y,z)=>{const o=b[n];if(o)o.rotation.set(x,y||0,z||0);};
- set('thigh_l',-1.25,0,0.18);set('thigh_r',-1.25,0,-0.18);
- set('calf_l',1.35);set('calf_r',1.35);
- set('foot_l',-0.2);set('foot_r',-0.2);
- set('upperarm_l',-0.85,0,0.35);set('upperarm_r',-0.85,0,-0.35);
- set('lowerarm_l',-0.45);set('lowerarm_r',-0.45);
- set('spine_01',0.18);set('spine_02',0.12);
+ /* delta rotations ON TOP of each bone's rest orientation — setting
+    absolute Euler angles destroys the rig's rest pose (bent double). */
+ const q=new THREE.Quaternion(),e=new THREE.Euler();
+ const set=(n,x,y,z)=>{const o=b[n];if(!o||!hero.rest[n])return;
+  e.set(x,y||0,z||0);q.setFromEuler(e);
+  o.quaternion.copy(hero.rest[n]).multiply(q);};
+ set('pelvis',0.18,0,0);
+ set('thigh_l',1.38,0.10,0.14);set('thigh_r',1.38,-0.10,-0.14);
+ set('calf_l',-1.66,0,0);set('calf_r',-1.66,0,0);
+ set('foot_l',0.30,0,0);set('foot_r',0.30,0,0);
+ set('spine_01',0.14,0,0);set('spine_02',0.08,0,0);set('spine_03',0.03,0,0);
+ set('neck_01',-0.16,0,0);set('Head',-0.06,0,0);
+ set('clavicle_l',0,0,0.08);set('clavicle_r',0,0,-0.08);
+ set('upperarm_l',0.85,0,0.28);set('upperarm_r',0.85,0,-0.28);
+ set('lowerarm_l',0.30,0,0);set('lowerarm_r',0.30,0,0);
+ set('hand_l',0.40,0,0.12);set('hand_r',0.40,0,-0.12);
 }
 function updateBike(dt,ix,iy,boost){
  const throttle=clamp(-iy,-1,1),steerIn=clamp(ix,-1,1);
@@ -2500,9 +2566,12 @@ function updateBike(dt,ix,iy,boost){
  BIKE.steer=lerp(BIKE.steer,steerIn,dt*8);
  const spdF=clamp(Math.abs(BIKE.speed)/7,0,1);
  if(Math.abs(BIKE.speed)>0.15){
-  BIKE.heading+=BIKE.steer*dt*(1.55/(1+Math.abs(BIKE.speed)*0.055))*Math.sign(BIKE.speed)*Math.min(1,Math.abs(BIKE.speed)/2.5);
+  /* heading+ turns toward screen-LEFT in this convention (forward=
+     sin/cos, camera behind), so steer-right (ix>0) must DECREASE
+     heading. v2.2 had this inverted — Ameen: left turned right. */
+  BIKE.heading-=BIKE.steer*dt*(1.55/(1+Math.abs(BIKE.speed)*0.055))*Math.sign(BIKE.speed)*Math.min(1,Math.abs(BIKE.speed)/2.5);
  }
- BIKE.lean=lerp(BIKE.lean,-BIKE.steer*0.42*spdF,dt*6);
+ BIKE.lean=lerp(BIKE.lean,BIKE.steer*Math.sign(BIKE.speed||1)*0.42*spdF,dt*6); // lean INTO the turn
  const fx=Math.sin(BIKE.heading),fz=Math.cos(BIKE.heading);
  const dx=fx*BIKE.speed*dt,dz=fz*BIKE.speed*dt;
  const ox=BIKE.x,oz=BIKE.z;
@@ -2513,15 +2582,18 @@ function updateBike(dt,ix,iy,boost){
  syncBikeTransform();
  if(BIKE.wheelF)BIKE.wheelF.rotation.x+=BIKE.speed*dt/0.34;
  if(BIKE.wheelR)BIKE.wheelR.rotation.x+=BIKE.speed*dt/0.34;
- if(BIKE.bar)BIKE.bar.rotation.y=BIKE.steer*0.42;
+ if(BIKE.bar)BIKE.bar.rotation.y=-BIKE.steer*0.42;
  /* rider */
  P.x=BIKE.x;P.z=BIKE.z;P.y=BIKE.y;P.heading=BIKE.heading;P.vy=0;
  P.speedNorm=lerp(P.speedNorm,Math.abs(BIKE.speed)/4.6,dt*6);
  P.attackCd=Math.max(0,P.attackCd-dt);P.attackT+=dt/0.42;P.collectT+=dt/0.7;
  P.hurtT=Math.max(0,P.hurtT-dt);
- playerMesh.position.set(P.x,P.y+0.02,P.z);
+ /* hips on the seat: seat top ~0.90 (0.78*1.15) at z-0.48 rel. centre;
+    hero pelvis sits ~0.98 above his root, so root goes back + up. */
+ playerMesh.position.set(P.x-fx*0.30,P.y+0.08,P.z-fz*0.30);
  playerMesh.rotation.y=P.heading;playerMesh.rotation.z=BIKE.lean*0.85;
- if(hero.ready){updateHero(dt,{mode:'game',crouch:true,speedNorm:0,attackT:undefined,collectT:undefined});}
+ playerMesh.rotation.x=BIKE.inner?BIKE.inner.rotation.x*0.85:0;
+ if(hero.ready){updateHero(dt,{mode:'game',crouch:false,speedNorm:0,attackT:undefined,collectT:undefined});poseRider();}
  else animateHumanoid(playerMesh,0,0,{crouch:true});
  /* headlight auto at night */
  const night=isNight();
@@ -2975,27 +3047,53 @@ const AudioSys={
  bell(){this.tone(1180,1.6,'sine',0.1,1175);this.tone(1770,1.1,'sine',0.05,1765);},
  curseSting(){this.tone(98,2.6,'sawtooth',0.2,92);this.tone(104,2.6,'sawtooth',0.16,98,0.05);this.noise(2,0.12,300);},
  bikeEng:null,
+ /* v2.2.1 engine: single-cylinder thump, not a buzz. A pulse train
+    (saw through a resonant lowpass, amplitude-chopped at firing rate)
+    + sub sine + soft exhaust noise. Idle putters ~13 Hz, revs climb
+    with throttle, with gear-like steps as speed rises. No convolver. */
  bikeStart(){this.init();if(!this.ctx||this.bikeEng)return;try{
    const ctx=this.ctx,g=ctx.createGain();g.gain.value=0;g.connect(this.master);
-   const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=520;f.connect(g);
-   const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=62;o.connect(f);o.start();
-   const sub=ctx.createOscillator();sub.type='square';sub.frequency.value=31;
-   const sg=ctx.createGain();sg.gain.value=0.6;sub.connect(sg);sg.connect(f);sub.start();
-   g.gain.linearRampToValueAtTime(0.11,ctx.currentTime+0.35);
-   this.bikeEng={g:g,o:o,sub:sub,f:f};
-   this.tone(70,0.5,'sawtooth',0.16,140);
+   const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=380;f.Q.value=2.2;f.connect(g);
+   const chop=ctx.createGain();chop.gain.value=0.55;chop.connect(f);
+   const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=52;
+   const og=ctx.createGain();og.gain.value=0.5;o.connect(og);og.connect(chop);o.start();
+   const lfo=ctx.createOscillator();lfo.type='square';lfo.frequency.value=13;
+   const lg=ctx.createGain();lg.gain.value=0.45;lfo.connect(lg);lg.connect(chop.gain);lfo.start();
+   const sub=ctx.createOscillator();sub.type='sine';sub.frequency.value=26;
+   const sg=ctx.createGain();sg.gain.value=0.85;sub.connect(sg);sg.connect(g);sub.start();
+   const nb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate);
+   const nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=(Math.random()*2-1)*0.5;
+   const ns=ctx.createBufferSource();ns.buffer=nb;ns.loop=true;
+   const nf=ctx.createBiquadFilter();nf.type='bandpass';nf.frequency.value=240;nf.Q.value=0.7;
+   const ng=ctx.createGain();ng.gain.value=0.012;
+   ns.connect(nf);nf.connect(ng);ng.connect(g);ns.start();
+   g.gain.linearRampToValueAtTime(0.10,ctx.currentTime+0.4);
+   this.bikeEng={g:g,o:o,sub:sub,f:f,lfo:lfo,ns:ns,ng:ng,nf:nf,gear:0};
+   this.tone(58,0.45,'sawtooth',0.10,118);   // starter cough
+   this.noise(0.18,0.05,300);
   }catch(e){}},
  bikeUpdate(speed,throttle){const b=this.bikeEng;if(!b||!this.ctx)return;
-  const rpm=58+Math.abs(speed)*9.5+Math.max(0,throttle)*26;
-  b.o.frequency.setTargetAtTime(rpm,this.ctx.currentTime,0.06);
-  b.sub.frequency.setTargetAtTime(rpm/2,this.ctx.currentTime,0.06);
-  b.f.frequency.setTargetAtTime(420+Math.abs(speed)*55,this.ctx.currentTime,0.08);
-  b.g.gain.setTargetAtTime(0.075+Math.min(0.075,Math.abs(speed)*0.005),this.ctx.currentTime,0.09);},
+  const t=this.ctx.currentTime,sp=Math.abs(speed),thr=Math.max(0,throttle);
+  /* gear steps: rpm resets at speed bands like shifting up */
+  const gear=sp<4?0:sp<8?1:sp<12.5?2:3;
+  const band=[0,4,8,12.5][gear],bandTop=[4,8,12.5,21][gear];
+  const inBand=clamp((sp-band)/Math.max(1,bandTop-band),0,1);
+  const rpm=46+inBand*72+thr*30+(sp<0.3?Math.sin(t*9)*2.5:0); // idle lope
+  b.o.frequency.setTargetAtTime(rpm,t,0.07);
+  b.sub.frequency.setTargetAtTime(rpm/2,t,0.07);
+  b.lfo.frequency.setTargetAtTime(rpm/4,t,0.07);              // firing putter
+  b.f.frequency.setTargetAtTime(330+inBand*520+thr*260,t,0.09);
+  b.nf.frequency.setTargetAtTime(210+sp*26,t,0.1);
+  b.ng.gain.setTargetAtTime(0.010+sp*0.0016+thr*0.012,t,0.1);
+  b.g.gain.setTargetAtTime(0.085+Math.min(0.06,sp*0.004)+thr*0.02,t,0.1);
+  if(gear!==b.gear){b.gear=gear;this.noise(0.07,0.05,700);}   // shift clunk
+ },
  bikeStop(){const b=this.bikeEng;if(!b)return;this.bikeEng=null;try{
-   b.g.gain.linearRampToValueAtTime(0.0001,this.ctx.currentTime+0.3);
-   setTimeout(()=>{try{b.o.stop();b.sub.stop();b.g.disconnect();}catch(e){}},420);
+   b.g.gain.linearRampToValueAtTime(0.0001,this.ctx.currentTime+0.35);
+   setTimeout(()=>{try{b.o.stop();b.sub.stop();b.lfo.stop();b.ns.stop();b.g.disconnect();}catch(e){}},500);
   }catch(e){}},
- horn(){this.tone(392,0.32,'square',0.12);this.tone(494,0.32,'square',0.1);},
+ horn(){this.tone(370,0.34,'triangle',0.20);this.tone(466,0.34,'triangle',0.15);
+  this.tone(740,0.3,'sine',0.05);},
  /* ---- cinematic sound design ---- */
  engine:{nodes:[],gain:null,osc:null,sub:null,noiseGain:null},
  engineStart(){
@@ -3724,6 +3822,27 @@ function bindBtn(id,fn){const b=$(id);b.addEventListener('pointerdown',e=>{e.pre
 bindBtn('btnAtk',doAttack);bindBtn('btnJump',doJump);bindBtn('btnUse',doInteract);
 bindBtn('btnRun',toggleRun);bindBtn('btnCrouch',toggleCrouch);bindBtn('btnTorch',toggleTorch);
 bindBtn('btnView',toggleCamView);syncCamViewBtn();
+/* v2.2.1 dedicated riding switches: ◀ ▶ steer, pedals, horn, get off.
+   Hold-to-press state; joystick + keys still work and agree in sign. */
+const rideInput={left:false,right:false,gas:false,brake:false};
+function bindHold(id,key){
+ const b=$(id);if(!b)return;
+ const on=e=>{e.preventDefault();e.stopPropagation();AudioSys.init();rideInput[key]=true;b.classList.add('on');};
+ const off=e=>{rideInput[key]=false;b.classList.remove('on');};
+ b.addEventListener('pointerdown',on);
+ b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);
+ b.addEventListener('pointerleave',off);b.addEventListener('contextmenu',e=>e.preventDefault());
+}
+bindHold('btnRideLeft','left');bindHold('btnRideRight','right');
+bindHold('btnRideGas','gas');bindHold('btnRideBrake','brake');
+bindBtn('btnRideHorn',()=>{if(BIKE.riding)AudioSys.horn();});
+bindBtn('btnRideOff',()=>{if(BIKE.riding)dismountBike();});
+function syncRideUI(){
+ const r=BIKE.riding;
+ const rb=$('rideBtns');if(rb)rb.classList.toggle('hidden',!r);
+ const ab=$('actionBtns');if(ab)ab.style.display=r?'none':'';
+ if(!r){rideInput.left=rideInput.right=rideInput.gas=rideInput.brake=false;}
+}
 $('btnMap').addEventListener('click',()=>{AudioSys.init();openMap();});
 $('btnInv').addEventListener('click',()=>{AudioSys.init();openInventory();});
 $('btnPause').addEventListener('click',()=>{AudioSys.init();writeSave(false);openOverlay('pauseOverlay');});
@@ -3927,7 +4046,10 @@ function updatePlayer(dt){
  if(keys.KeyD||keys.ArrowRight)ix+=1;
  const il=Math.hypot(ix,iy);if(il>1){ix/=il;iy/=il;}
  const sprintHeld=P.sprinting||keys.ShiftLeft||keys.ShiftRight;
- if(BIKE.riding){updateBike(dt,ix,iy,sprintHeld);return;}
+ if(BIKE.riding){
+  if(rideInput.left)ix=-1;else if(rideInput.right)ix=1;
+  if(rideInput.gas)iy=-1;else if(rideInput.brake)iy=1;
+  updateBike(dt,ix,iy,sprintHeld);return;}
  const moving=il>0.12;
  let speed=P.crouch?2.1:(sprintHeld&&P.stamina>2?8.6:4.6);
  if(P.hunger<=0||P.thirst<=0)speed*=0.72;
@@ -4480,7 +4602,7 @@ function applySave(s){
   BIKE.x=clamp(s.bike.x,-HALF+4,HALF-4);BIKE.z=clamp(s.bike.z,-HALF+4,HALF-4);
   BIKE.heading=isFinite(s.bike.heading)?s.bike.heading:BIKE_HOME.heading;
  }else{BIKE.x=BIKE_HOME.x;BIKE.z=BIKE_HOME.z;BIKE.heading=BIKE_HOME.heading;}
- BIKE.riding=false;BIKE.speed=0;BIKE.lean=0;AudioSys.bikeStop();syncBikeTransform();
+ BIKE.riding=false;BIKE.speed=0;BIKE.lean=0;AudioSys.bikeStop();syncBikeTransform();syncRideUI();syncRideUI();
  if(s.camView==='hands'||s.camView==='body'){G.camView=s.camView;syncCamViewBtn();}
  setWeaponVisual(P.weapon);syncToggles();updateMissionHUD();updateVitals();
  playerMesh.position.set(P.x,P.y,P.z);playerMesh.rotation.y=P.heading;
