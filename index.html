@@ -383,7 +383,7 @@ body.android #gameTitle{filter:none}
   <div class="menuMist m2"></div>
   <div id="menuChapter">Chapter 1<br><b>Wayanad · 2026</b></div>
   <div id="menuInner">
-    <div id="menuKicker">Kerala · Wayanad · v3.0</div>
+    <div id="menuKicker">Kerala · Wayanad · v3.1</div>
     <h1 id="gameTitle">CHURAM</h1>
     <div id="titleRule"><span class="diamond"></span><span class="line"></span></div>
     <div id="gameSub">THE CURSE OF DARKNESS</div>
@@ -394,7 +394,7 @@ body.android #gameTitle{filter:none}
     <button class="menuBtn" id="btnHow"><span class="ic">?</span><span class="lbl">HOW TO PLAY<small>Controls &amp; survival guide</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnSettings"><span class="ic">⚙</span><span class="lbl">SETTINGS<small>Music · narration · graphics</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnCredits"><span class="ic">✦</span><span class="lbl">CREDITS<small>The world of Churam</small></span><span class="chev">›</span></button>
-    <div id="menuFoot">Third-person survival horror · 12-minute day &amp; night cycle<br>Joystick + drag to look on phone · WASD + mouse on desktop · v3.0</div>
+    <div id="menuFoot">Third-person survival horror · 12-minute day &amp; night cycle<br>Joystick + drag to look on phone · WASD + mouse on desktop · v3.1</div>
   </div>
   <button id="menuSoundHint" type="button">🔊 TAP FOR SOUND · theme music</button>
 </div>
@@ -498,7 +498,7 @@ body.android #gameTitle{filter:none}
     <h2>CREDITS</h2>
     <p><b>CHURAM: THE CURSE OF DARKNESS</b><br>ചുരം: ഇരുളിന്റെ ശാപം</p>
     <p>Concept, story and world design by <b>Ameen</b>. A fictionalised Kerala — Wayanad, Kozhikode and Malappuram — built as a browser survival-horror prototype.</p>
-    <p class="sub">Downloaded files (v3.0 graphics reset, ~40 MB of 3D items): 3D models — Kenney kits (kenney.nl) and Quaternius characters (quaternius.com); photo PBR textures and dusk sky — ambientCG (ambientcg.com) and Poly Haven (polyhaven.com). All CC0 licence — free for commercial use.</p>
+    <p class="sub">Downloaded files (v3.1 realistic graphics, ~40 MB of 3D items): photoscanned 3D models, photo PBR textures and skies — Poly Haven (polyhaven.com) and ambientCG (ambientcg.com); characters — Quaternius (quaternius.com). All CC0 licence — free for commercial use.</p>
     <p class="sub">Single-player chapter 1 · Multiplayer, full open world and the final ending are future stages of the roadmap.</p>
     <div class="closeRow"><button class="bigBtn primary" data-close="creditsOverlay">CLOSE</button></div>
   </div>
@@ -565,33 +565,43 @@ window.addEventListener('error',function(e){var b=document.getElementById('errBo
 
 <div id="bootLoad" style="position:fixed;inset:0;z-index:200;background:#060a08;color:#f2ead8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px">
 <div style="font-size:30px;font-weight:900;letter-spacing:.28em">CHURAM</div>
-<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v3.0</div>
+<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v3.1</div>
 <div style="width:min(320px,80vw);height:8px;border:1px solid rgba(216,169,78,.5);border-radius:99px;overflow:hidden"><div id="bootBar" style="height:100%;width:2%;background:#d8a94e;transition:width .3s"></div></div>
 <div id="bootMsg" style="font-size:14px;font-weight:600">Loading…</div>
-<div style="font-size:12px;color:#b9ac8d;max-width:340px">First time only: downloading the new realistic 3D graphics (about 41 MB). Please wait on this screen, best on Wi-Fi — after this it opens fast, even offline.</div>
+<div style="font-size:12px;color:#b9ac8d;max-width:340px">First time only: downloading the realistic 3D graphics (about 62 MB). Please wait on this screen, best on Wi-Fi — after this it opens fast, even offline.</div>
 <button id="bootRetry" style="display:none;padding:12px 26px;border-radius:99px;border:1px solid #d8a94e;background:rgba(216,169,78,.15);color:#f2ead8;font-size:15px;font-weight:800">Tap to retry</button>
 </div>
 <script>
 (function(){
  var files=[
   ['assets/three.min.js','3D engine'],
-  ['assets/models-1.js','3D models'],
-  ['assets/models-2.js','3D models'],
-  ['assets/models-3.js','3D models'],
-  ['assets/models-4.js','3D models'],
-  ['assets/models-5.js','3D models'],
+  ['assets/models-1.js','realistic 3D models'],
+  ['assets/models-2.js','realistic 3D models'],
+  ['assets/models-3.js','realistic 3D models'],
+  ['assets/models-4.js','realistic 3D models'],
+  ['assets/models-5.js','realistic 3D models'],
+  ['assets/models-6.js','realistic 3D models'],
+  ['assets/models-7.js','realistic 3D models'],
+  ['assets/models-8.js','realistic 3D models'],
+  ['assets/models-9.js','realistic 3D models'],
+  ['assets/models-10.js','realistic 3D models'],
+  ['assets/models-11.js','realistic 3D models'],
+  ['assets/models-12.js','realistic 3D models'],
+  ['assets/models-13.js','realistic 3D models'],
+  ['assets/models-14.js','realistic 3D models'],
+  ['assets/models-15.js','realistic 3D models'],
   ['assets/textures-1.js','photo textures'],
-  ['assets/tex3-1.js','2K photo textures'],
-  ['assets/tex3-2.js','2K photo textures'],
-  ['assets/tex3-3.js','2K photo textures'],
-  ['assets/tex3-4.js','2K photo textures'],
-  ['assets/tex3-5.js','2K photo textures'],
-  ['assets/tex3-6.js','2K photo textures'],
-  ['assets/tex3-7.js','2K photo textures'],
-  ['assets/tex3-8.js','2K photo textures'],
-  ['assets/tex3-9.js','2K photo textures'],
-  ['assets/tex3-10.js','2K photo textures'],
-  ['assets/tex3-11.js','2K photo textures'],
+  ['assets/tex3-1.js','photo textures'],
+  ['assets/tex3-2.js','photo textures'],
+  ['assets/tex3-3.js','photo textures'],
+  ['assets/tex3-4.js','photo textures'],
+  ['assets/tex3-5.js','photo textures'],
+  ['assets/tex3-6.js','photo textures'],
+  ['assets/tex3-7.js','photo textures'],
+  ['assets/tex3-8.js','photo textures'],
+  ['assets/tex3-9.js','photo textures'],
+  ['assets/tex3-10.js','photo textures'],
+  ['assets/tex3-11.js','photo textures'],
   ['assets/game.js','game + voice']
  ];
  var bar=document.getElementById('bootBar'),msg=document.getElementById('bootMsg'),retry=document.getElementById('bootRetry'),box=document.getElementById('bootLoad');
@@ -602,7 +612,7 @@ window.addEventListener('error',function(e){var b=document.getElementById('errBo
   msg.textContent='Loading '+f[1]+'… '+(i+1)+' of '+files.length;
   bar.style.width=Math.round((i/files.length)*100)+'%';
   var sc=document.createElement('script');
-  sc.src=f[0]+'?v=300';
+  sc.src=f[0]+'?v=310';
   sc.onload=function(){i++;bar.style.width=Math.round((i/files.length)*100)+'%';setTimeout(step,30);};
   sc.onerror=function(){msg.textContent='Download stopped at '+f[1]+'. Check internet and retry.';retry.style.display='block';};
   document.body.appendChild(sc);
