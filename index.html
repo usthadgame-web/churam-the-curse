@@ -113,6 +113,24 @@ body.forced-landscape #menuSoundHint{right:calc(18px + var(--shell-bottom));bott
 #btnRun{right:8px;bottom:150px;width:54px;height:54px}
 #btnCrouch{right:150px;bottom:52px;width:54px;height:54px}
 #btnTorch{right:146px;bottom:128px;width:54px;height:54px}
+
+/* v2.2.1 riding switches */
+#rideBtns{position:absolute;inset:0;pointer-events:none;z-index:5}
+#rideBtns.hidden{display:none}
+.rideBtn{position:absolute;pointer-events:auto;border-radius:18px;border:2px solid rgba(242,234,216,.45);
+ background:rgba(10,14,11,.66);color:#f2ead8;font-weight:800;letter-spacing:.05em;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+ touch-action:none;-webkit-user-select:none;user-select:none}
+.rideBtn .ic{font-size:24px;line-height:1}
+.rideBtn.on,.rideBtn:active{background:rgba(216,169,78,.6);color:#14100a;transform:scale(.95)}
+#btnRideLeft{left:16px;bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:72px;height:72px;border-radius:50%;font-size:11px}
+#btnRideRight{left:100px;bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:72px;height:72px;border-radius:50%;font-size:11px}
+#btnRideGas{right:16px;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:92px;height:128px;border-color:rgba(90,200,110,.8);background:rgba(14,60,26,.62);font-size:12px}
+#btnRideBrake{right:120px;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:80px;height:104px;border-color:rgba(216,74,60,.85);background:rgba(90,18,14,.62);font-size:12px}
+#btnRideHorn{right:120px;bottom:calc(140px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:80px;height:58px;font-size:11px}
+#btnRideOff{right:16px;bottom:calc(164px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:92px;height:58px;border-color:rgba(216,169,78,.85);font-size:11px}
+body.forced-landscape #btnRideLeft{left:calc(16px + env(safe-area-inset-top,0px))}
+body.forced-landscape #btnRideRight{left:calc(100px + env(safe-area-inset-top,0px))}
 /* ---------- Menu: premium cinematic horror ---------- */
 #menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;overflow:hidden;
  background:
@@ -347,6 +365,15 @@ body.android #gameTitle{filter:none}
     <button class="actBtn" id="btnAtk"><span class="ic">👊</span>ATTACK</button>
     <button class="actBtn" id="btnJump"><span class="ic">⬆️</span>JUMP</button>
   </div>
+  <div id="rideBtns" class="hidden">
+    <button class="rideBtn" id="btnRideLeft"><span class="ic">◀</span>LEFT</button>
+    <button class="rideBtn" id="btnRideRight"><span class="ic">▶</span>RIGHT</button>
+    <button class="rideBtn" id="btnRideHorn"><span class="ic">📯</span>HORN</button>
+    <button class="rideBtn" id="btnRideOff"><span class="ic">🏍️</span>GET OFF</button>
+    <button class="rideBtn" id="btnRideBrake"><span class="ic">🛑</span>BRAKE</button>
+    <button class="rideBtn" id="btnRideGas"><span class="ic">⚡</span>ACCELERATE</button>
+  </div>
+
 </div>
 
 <div id="menu">
@@ -356,7 +383,7 @@ body.android #gameTitle{filter:none}
   <div class="menuMist m2"></div>
   <div id="menuChapter">Chapter 1<br><b>Wayanad · 2026</b></div>
   <div id="menuInner">
-    <div id="menuKicker">Kerala · Wayanad · v2.2</div>
+    <div id="menuKicker">Kerala · Wayanad · v2.2.1</div>
     <h1 id="gameTitle">CHURAM</h1>
     <div id="titleRule"><span class="diamond"></span><span class="line"></span></div>
     <div id="gameSub">THE CURSE OF DARKNESS</div>
@@ -367,7 +394,7 @@ body.android #gameTitle{filter:none}
     <button class="menuBtn" id="btnHow"><span class="ic">?</span><span class="lbl">HOW TO PLAY<small>Controls &amp; survival guide</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnSettings"><span class="ic">⚙</span><span class="lbl">SETTINGS<small>Music · narration · graphics</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnCredits"><span class="ic">✦</span><span class="lbl">CREDITS<small>The world of Churam</small></span><span class="chev">›</span></button>
-    <div id="menuFoot">Third-person survival horror · 12-minute day &amp; night cycle<br>Joystick + drag to look on phone · WASD + mouse on desktop · v2.2</div>
+    <div id="menuFoot">Third-person survival horror · 12-minute day &amp; night cycle<br>Joystick + drag to look on phone · WASD + mouse on desktop · v2.2.1</div>
   </div>
   <button id="menuSoundHint" type="button">🔊 TAP FOR SOUND · theme music</button>
 </div>
@@ -528,7 +555,7 @@ body.android #gameTitle{filter:none}
 <div id="turnHint"><span class="arr">↺</span><span>Turn your phone sideways — top to the left.<br>CHURAM plays in landscape.</span></div>
 <div id="bootLoad" style="position:fixed;inset:0;z-index:200;background:#060a08;color:#f2ead8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px">
 <div style="font-size:30px;font-weight:900;letter-spacing:.28em">CHURAM</div>
-<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v2.2</div>
+<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v2.2.1</div>
 <div style="width:min(320px,80vw);height:8px;border:1px solid rgba(216,169,78,.5);border-radius:99px;overflow:hidden"><div id="bootBar" style="height:100%;width:2%;background:#d8a94e;transition:width .3s"></div></div>
 <div id="bootMsg" style="font-size:14px;font-weight:600">Loading…</div>
 <div style="font-size:12px;color:#b9ac8d;max-width:340px">First time only: downloading the new graphics (about 8 MB). Please wait on this screen — after this it opens fast, even offline.</div>
@@ -554,7 +581,7 @@ body.android #gameTitle{filter:none}
   msg.textContent='Loading '+f[1]+'… '+(i+1)+' of '+files.length;
   bar.style.width=Math.round((i/files.length)*100)+'%';
   var sc=document.createElement('script');
-  sc.src=f[0]+'?v=220';
+  sc.src=f[0]+'?v=221';
   sc.onload=function(){i++;bar.style.width=Math.round((i/files.length)*100)+'%';setTimeout(step,30);};
   sc.onerror=function(){msg.textContent='Download stopped at '+f[1]+'. Check internet and retry.';retry.style.display='block';};
   document.body.appendChild(sc);
