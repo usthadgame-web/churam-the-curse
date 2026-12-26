@@ -2145,6 +2145,7 @@ scene.add(playerMesh);
 let weaponMesh=null;
 function setWeaponVisual(kind){
  if(weaponMesh){weaponMesh.parent.remove(weaponMesh);weaponMesh=null;}
+ if(typeof syncFpWeapon==='function')syncFpWeapon(kind);
  if(!kind||kind==='fists')return;
  const heroHand=(typeof hero!=='undefined'&&hero.ready)?hero.handR:null;
  const hand=heroHand||playerMesh.userData.armR.el;
@@ -2157,6 +2158,7 @@ function setWeaponVisual(kind){
  else if(kind==='torch'){cyl(0.04,0.05,0.55,M.woodDark,0,0.2,0,weaponMesh);
   const fl=sph(0.13,new THREE.MeshBasicMaterial({color:0xffa63c}),0,0.58,0,weaponMesh);fl.scale.y=1.7;fl.name='torchFlame';}
  hand.add(weaponMesh);
+ if(typeof syncFpWeapon==='function')syncFpWeapon(kind);
 }
 /* flashlight */
 const flashlight=new THREE.SpotLight(0xffe9c4,0,46,0.5,0.62,1.25);   // warmer, softer falloff
@@ -2229,10 +2231,12 @@ loadModelFull('hero-survivor',gltf=>{
   hero.mixer=new THREE.AnimationMixer(root);
   gltf.animations.forEach(clip=>{hero.actions[clip.name]=hero.mixer.clipAction(clip);});
   if(!hero.actions['Idle_Loop']||!hero.actions['Walk_Loop'])return; /* keep code hero */
+  hero.bones={};
   root.traverse(o=>{
    if(o.name==='hand_r')hero.handR=o;
    if(o.name==='hand_l')hero.handL=o;
    if(o.name==='spine_02')hero.spine=o;
+   if(o.isBone)hero.bones[o.name]=o;
   });
   /* backpack + straps on the spine bone (survivor look) */
   if(hero.spine){
@@ -2258,6 +2262,287 @@ loadModelFull('hero-survivor',gltf=>{
   try{setWeaponVisual(P.weapon);}catch(e){}
  }catch(e){}
 });
+
+/* ---------- v2.2: camera views (BODY / HANDS) + KANNAPPI SHAFI bike ----------
+   Hands view = first-person arms rig on the camera (sleeves, hands,
+   weapon/torch in hand, swing on attack, hands on the handlebar when
+   riding). The bike is a detailed code-built motorcycle (no suitable
+   CC0 motorcycle in the Kenney/Quaternius packs already downloaded),
+   parked at the viewpoint apron near spawn. */
+scene.add(camera);
+function fpArm(side){
+ const g=new THREE.Group();
+ const sleeveMat=new THREE.MeshStandardMaterial({color:0x5d7050,roughness:.92});
+ const skinMat=new THREE.MeshStandardMaterial({color:0x9a6b4a,roughness:.75});
+ const sleeve=cyl(0.055,0.075,0.42,sleeveMat,0,0,0.1,g,12);
+ sleeve.rotation.x=Math.PI/2-0.35;
+ const cuff=cyl(0.062,0.062,0.07,new THREE.MeshStandardMaterial({color:0x33402c,roughness:.95}),0,0.055,-0.09,g,12);
+ cuff.rotation.x=Math.PI/2-0.35;
+ const palm=sph(0.055,skinMat,0,0.07,-0.17,g);palm.scale.set(0.85,0.55,1.25);
+ for(let i=0;i<4;i++){
+  const f=capsule(0.013,0.045,skinMat,-0.033+i*0.022,0.055,-0.245,g);
+  f.rotation.x=1.9;
+ }
+ const thumb=capsule(0.014,0.04,skinMat,side*-0.055,0.06,-0.2,g);
+ thumb.rotation.z=side*0.8;thumb.rotation.x=1.2;
+ g.position.set(side*0.24,-0.26,-0.5);
+ g.rotation.y=side*-0.12;
+ return g;
+}
+const fpArms=new THREE.Group();
+const fpArmL=fpArm(-1),fpArmR=fpArm(1);
+fpArms.add(fpArmL);fpArms.add(fpArmR);
+fpArms.visible=false;camera.add(fpArms);
+let fpWeapon=null,fpTorch=null;
+function syncFpWeapon(kind){
+ if(fpWeapon){fpWeapon.parent.remove(fpWeapon);fpWeapon=null;}
+ if(!kind||kind==='fists')return;
+ fpWeapon=new THREE.Group();
+ fpWeapon.position.set(0,0.05,-0.18);fpWeapon.rotation.x=-0.35;fpWeapon.rotation.z=-0.55;fpWeapon.scale.setScalar(0.72);
+ if(kind==='stick'){const s=cyl(0.03,0.045,0.85,M.wood,0,0.3,-0.1,fpWeapon);s.rotation.x=0.5;}
+ else if(kind==='pipe'){const s=cyl(0.035,0.035,0.78,M.metal,0,0.28,-0.08,fpWeapon);s.rotation.x=0.5;}
+ else if(kind==='machete'){const b=box(0.045,0.66,0.12,M.metal,0,0.34,-0.1,fpWeapon);b.rotation.x=0.5;
+  cyl(0.032,0.032,0.22,M.woodDark,0,0.02,0,fpWeapon);}
+ else if(kind==='torch'){const s=cyl(0.035,0.045,0.5,M.woodDark,0,0.16,-0.05,fpWeapon);s.rotation.x=0.5;
+  const fl=sph(0.11,new THREE.MeshBasicMaterial({color:0xffa63c}),0,0.42,-0.18,fpWeapon);fl.scale.y=1.7;}
+ fpArmR.add(fpWeapon);
+}
+(function fpTorchProp(){
+ fpTorch=new THREE.Group();fpTorch.position.set(0,0.07,-0.2);fpTorch.rotation.x=-0.6;
+ cyl(0.026,0.032,0.19,M.woodDark,0,0.05,-0.03,fpTorch,10);
+ const lens=sph(0.038,new THREE.MeshBasicMaterial({color:0xffe9bb}),0,0.15,-0.07,fpTorch);
+ lens.castShadow=false;fpTorch.visible=false;fpArmL.add(fpTorch);
+})();
+function toggleCamView(){
+ G.camView=G.camView==='hands'?'body':'hands';
+ syncCamViewBtn();saveSettings();
+ toast(G.camView==='hands'?'👁 HANDS view':'👁 BODY view',
+  G.camView==='hands'?'First-person · drag to look around':'Third-person · full body');
+}
+function syncCamViewBtn(){
+ const b=document.getElementById('btnView');if(!b)return;
+ b.innerHTML=G.camView==='hands'?'👁 HANDS':'👁 BODY';
+ b.classList.toggle('on',G.camView==='hands');
+}
+function updateFpArms(dt){
+ const show=G.camView==='hands'&&(G.state==='playing'||G.state==='dialogue');
+ fpArms.visible=show;
+ if(!show)return;
+ if(fpTorch)fpTorch.visible=!!P.flashlight&&!BIKE.riding;
+ if(fpWeapon)fpWeapon.visible=!BIKE.riding;
+ const t=performance.now()*0.001;
+ const bob=BIKE.riding?Math.sin(t*31)*0.004*Math.min(1,Math.abs(BIKE.speed)/8)
+  :Math.sin(P.phase*2)*0.012*Math.min(1,P.speedNorm);
+ const tx=BIKE.riding?0.38:0.24,ty=BIKE.riding?-0.38:-0.26,tz=BIKE.riding?-0.58:-0.5;
+ fpArmL.position.x=lerp(fpArmL.position.x,-tx,dt*7);
+ fpArmR.position.x=lerp(fpArmR.position.x,tx,dt*7);
+ fpArmL.position.y=lerp(fpArmL.position.y,ty+bob,dt*7);
+ fpArmR.position.y=lerp(fpArmR.position.y,ty-bob,dt*7);
+ fpArmL.position.z=fpArmR.position.z=lerp(fpArmL.position.z,tz,dt*7);
+ const swing=P.attackT<1?Math.sin(P.attackT*Math.PI):0;
+ const dip=P.collectT<1?Math.sin(P.collectT*Math.PI)*0.5:0;
+ fpArmR.rotation.x=-swing*1.25-dip;
+ fpArmR.rotation.z=swing*0.35;
+ fpArmL.rotation.x=-dip*0.7-(P.flashlight&&!BIKE.riding?0.25:0);
+}
+/* ----- KANNAPPI SHAFI ----- */
+const BIKE_HOME={x:35,z:-120.8,heading:1.35};
+const BIKE={x:BIKE_HOME.x,z:BIKE_HOME.z,y:0,heading:BIKE_HOME.heading,
+ speed:0,steer:0,lean:0,riding:false,group:null,inner:null,
+ wheelF:null,wheelR:null,bar:null,headlight:null,beam:null,lens:null,stand:null};
+function bikePlateTex(text,w,h,bg,fg){
+ const c=document.createElement('canvas');c.width=w;c.height=h;
+ const g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,w,h);
+ g.strokeStyle=fg;g.lineWidth=6;g.strokeRect(6,6,w-12,h-12);
+ g.fillStyle=fg;g.font='bold '+(h*0.42)+'px Manrope,sans-serif';
+ g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,h/2+2);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+}
+function tubeBetween(a,b,r,mat,parent){
+ const d=new THREE.Vector3().subVectors(b,a),len=d.length();
+ const m=cyl(r,r,len,mat,0,0,0,parent,10);
+ m.position.copy(a).addScaledVector(d,0.5);
+ m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());
+ return m;
+}
+(function buildBike(){
+ const g=new THREE.Group(),inner=new THREE.Group();g.add(inner);
+ const paint=new THREE.MeshStandardMaterial({color:0x8e1f1f,roughness:.32,metalness:.35});
+ const chrome=new THREE.MeshStandardMaterial({color:0xc9ccd2,roughness:.25,metalness:.85});
+ const black=new THREE.MeshStandardMaterial({color:0x17181a,roughness:.85});
+ const rubber=new THREE.MeshStandardMaterial({color:0x101012,roughness:.98});
+ const engineM=new THREE.MeshStandardMaterial({color:0x5a5e63,roughness:.45,metalness:.7});
+ function wheel(z){
+  const w=new THREE.Group();w.position.set(0,0.34,z);inner.add(w);
+  const tire=new THREE.Mesh(new THREE.TorusGeometry(0.27,0.075,10,24),rubber);
+  tire.rotation.y=Math.PI/2;tire.castShadow=true;w.add(tire);
+  const hub=cyl(0.055,0.055,0.09,chrome,0,0,0,w,12);hub.rotation.z=Math.PI/2;
+  for(let i=0;i<6;i++){const sp=box(0.02,0.5,0.03,chrome,0,0,0,w);sp.rotation.x=i*Math.PI/6;}
+  return w;
+ }
+ BIKE.wheelF=wheel(0.8);BIKE.wheelR=wheel(-0.8);
+ /* frame + engine */
+ tubeBetween(new THREE.Vector3(0,0.62,0.52),new THREE.Vector3(0,0.42,-0.1),0.035,paint,inner);
+ tubeBetween(new THREE.Vector3(0,0.42,-0.1),new THREE.Vector3(0,0.72,-0.55),0.032,paint,inner);
+ tubeBetween(new THREE.Vector3(0,0.72,-0.55),new THREE.Vector3(0,0.34,-0.8),0.028,chrome,inner);
+ tubeBetween(new THREE.Vector3(-0.07,0.4,-0.05),new THREE.Vector3(-0.07,0.34,-0.8),0.024,chrome,inner);
+ tubeBetween(new THREE.Vector3(0.07,0.4,-0.05),new THREE.Vector3(0.07,0.34,-0.8),0.024,chrome,inner);
+ const eng=box(0.34,0.34,0.44,engineM,0,0.4,0.02,inner);
+ for(let i=0;i<4;i++)box(0.4,0.03,0.4,black,0,0.3+i*0.08,0.02,inner);
+ /* tank + seat */
+ const tank=sph(0.24,paint,0,0.76,0.22,inner);tank.scale.set(0.78,0.62,1.45);
+ const cap=cyl(0.045,0.045,0.03,chrome,0,0.92,0.3,inner,12);
+ const seat=sph(0.24,black,0,0.78,-0.42,inner);seat.scale.set(0.72,0.34,1.5);
+ box(0.3,0.05,0.34,chrome,0,0.72,-0.78,inner);           // rear carrier
+ /* tank nameplates: KANNAPPI SHAFI */
+ const plateTex=bikePlateTex('KANNAPPI SHAFI',512,110,'#1a0505','#f2c14e');
+ [-1,1].forEach(s=>{
+  const pl=new THREE.Mesh(new THREE.PlaneGeometry(0.52,0.11),
+   new THREE.MeshStandardMaterial({map:plateTex,roughness:.5}));
+  pl.position.set(s*0.185,0.77,0.22);pl.rotation.y=s*Math.PI/2;inner.add(pl);
+ });
+ /* front fork + handlebar (steers) */
+ const bar=new THREE.Group();bar.position.set(0,0.98,0.6);inner.add(bar);BIKE.bar=bar;
+ tubeBetween(new THREE.Vector3(-0.06,0,0),new THREE.Vector3(-0.06,-0.62,0.2),0.026,chrome,bar);
+ tubeBetween(new THREE.Vector3(0.06,0,0),new THREE.Vector3(0.06,-0.62,0.2),0.026,chrome,bar);
+ const hb=cyl(0.022,0.022,0.62,chrome,0,0.06,-0.04,bar,10);hb.rotation.z=Math.PI/2;
+ [-1,1].forEach(s=>{
+  const grip=cyl(0.032,0.032,0.15,black,s*0.3,0.06,-0.04,bar,10);grip.rotation.z=Math.PI/2;
+  tubeBetween(new THREE.Vector3(s*0.2,0.06,-0.04),new THREE.Vector3(s*0.29,0.21,-0.08),0.011,chrome,bar);
+  const mir=sph(0.032,chrome,s*0.3,0.22,-0.08,bar);mir.scale.set(1.25,0.85,0.3);
+ });
+ const dash=cyl(0.042,0.042,0.03,black,0,0.09,0.02,bar,14);dash.rotation.x=1.1;
+ const dashFace=cyl(0.034,0.034,0.01,new THREE.MeshBasicMaterial({color:0xf2ead8}),0,0.115,0.0,bar,14);
+ dashFace.rotation.x=1.1;
+ /* headlight + beam + tail light */
+ const shell=cyl(0.085,0.07,0.12,chrome,0,0.88,0.68,inner,16);shell.rotation.x=Math.PI/2;
+ BIKE.lens=sph(0.07,new THREE.MeshStandardMaterial({color:0xfff3cf,emissive:0x000000}),0,0.88,0.745,inner);
+ BIKE.lens.scale.z=0.45;
+ BIKE.headlight=new THREE.SpotLight(0xffe9c4,0,42,0.46,0.6,1.2);
+ BIKE.headlight.position.set(0,0.9,0.72);inner.add(BIKE.headlight);
+ BIKE.headlight.target.position.set(0,0.1,20);inner.add(BIKE.headlight.target);
+ BIKE.beam=new THREE.Mesh(new THREE.ConeGeometry(2.3,10,16,1,true),
+  new THREE.MeshBasicMaterial({color:0xfff0d0,transparent:true,opacity:0.17,depthWrite:false,
+   side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+ BIKE.beam.rotation.x=-Math.PI/2+0.06;BIKE.beam.position.set(0,0.82,5.1);
+ BIKE.beam.visible=false;inner.add(BIKE.beam);
+ const tail=box(0.13,0.07,0.04,new THREE.MeshStandardMaterial({color:0x7e1d17,emissive:0x330000}),0,0.74,-0.97,inner);
+ /* exhaust, fenders, rear plate, kickstand */
+ const exh=cyl(0.045,0.055,0.85,chrome,0.19,0.34,-0.42,inner,12);exh.rotation.x=Math.PI/2-0.08;
+ tubeBetween(new THREE.Vector3(0.1,0.38,0.18),new THREE.Vector3(0.19,0.33,-0.05),0.032,chrome,inner);
+ [[0.8,0.35],[-0.8,-0.3]].forEach(f=>{
+  const fen=new THREE.Mesh(new THREE.TorusGeometry(0.37,0.035,8,18,1.9),paint);
+  fen.position.set(0,0.36,f[0]);fen.rotation.y=Math.PI/2;fen.rotation.x=f[1];
+  fen.castShadow=true;inner.add(fen);
+ });
+ const rearTex=bikePlateTex('KANNAPPI SHAFI',512,128,'#f2ead8','#14100a');
+ const rear=new THREE.Mesh(new THREE.PlaneGeometry(0.44,0.11),
+  new THREE.MeshStandardMaterial({map:rearTex,roughness:.6}));
+ rear.position.set(0,0.6,-1.0);rear.rotation.y=Math.PI;inner.add(rear);
+ BIKE.stand=tubeBetween(new THREE.Vector3(-0.12,0.34,-0.25),new THREE.Vector3(-0.34,0.02,-0.38),0.018,chrome,inner);
+ inner.scale.setScalar(1.15);
+ BIKE.group=g;BIKE.inner=inner;
+ BIKE.y=groundY(BIKE.x,BIKE.z);
+ g.position.set(BIKE.x,BIKE.y,BIKE.z);g.rotation.y=BIKE.heading;
+ scene.add(g);
+})();
+function syncBikeTransform(){
+ const fx=Math.sin(BIKE.heading),fz=Math.cos(BIKE.heading);
+ const yF=groundY(BIKE.x+fx*0.8,BIKE.z+fz*0.8),yR=groundY(BIKE.x-fx*0.8,BIKE.z-fz*0.8);
+ BIKE.y=(yF+yR)/2;
+ BIKE.group.position.set(BIKE.x,BIKE.y,BIKE.z);
+ BIKE.group.rotation.y=BIKE.heading;
+ BIKE.inner.rotation.x=-Math.atan2(yF-yR,1.6);
+ BIKE.inner.rotation.z=BIKE.lean+(BIKE.riding?0:-0.07);
+ if(BIKE.stand)BIKE.stand.visible=!BIKE.riding;
+}
+function mountBike(){
+ if(BIKE.riding||P.dead)return;
+ BIKE.riding=true;BIKE.speed=0;P.crouch=false;P.sprinting=false;syncToggles();
+ P.x=BIKE.x;P.z=BIKE.z;P.y=BIKE.y;P.heading=BIKE.heading;P.vy=0;
+ G.camYaw=BIKE.heading+Math.PI;
+ AudioSys.bikeStart();
+ if(weaponMesh)weaponMesh.visible=false;
+ toast('🏍️ KANNAPPI SHAFI','Joystick up = ride · left/right = steer · USE = get off');
+ syncBikeTransform();
+}
+function dismountBike(){
+ if(!BIKE.riding)return;
+ BIKE.riding=false;BIKE.speed=0;BIKE.lean=0;
+ const rx=Math.cos(BIKE.heading),rz=-Math.sin(BIKE.heading);
+ const np=moveActor(BIKE.x+rx*1.1,BIKE.z+rz*1.1,0,0,0.45,false,false);
+ P.x=np.x;P.z=np.z;P.y=groundY(P.x,P.z);P.heading=BIKE.heading;P.vy=0;
+ AudioSys.bikeStop();if(weaponMesh)weaponMesh.visible=true;syncBikeTransform();writeSave(false);
+ toast('🏍️ Parked','KANNAPPI SHAFI will wait here.');
+}
+function poseRider(){
+ if(!hero.ready||!hero.bones)return;
+ const b=hero.bones;
+ const set=(n,x,y,z)=>{const o=b[n];if(o)o.rotation.set(x,y||0,z||0);};
+ set('thigh_l',-1.25,0,0.18);set('thigh_r',-1.25,0,-0.18);
+ set('calf_l',1.35);set('calf_r',1.35);
+ set('foot_l',-0.2);set('foot_r',-0.2);
+ set('upperarm_l',-0.85,0,0.35);set('upperarm_r',-0.85,0,-0.35);
+ set('lowerarm_l',-0.45);set('lowerarm_r',-0.45);
+ set('spine_01',0.18);set('spine_02',0.12);
+}
+function updateBike(dt,ix,iy,boost){
+ const throttle=clamp(-iy,-1,1),steerIn=clamp(ix,-1,1);
+ const maxF=boost?21:15.5;
+ if(throttle>0.05)BIKE.speed+=throttle*(boost?9.5:7.2)*dt*(1-Math.max(0,BIKE.speed)/ (maxF*1.25));
+ else if(throttle<-0.05){
+  if(BIKE.speed>0.4)BIKE.speed+=throttle*13*dt;          // brake
+  else BIKE.speed=Math.max(-4,BIKE.speed+throttle*4.5*dt); // reverse
+ }
+ BIKE.speed-=BIKE.speed*0.32*dt;                          // drag / engine braking
+ if(Math.abs(throttle)<=0.05&&Math.abs(BIKE.speed)<0.25)BIKE.speed=0;
+ BIKE.speed=clamp(BIKE.speed,-4,maxF);
+ BIKE.steer=lerp(BIKE.steer,steerIn,dt*8);
+ const spdF=clamp(Math.abs(BIKE.speed)/7,0,1);
+ if(Math.abs(BIKE.speed)>0.15){
+  BIKE.heading+=BIKE.steer*dt*(1.55/(1+Math.abs(BIKE.speed)*0.055))*Math.sign(BIKE.speed)*Math.min(1,Math.abs(BIKE.speed)/2.5);
+ }
+ BIKE.lean=lerp(BIKE.lean,-BIKE.steer*0.42*spdF,dt*6);
+ const fx=Math.sin(BIKE.heading),fz=Math.cos(BIKE.heading);
+ const dx=fx*BIKE.speed*dt,dz=fz*BIKE.speed*dt;
+ const ox=BIKE.x,oz=BIKE.z;
+ const np=moveActor(BIKE.x,BIKE.z,dx,dz,0.55,false,true);
+ BIKE.x=np.x;BIKE.z=np.z;
+ const moved=Math.hypot(BIKE.x-ox,BIKE.z-oz),want=Math.hypot(dx,dz);
+ if(want>0.01&&moved<want*0.35){BIKE.speed*=0.35;if(Math.abs(BIKE.speed)>2)AudioSys.noise(0.15,0.16,260);}
+ syncBikeTransform();
+ if(BIKE.wheelF)BIKE.wheelF.rotation.x+=BIKE.speed*dt/0.34;
+ if(BIKE.wheelR)BIKE.wheelR.rotation.x+=BIKE.speed*dt/0.34;
+ if(BIKE.bar)BIKE.bar.rotation.y=BIKE.steer*0.42;
+ /* rider */
+ P.x=BIKE.x;P.z=BIKE.z;P.y=BIKE.y;P.heading=BIKE.heading;P.vy=0;
+ P.speedNorm=lerp(P.speedNorm,Math.abs(BIKE.speed)/4.6,dt*6);
+ P.attackCd=Math.max(0,P.attackCd-dt);P.attackT+=dt/0.42;P.collectT+=dt/0.7;
+ P.hurtT=Math.max(0,P.hurtT-dt);
+ playerMesh.position.set(P.x,P.y+0.02,P.z);
+ playerMesh.rotation.y=P.heading;playerMesh.rotation.z=BIKE.lean*0.85;
+ if(hero.ready){updateHero(dt,{mode:'game',crouch:true,speedNorm:0,attackT:undefined,collectT:undefined});}
+ else animateHumanoid(playerMesh,0,0,{crouch:true});
+ /* headlight auto at night */
+ const night=isNight();
+ BIKE.headlight.intensity=night&&!SOFT_GL?150:0;
+ BIKE.beam.visible=night;
+ BIKE.lens.material.emissive.setHex(night?0xffdf9e:0x000000);
+ AudioSys.bikeUpdate(BIKE.speed,throttle);
+ /* flashlight follows bike facing */
+ flashlight.position.set(P.x+fx*0.4,P.y+1.5,P.z+fz*0.4);
+ flashlight.target.position.set(P.x+fx*18,P.y+0.6,P.z+fz*18);
+ if(P.flashlight){P.battery=clamp(P.battery-dt*(100/300),0,100);
+  if(P.battery<=0){P.flashlight=false;syncToggles();toast('🔦 Flashlight died','Find a battery.');}}
+ if(G.state==='playing'){
+  P.hunger=clamp(P.hunger-dt*(100/660),0,100);
+  P.thirst=clamp(P.thirst-dt*(100/540),0,100);
+  if(P.hunger<=0||P.thirst<=0){P.hp-=dt*1.1;if(P.hp<=0){P.hp=0;die(P.thirst<=0?'Thirst':'Starvation');}}
+  if(P.hp<100&&P.hunger>55&&P.thirst>55)P.hp=clamp(P.hp+dt*0.55,0,P.maxHp);
+ }
+ P.stamina=clamp(P.stamina+dt*9,0,100);
+ updateVitals();
+}
 
 /* ---------- enemies ---------- */
 function makeDisguised(){
@@ -2689,6 +2974,28 @@ const AudioSys={
  dog(){this.tone(340,0.14,'square',0.035,240);this.tone(340,0.14,'square',0.03,240,0.24);},
  bell(){this.tone(1180,1.6,'sine',0.1,1175);this.tone(1770,1.1,'sine',0.05,1765);},
  curseSting(){this.tone(98,2.6,'sawtooth',0.2,92);this.tone(104,2.6,'sawtooth',0.16,98,0.05);this.noise(2,0.12,300);},
+ bikeEng:null,
+ bikeStart(){this.init();if(!this.ctx||this.bikeEng)return;try{
+   const ctx=this.ctx,g=ctx.createGain();g.gain.value=0;g.connect(this.master);
+   const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=520;f.connect(g);
+   const o=ctx.createOscillator();o.type='sawtooth';o.frequency.value=62;o.connect(f);o.start();
+   const sub=ctx.createOscillator();sub.type='square';sub.frequency.value=31;
+   const sg=ctx.createGain();sg.gain.value=0.6;sub.connect(sg);sg.connect(f);sub.start();
+   g.gain.linearRampToValueAtTime(0.11,ctx.currentTime+0.35);
+   this.bikeEng={g:g,o:o,sub:sub,f:f};
+   this.tone(70,0.5,'sawtooth',0.16,140);
+  }catch(e){}},
+ bikeUpdate(speed,throttle){const b=this.bikeEng;if(!b||!this.ctx)return;
+  const rpm=58+Math.abs(speed)*9.5+Math.max(0,throttle)*26;
+  b.o.frequency.setTargetAtTime(rpm,this.ctx.currentTime,0.06);
+  b.sub.frequency.setTargetAtTime(rpm/2,this.ctx.currentTime,0.06);
+  b.f.frequency.setTargetAtTime(420+Math.abs(speed)*55,this.ctx.currentTime,0.08);
+  b.g.gain.setTargetAtTime(0.075+Math.min(0.075,Math.abs(speed)*0.005),this.ctx.currentTime,0.09);},
+ bikeStop(){const b=this.bikeEng;if(!b)return;this.bikeEng=null;try{
+   b.g.gain.linearRampToValueAtTime(0.0001,this.ctx.currentTime+0.3);
+   setTimeout(()=>{try{b.o.stop();b.sub.stop();b.g.disconnect();}catch(e){}},420);
+  }catch(e){}},
+ horn(){this.tone(392,0.32,'square',0.12);this.tone(494,0.32,'square',0.1);},
  /* ---- cinematic sound design ---- */
  engine:{nodes:[],gain:null,osc:null,sub:null,noiseGain:null},
  engineStart(){
@@ -2957,7 +3264,7 @@ const G={
    return 'high';
  }catch(e){return 'high';}})(),
  musicOn:true, musicVolume:0.7, narrationOn:true, voiceVolume:0.95,
- camYaw:-0.35, camPitch:0.34, camDist:8.5, shake:0, hitstop:0,
+ camYaw:-0.35, camPitch:0.34, camDist:8.5, shake:0, hitstop:0, camView:'body',
  spawnTimer:8, ambientTimer:3, thunderTimer:20, stepTimer:0, menuAngle:0
 };
 const P={
@@ -3086,6 +3393,10 @@ function die(srcName){
 /* ================= interactables ================= */
 function nearestInteract(){
  const cands=[];
+ if(BIKE.riding){cands.push({d:0,label:'Get off KANNAPPI SHAFI 🏍️',fn:dismountBike});return cands[0];}
+ {const bd=Math.hypot(BIKE.x-P.x,BIKE.z-P.z);
+  if(bd<2.7)return{d:0,label:'Ride KANNAPPI SHAFI 🏍️',fn:mountBike};
+  if(bd<3.6)cands.push({d:bd-2.2,label:'Ride KANNAPPI SHAFI 🏍️',fn:mountBike});}
  function add(x,z,r,label,fn){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn});}
  for(const p of pickups){if(p.taken)continue;
   add(p.x,p.z,3.1,'Collect '+ITEMS[p.type].name+(p.amount>1?' ×'+p.amount:''),()=>collectPickup(p));}
@@ -3363,7 +3674,8 @@ addEventListener('keydown',e=>{
   if(e.code==='Space')doJump();
   if(e.code==='KeyF')doAttack();
   if(e.code==='KeyE')doInteract();
-  if(e.code==='KeyC')toggleCrouch();
+  if(e.code==='KeyC')toggleCamView();
+   if(e.code==='KeyX'||e.code==='ControlLeft')toggleCrouch();
   if(e.code==='KeyL')toggleTorch();
   if(e.code==='KeyM')openMap();
   if(e.code==='KeyI'||e.code==='Tab')openInventory();
@@ -3411,11 +3723,12 @@ addEventListener('contextmenu',e=>e.preventDefault());
 function bindBtn(id,fn){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();AudioSys.init();fn();});}
 bindBtn('btnAtk',doAttack);bindBtn('btnJump',doJump);bindBtn('btnUse',doInteract);
 bindBtn('btnRun',toggleRun);bindBtn('btnCrouch',toggleCrouch);bindBtn('btnTorch',toggleTorch);
+bindBtn('btnView',toggleCamView);syncCamViewBtn();
 $('btnMap').addEventListener('click',()=>{AudioSys.init();openMap();});
 $('btnInv').addEventListener('click',()=>{AudioSys.init();openInventory();});
 $('btnPause').addEventListener('click',()=>{AudioSys.init();writeSave(false);openOverlay('pauseOverlay');});
 function toggleRun(){if(G.state!=='playing')return;P.sprinting=!P.sprinting;if(P.sprinting)P.crouch=false;syncToggles();}
-function toggleCrouch(){if(G.state!=='playing')return;P.crouch=!P.crouch;if(P.crouch)P.sprinting=false;syncToggles();}
+function toggleCrouch(){if(G.state!=='playing'||BIKE.riding)return;P.crouch=!P.crouch;if(P.crouch)P.sprinting=false;syncToggles();}
 function toggleTorch(){
  if(G.state!=='playing')return;
  if(!P.flashlight&&P.battery<=1){toast('🔦 Flashlight battery empty','Find a battery 🔋 in houses and the village.');return;}
@@ -3427,12 +3740,14 @@ function syncToggles(){
  $('btnTorch').classList.toggle('on',P.flashlight);
 }
 function doJump(){
- if(G.state!=='playing'||P.dead)return;
+ if(G.state!=='playing'||P.dead||BIKE.riding)return;
  const gy=groundY(P.x,P.z);
  if(P.y<=gy+0.05&&P.stamina>8){P.vy=5.6;P.stamina-=8;AudioSys.noise(0.12,0.08,400);}
 }
 function doAttack(){
- if(G.state!=='playing'||P.dead||P.attackCd>0)return;
+ if(G.state!=='playing'||P.dead)return;
+ if(BIKE.riding){AudioSys.horn();return;}
+ if(P.attackCd>0)return;
  P.attackCd=0.46;P.attackT=0;AudioSys.swing();
  const w=WEAPONS[P.weapon],fx=Math.sin(P.heading),fz=Math.cos(P.heading);
  let hitAny=false;
@@ -3612,6 +3927,7 @@ function updatePlayer(dt){
  if(keys.KeyD||keys.ArrowRight)ix+=1;
  const il=Math.hypot(ix,iy);if(il>1){ix/=il;iy/=il;}
  const sprintHeld=P.sprinting||keys.ShiftLeft||keys.ShiftRight;
+ if(BIKE.riding){updateBike(dt,ix,iy,sprintHeld);return;}
  const moving=il>0.12;
  let speed=P.crouch?2.1:(sprintHeld&&P.stamina>2?8.6:4.6);
  if(P.hunger<=0||P.thirst<=0)speed*=0.72;
@@ -3644,7 +3960,7 @@ function updatePlayer(dt){
  P.attackCd=Math.max(0,P.attackCd-dt);
  P.attackT+=dt/0.42;P.collectT+=dt/0.7;P.hurtT=Math.max(0,P.hurtT-dt);
  playerMesh.position.set(P.x,P.y,P.z);
- playerMesh.rotation.y=P.heading;
+ playerMesh.rotation.y=P.heading;playerMesh.rotation.z=0;
  if(P.dead&&!hero.ready){playerMesh.rotation.x=lerp(playerMesh.rotation.x,-Math.PI/2+0.15,dt*3);}
  else playerMesh.rotation.x=0;
  if(hero.ready)updateHero(dt,{mode:'game',dead:P.dead,crouch:P.crouch,
@@ -3967,6 +4283,7 @@ function updateCamera(dt){
   const cx=P.x+Math.sin(baseAng)*dist,cz=P.z+Math.cos(baseAng)*dist;
   camera.position.set(cx,groundY(cx,cz)+7.5+Math.sin(G.menuAngle*1.4)*0.4,cz);
   camera.lookAt(54,9.5,-142);   // v2.0: stacked hairpin terraces fill the frame
+  playerMesh.visible=true;fpArms.visible=false;
   playerMesh.position.set(P.x,P.y,P.z);playerMesh.rotation.y=P.heading;
   if(hero.ready)updateHero(dt,{mode:'menu'});
   else animateHumanoid(playerMesh,0,0,{headYaw:Math.sin(G.menuAngle*1.7)*0.3});
@@ -3975,15 +4292,41 @@ function updateCamera(dt){
   flashlight.target.position.set(P.x+fx*18,P.y+0.6,P.z+fz*18);
   return;
  }
- const dist=G.camDist;
+ G.shake=Math.max(0,G.shake-dt*1.6);
+ const sh=reducedMotion?0:G.shake*0.16;
+ /* auto-align behind the bike while riding (drag still looks around) */
+ if(BIKE.riding&&Math.abs(BIKE.speed)>2&&!camDrag){
+  let target=BIKE.heading+Math.PI,dh=target-G.camYaw;
+  while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
+  G.camYaw+=dh*Math.min(1,dt*(G.camView==='hands'?2.6:1.1));
+ }
+ if(G.camView==='hands'&&!P.dead){
+  playerMesh.visible=false;
+  const eyeY=P.y+(BIKE.riding?1.62:(P.crouch?1.14:1.62));
+  const bob=BIKE.riding?Math.sin(performance.now()*0.03)*0.006*Math.min(1,Math.abs(BIKE.speed)/8)
+   :Math.sin(P.phase*2)*0.03*Math.min(1,P.speedNorm);
+  const back=BIKE.riding?0.42:0;
+  camera.position.set(P.x-Math.sin(BIKE.heading)*back+rr(-sh,sh),eyeY+bob+rr(-sh,sh),P.z-Math.cos(BIKE.heading)*back+rr(-sh,sh));
+  const lookPitch=clamp(-(G.camPitch-0.34),-0.85,0.75);
+  const fx=-Math.sin(G.camYaw)*Math.cos(lookPitch),fz=-Math.cos(G.camYaw)*Math.cos(lookPitch);
+  camera.lookAt(P.x+fx,eyeY+Math.sin(lookPitch),P.z+fz);
+  if(!BIKE.riding&&G.state==='playing'){
+   let target=G.camYaw+Math.PI,dh=target-P.heading;
+   while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
+   P.heading+=dh*Math.min(1,dt*10);
+  }
+  updateFpArms(dt);
+  return;
+ }
+ playerMesh.visible=true;
+ updateFpArms(dt);
+ const dist=BIKE.riding?Math.max(Math.min(G.camDist,9),8):G.camDist;
  const cx=P.x+Math.sin(G.camYaw)*Math.cos(G.camPitch)*dist;
  const cz=P.z+Math.cos(G.camYaw)*Math.cos(G.camPitch)*dist;
  let cy=P.y+1.7+Math.sin(G.camPitch)*dist;
  cy=Math.max(cy,groundY(cx,cz)+0.7);
- G.shake=Math.max(0,G.shake-dt*1.6);
- const sh=reducedMotion?0:G.shake*0.16;
  camera.position.set(cx+rr(-sh,sh),cy+rr(-sh,sh),cz+rr(-sh,sh));
- camera.lookAt(P.x,P.y+1.62,P.z);
+ camera.lookAt(P.x,P.y+(BIKE.riding?1.25:1.62),P.z);
 }
 
 /* ================= map ================= */
@@ -4033,6 +4376,11 @@ function drawMap(){
   g.beginPath();g.arc(mx(target.x),mz(target.z),15,0,7);g.stroke();
   g.fillStyle='#d8a94e';g.font='bold 24px sans-serif';g.fillText('◆',mx(target.x),mz(target.z)+8);
  }
+ // KANNAPPI SHAFI bike marker
+ g.font='19px sans-serif';g.textAlign='center';
+ g.fillText('🏍️',mx(BIKE.x),mz(BIKE.z)-8);
+ g.font='bold 12px Manrope,sans-serif';g.fillStyle='#f2c14e';
+ g.fillText('KANNAPPI SHAFI',mx(BIKE.x),mz(BIKE.z)+16);
  // player arrow
  g.save();g.translate(mx(P.x),mz(P.z));g.rotate(Math.atan2(Math.sin(P.heading),-Math.cos(P.heading))+Math.PI);
  g.fillStyle='#fff';g.strokeStyle='#7e1d17';g.lineWidth=2;
@@ -4079,6 +4427,7 @@ function serializeSave(){
   mission:G.mission,flags:G.flags,discovered:G.discovered,
   time:G.time,day:G.day,weather:G.weather,freeRoam:!!G.freeRoam,
   shelterLevel:shelterLevel,kills:G.kills,collected:G.collected,
+  bike:{x:BIKE.x,z:BIKE.z,heading:BIKE.heading},camView:G.camView,
   pickupsTaken:pickups.map(p=>p.taken?1:0)
  };
 }
@@ -4127,6 +4476,12 @@ function applySave(s){
  });
  cursedObj.visible=!G.flags.hasObject||G.flags.placed;
  diaryMesh.visible=!G.flags.diary;
+ if(s.bike&&isFinite(s.bike.x)&&isFinite(s.bike.z)){
+  BIKE.x=clamp(s.bike.x,-HALF+4,HALF-4);BIKE.z=clamp(s.bike.z,-HALF+4,HALF-4);
+  BIKE.heading=isFinite(s.bike.heading)?s.bike.heading:BIKE_HOME.heading;
+ }else{BIKE.x=BIKE_HOME.x;BIKE.z=BIKE_HOME.z;BIKE.heading=BIKE_HOME.heading;}
+ BIKE.riding=false;BIKE.speed=0;BIKE.lean=0;AudioSys.bikeStop();syncBikeTransform();
+ if(s.camView==='hands'||s.camView==='body'){G.camView=s.camView;syncCamViewBtn();}
  setWeaponVisual(P.weapon);syncToggles();updateMissionHUD();updateVitals();
  playerMesh.position.set(P.x,P.y,P.z);playerMesh.rotation.y=P.heading;
  return true;
@@ -4155,7 +4510,7 @@ function saveSettings(){
  try{SaveStore.put(SETTINGS_KEY,JSON.stringify({
   quality:G.quality,musicOn:G.musicOn,musicVolume:G.musicVolume,
   narrationOn:G.narrationOn,voiceVolume:G.voiceVolume,
-  sensitivity:G.sensitivity,soundOn:AudioSys.enabled
+  sensitivity:G.sensitivity,soundOn:AudioSys.enabled,camView:G.camView
  }));}catch(e){}
 }
 function loadSettings(){
@@ -4169,6 +4524,7 @@ function loadSettings(){
   if(isFinite(s.voiceVolume))G.voiceVolume=clamp(s.voiceVolume,0,1);
   if(isFinite(s.sensitivity))G.sensitivity=clamp(s.sensitivity,0.4,2);
   if(typeof s.soundOn==='boolean')AudioSys.enabled=s.soundOn;
+  if(s.camView==='hands'||s.camView==='body')G.camView=s.camView;
  }catch(e){}
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)writeSave(false);});
@@ -4187,6 +4543,8 @@ function resetGame(){
  P.x=42;P.z=-112;P.y=groundY(P.x,P.z);P.vy=0;P.heading=2.75;   // facing the hairpin mountain + wreck
  P.hp=100;P.stamina=100;P.hunger=100;P.thirst=100;P.battery=100;
  P.crouch=false;P.sprinting=false;P.flashlight=false;P.dead=false;P.weapon='fists';P.owned={fists:true};
+ BIKE.x=BIKE_HOME.x;BIKE.z=BIKE_HOME.z;BIKE.heading=BIKE_HOME.heading;
+ BIKE.riding=false;BIKE.speed=0;BIKE.lean=0;AudioSys.bikeStop();syncBikeTransform();
  P.inv={wood:0,stone:0,food:1,water:1,medicine:0,cloth:0,metal:0,battery:0,rope:0,nails:0};
  setWeaponVisual('fists');syncToggles();updateMissionHUD();updateVitals();
  G.camYaw=-0.35;G.camPitch=0.34;G.camDist=8.5;
