@@ -2406,10 +2406,293 @@ addNPC('Sabith — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
  null);
 addNPC('Old Mariamma',-84,40.5,1.2,
  {top:new THREE.MeshStandardMaterial({map:TEX.sari,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x8e6b3a,roughness:.9}),longHair:true,bareLegs:true,sandal:true,sleeveSkin:true,skirt:true},null);
-addNPC('Forest Guard Suresh',-44,27,2.9,
+addNPC('guard razinesh kumar',-44,27,2.9,
  {top:new THREE.MeshStandardMaterial({color:0x4a5d3a,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x3d4a32,roughness:.9}),cap:0x4a5d3a,beard:true},null);
 addNPC('Farmer Bilal',70,99,-0.8,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x9c4a32,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.9}),bareLegs:true,sandal:true,sleeveSkin:true,mundu:true,moustache:true},null);
+
+/* ===== v2.1.2 living NPCs (small update on smooth v2.1.1 base) =====
+   No new map, no downloaded models. Named NPCs keep their existing rigged
+   models and gain Walk_Loop routes; a capped set of lightweight procedural
+   villagers walks roads, works fields and sells near existing stalls.
+   Distance culling + far update throttling protect iPhone smoothness. */
+const NPC_MAT={
+ shirtA:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x7d9cc4,roughness:.92}),
+ shirtB:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xc47d4e,roughness:.92}),
+ shirtC:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x6f9a5b,roughness:.92}),
+ shirtD:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xb85c6e,roughness:.92}),
+ shirtE:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xe0d3ae,roughness:.92}),
+ cloth:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xd8cfb8,roughness:.92}),
+ dark:new THREE.MeshStandardMaterial({color:0x4a4038,roughness:.92}),
+ basket:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xa67c44,roughness:.95}),
+ leaf:new THREE.MeshStandardMaterial({color:0x4e7d35,roughness:.9}),
+ metal:new THREE.MeshStandardMaterial({color:0x8a9299,roughness:.45,metalness:.55})
+};
+function npcTool(kind){
+ const g=new THREE.Group();g.name='npcTool';
+ if(kind==='hoe'){
+  const h=cyl(.025,.03,1.05,M.wood,0,-.35,0,g,7);h.rotation.z=.12;
+  const b=box(.3,.16,.035,NPC_MAT.metal,.08,-.9,.02,g);b.rotation.z=-.35;
+ }else if(kind==='basket'){
+  cyl(.24,.17,.3,NPC_MAT.basket,0,-.12,0,g,10);
+  const greens=sph(.2,NPC_MAT.leaf,0,.06,0,g);greens.scale.y=.55;
+  const handle=new THREE.Mesh(new THREE.TorusGeometry(.22,.022,6,14,Math.PI),M.woodDark);
+  handle.position.y=.02;handle.castShadow=true;g.add(handle);
+ }else if(kind==='water'){
+  cyl(.16,.19,.34,NPC_MAT.metal,0,-.16,0,g,10);
+  const sp=cyl(.025,.045,.48,NPC_MAT.metal,.22,-.2,.08,g,7);sp.rotation.z=1.05;
+  box(.05,.22,.05,M.woodDark,-.18,-.08,0,g);
+ }else if(kind==='tray'){
+  cyl(.34,.3,.05,NPC_MAT.metal,0,-.05,0,g,14);
+  for(let i=0;i<4;i++){const cup=cyl(.045,.035,.09,M.bone,-.14+(i%2)*.26,.03,-.1+Math.floor(i/2)*.2,g,8);}
+ }
+ g.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ return g;
+}
+function makeLightHumanoid(o){
+ /* Same joint layout as makeHumanoid so animateHumanoid drives it,
+    but ~half the meshes (no fingers/eyes/pockets) for ambient NPCs. */
+ const g=new THREE.Group(),skin=M.skin,top=o.top,bottom=o.bottom||NPC_MAT.cloth;
+ const hips=new THREE.Group();hips.position.y=.98;g.add(hips);
+ const torso=capsule(.27,.52,top,0,.42,0,hips);torso.scale.set(1.14,1,.8);
+ box(.52,.17,.35,bottom,0,.05,0,hips);
+ if(o.skirt){const sk=cyl(.3,.56,1.02,o.skirtMat||top,0,-.42,0,hips,14);sk.scale.z=.88;}
+ if(o.mundu){const mu=cyl(.31,.42,.72,NPC_MAT.cloth,0,-.3,0,hips,14);mu.scale.z=.88;
+  const bd=cyl(.425,.435,.07,M.gold,0,-.62,0,hips,14);bd.scale.z=.88;}
+ cyl(.085,.1,.16,skin,0,.9,0,hips,10);
+ const headG=new THREE.Group();headG.position.y=.94;hips.add(headG);
+ const head=sph(.205,skin,0,.17,0,headG);head.scale.set(.92,1.1,.98);
+ const hair=sph(.215,M.hair,0,.235,-.04,headG);hair.scale.set(.96,.94,1.02);
+ if(o.longHair)box(.4,1,.15,M.hair,0,-.3,-.17,headG);
+ if(o.beard){const b=sph(.155,M.hair,0,0,.09,headG);b.scale.set(.95,.95,.82);}
+ function arm(side){
+  const sh=new THREE.Group();sh.position.set(.345*side,.72,0);hips.add(sh);
+  sph(.125,top,0,0,0,sh);capsule(.098,.32,top,0,-.24,0,sh);
+  const el=new THREE.Group();el.position.y=-.48;sh.add(el);
+  capsule(.08,.28,o.sleeveSkin?skin:top,0,-.2,0,el);
+  const hand=sph(.085,skin,0,-.47,.01,el);hand.scale.set(.82,1.15,.95);
+  return {sh:sh,el:el};
+ }
+ function leg(side){
+  const hip=new THREE.Group();hip.position.set(.15*side,-.02,0);hips.add(hip);
+  capsule(.128,.34,bottom,0,-.26,0,hip);
+  const knee=new THREE.Group();knee.position.y=-.5;hip.add(knee);
+  capsule(.1,.3,o.bareLegs?skin:bottom,0,-.22,0,knee);
+  box(.15,.05,.31,M.woodDark,0,-.49,.07,knee);
+  return {hip:hip,knee:knee};
+ }
+ const aL=arm(-1),aR=arm(1),lL=leg(-1),lR=leg(1);
+ g.userData={hips:hips,head:headG,armL:aL,armR:aR,legL:lL,legR:lR,torso:torso};
+ if(o.scale)g.scale.setScalar(o.scale);
+ return g;
+}
+function setNPCRoute(n,role,route,speed,toolKind){
+ n.role=role;n.route=route;n.wp=0;n.speed=speed||1.15;n.wait=0;n.workT=rand()*4;
+ n.heading=n.rot;n.moving=false;n.action='walk';n.talkHold=false;n.farT=rand()*.25;
+ n.home={x:n.x,z:n.z};
+ if(toolKind){
+  n.toolKind=toolKind;n.tool=npcTool(toolKind);
+  if(n.ambient){n.tool.position.set(0,-.52,.06);n.mesh.userData.armR.el.add(n.tool);}
+  else{n.tool.position.set(.3,.74,.3);n.mesh.add(n.tool);} // rigged named NPC: carried at side
+ }
+ return n;
+}
+function makeNameLabel(name){
+ const c=document.createElement('canvas');c.width=320;c.height=72;
+ const g=c.getContext('2d');
+ g.fillStyle='rgba(6,10,8,.72)';g.strokeStyle='rgba(216,169,78,.9)';g.lineWidth=3;
+ const r=18;g.beginPath();g.roundRect(6,8,308,56,r);g.fill();g.stroke();
+ g.fillStyle='#fff3d6';g.font='700 31px Manrope,system-ui,sans-serif';
+ g.textAlign='center';g.textBaseline='middle';g.fillText(name,160,38,292);
+ const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ sp.scale.set(2.35,.53,1);sp.position.y=2.28;sp.name='nameLabel';
+ return sp;
+}
+function addAmbientNPC(name,role,x,z,rot,opts,route,speed,toolKind){
+ const mesh=makeLightHumanoid(opts);
+ mesh.position.set(x,groundY(x,z),z);mesh.rotation.y=rot;scene.add(mesh);
+ const npc={name:name,mesh:mesh,x:x,z:z,rot:rot,lines:null,phase:rand()*6,ambient:true};
+ mesh.add(makeNameLabel(name));
+ npcs.push(npc);
+ return setNPCRoute(npc,role,route,speed,toolKind);
+}
+/* Named NPC daily routes — small loops around their existing places. */
+setNPCRoute(npcs[0],'seller',[
+ [LOC.tea.x+3.4,LOC.tea.z+4.6,'serve',3.2],[LOC.tea.x+6.1,LOC.tea.z+2.6,'serve',2.6],
+ [LOC.tea.x+4.6,LOC.tea.z+7.6,'serve',3.0],[LOC.tea.x+1.2,LOC.tea.z+5.4,'serve',2.8]],1.05,'tray');
+setNPCRoute(npcs[1],'villager',[
+ [-84,40.5,'chat',3],[-85.5,47.5,'chat',2.6],[-79.5,47,'walk',1.2],[-78.5,41.5,'chat',3]],.95,null);
+setNPCRoute(npcs[2],'guard',[
+ [-44,27,'patrol',2.4],[-48.5,31.5,'patrol',2.2],[-43,36.5,'patrol',2.4],[-38.5,30,'patrol',2.2]],1.25,null);
+setNPCRoute(npcs[3],'farmer',[
+ [70,99,'hoe',5],[75.5,105.5,'plant',4.5],[64,108,'water',4.5],
+ [57.5,100.5,'hoe',5],[65,95.5,'carry',2.5]],1.0,'hoe');
+[['Sabith',0],['Old Mariamma',1],['guard razinesh kumar',2],['Farmer Bilal',3]].forEach(pair=>{
+ npcs[pair[1]].mesh.add(makeNameLabel(pair[0]));});
+/* Ambient villagers: exactly 12 named NPCs — 4 road, 4 farming, 4 selling. */
+addAmbientNPC('Adi Annan','road',-41,35,2.4,
+ {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
+ [[-41,35,'walk',1],[-33,6,'chat',2.5],[-41,35,'walk',1],[-29.5,59,'chat',2.5]],1.3,'basket');
+addAmbientNPC('Anas bai','road',-63,31,-1.2,
+ {top:NPC_MAT.shirtD,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
+ [[-63,31,'walk',1],[-74,35,'chat',2.5],[-82,45,'walk',1],[-74,35,'chat',2]],1.15,'basket');
+addAmbientNPC('Sinanpli','road',5,126,.4,
+ {top:NPC_MAT.shirtE,bottom:NPC_MAT.dark,beard:true},
+ [[5,126,'walk',1],[-9,90,'walk',1],[-29.5,59,'chat',2.5],[-9,90,'walk',1]],1.4,null);
+addAmbientNPC('Kannappi shafi','farmer',82,96,1,
+ {top:NPC_MAT.shirtC,mundu:true,bareLegs:true,sleeveSkin:true},
+ [[82,96,'hoe',5],[88,103,'plant',4.5],[80,110,'hoe',5],[74,101,'carry',2.5]],.95,'hoe');
+addAmbientNPC('Sukumaran rafi','farmer',46,104,-.6,
+ {top:NPC_MAT.shirtD,mundu:true,bareLegs:true,sleeveSkin:true},
+ [[46,104,'plant',5],[52,110,'water',4.5],[44,116,'plant',5],[39,107,'carry',2.5]],.9,'basket');
+addAmbientNPC('Annan hidash','farmer',96,122,2,
+ {top:NPC_MAT.shirtB,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
+ [[96,122,'water',4.5],[90,114,'hoe',5],[98,108,'plant',4.5],[103,117,'carry',2.5]],1.0,'water');
+addAmbientNPC('Ziyad sp','seller',-65,34,.8,
+ {top:NPC_MAT.shirtB,mundu:true,bareLegs:true,sleeveSkin:true},
+ [[-65,34,'serve',3.5],[-61.5,37.5,'serve',3],[-64,40.5,'serve',3.5],[-67.5,37,'walk',1.2]],1.05,'basket');
+addAmbientNPC('Razinseh kumar','seller',-76,50,2.2,
+ {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
+ [[-76,50,'serve',3.5],[-72,46,'serve',3],[-74.5,42.5,'walk',1.2],[-78,46,'serve',3]],1.0,'tray');
+addAmbientNPC('Fadhil chakochan','seller',61,91,-.4,
+ {top:NPC_MAT.shirtE,mundu:true,bareLegs:true,sleeveSkin:true},
+ [[61,91,'serve',3.5],[66,88,'serve',3],[70,92,'walk',1.2],[64,95,'serve',3]],1.05,'basket');
+addAmbientNPC('Anfase','road',30,140,-.8,
+ {top:NPC_MAT.shirtC,bottom:NPC_MAT.dark,beard:true},
+ [[30,140,'walk',1],[45,124,'chat',2.5],[57,111,'walk',1],[45,124,'chat',2]],1.3,'basket');
+addAmbientNPC('Nafi mon','farmer',34,92,.7,
+ {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
+ [[34,92,'hoe',5],[40,99,'plant',4.5],[31,106,'water',4.5],[26,97,'carry',2.5]],.95,'hoe');
+addAmbientNPC('Sinnu tk','seller',-52,52,1.6,
+ {top:NPC_MAT.shirtC,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
+ [[-52,52,'serve',3.5],[-56,47,'serve',3],[-60,51,'walk',1.2],[-55,55,'serve',3]],1.05,'basket');
+function npcPlayAction(n,name){
+ if(!n.actions||!n.actions[name]||n.currentAction===name)return;
+ const next=n.actions[name],prev=n.actions[n.currentAction];
+ next.reset();next.enabled=true;next.setEffectiveWeight(1);
+ next.timeScale=name==='Walk_Loop'?1.05:1;
+ if(prev&&prev!==next){prev.fadeOut(.28);next.fadeIn(.28);}
+ next.play();n.currentAction=name;
+}
+function angleLerp(a,b,t){
+ let d=b-a;while(d>Math.PI)d-=Math.PI*2;while(d<-Math.PI)d+=Math.PI*2;
+ return a+d*clamp(t,0,1);
+}
+function animateNPCWork(n,t){
+ /* Clear farming/serving gestures. Procedural NPCs bend at hips and swing
+    arms+tool; rigged named NPCs lean/bob with the tool in hand. */
+ const u=n.mesh.userData,a=n.action,cyc=t*2.6+n.phase;
+ if(n.mixer){
+  npcPlayAction(n,'Idle_Loop');
+  const bend=(a==='hoe'||a==='plant')?.08+Math.max(0,Math.sin(cyc))*.22:(a==='water'?.1:a==='serve'?.03:0);
+  n.mesh.rotation.x=bend;
+  n.mesh.position.y=groundY(n.x,n.z)+((a==='hoe'||a==='plant')?Math.abs(Math.sin(cyc))*.025:Math.sin(t*1.7+n.phase)*.008);
+  if(n.tool&&n.toolInHand){n.tool.rotation.x=2.65+((a==='hoe'||a==='plant')?Math.sin(cyc)*.35:Math.sin(t*2+n.phase)*.06);}
+  else if(n.tool){
+   if(a==='hoe'){n.tool.rotation.x=-.5+Math.sin(cyc)*.85;n.tool.rotation.z=.15+Math.cos(cyc)*.12;}
+   else if(a==='plant'){n.tool.rotation.x=-.9+Math.max(0,Math.sin(cyc))*.55;}
+   else if(a==='serve'){n.tool.rotation.x=Math.sin(t*2+n.phase)*.1;n.tool.position.y=.82+Math.sin(t*2.4+n.phase)*.035;}
+   else{n.tool.rotation.x=-.25;n.tool.position.y=.78;}
+  }
+  return;
+ }
+ n.mesh.rotation.x=0;
+ if(a==='hoe'){
+  const swing=Math.sin(cyc);
+  animateHumanoid(n.mesh,n.phase,0,{collectT:(cyc%(Math.PI*2))/(Math.PI*2),headYaw:0});
+  u.hips.rotation.x=.42+Math.max(0,swing)*.34;
+  u.armR.sh.rotation.x=-.55-swing*.95;u.armR.el.rotation.x=-.25-Math.max(0,-swing)*.5;
+  u.armL.sh.rotation.x=-.75-swing*.7;u.armL.el.rotation.x=-.55;
+ }else if(a==='plant'){
+  const bend=.5+.5*Math.sin(cyc*.8);
+  animateHumanoid(n.mesh,n.phase,0,{collectT:bend,headYaw:Math.sin(t+n.phase)*.12});
+  u.hips.rotation.x=.25+bend*.55;
+  u.armR.sh.rotation.x=-.35-bend*.95;u.armL.sh.rotation.x=-.3-bend*.75;
+ }else if(a==='water'){
+  animateHumanoid(n.mesh,n.phase,0,{headYaw:Math.sin(t*.8+n.phase)*.2});
+  u.hips.rotation.x=.22+Math.sin(cyc*.7)*.1;
+  u.armR.sh.rotation.x=-.95+Math.sin(cyc*.7)*.28;u.armR.el.rotation.x=-.2;
+  u.armL.sh.rotation.x=-.45;u.armL.el.rotation.x=-.7;
+ }else if(a==='serve'){
+  animateHumanoid(n.mesh,n.phase,0,{headYaw:Math.sin(t*.9+n.phase)*.28});
+  u.armR.sh.rotation.x=-.85+Math.sin(t*2.2+n.phase)*.22;u.armR.el.rotation.x=-.35;
+  u.armL.sh.rotation.x=-.55+Math.cos(t*1.8+n.phase)*.15;u.armL.el.rotation.x=-.8;
+ }else{ /* chat / patrol pause: alive idle, looking around */
+  animateHumanoid(n.mesh,n.phase+t*.35,0,{headYaw:Math.sin(t*.55+n.phase)*.42});
+  u.armR.sh.rotation.x+=Math.sin(t*1.4+n.phase)*.12;
+ }
+}
+let _npcCullT=0;
+function updateLivingNPCs(dt,t){
+ _npcCullT-=dt;
+ const cullCheck=_npcCullT<=0;if(cullCheck)_npcCullT=.25;
+ for(let i=0;i<npcs.length;i++){
+  const n=npcs[i];if(!n.route)continue;
+  const dxP=P.x-n.x,dzP=P.z-n.z,distP=Math.hypot(dxP,dzP);
+  if(cullCheck){
+   const low=(typeof G!=='undefined'&&G.quality==='low');
+   n.mesh.visible=distP<(low?58:76)&&(!low||!n.ambient||i%2===0);
+  }
+  /* Far NPCs: move in 4 Hz steps, no limb/mixer work. */
+  let step=dt;
+  if(distP>82){n.farT+=dt;if(n.farT<.25)continue;step=n.farT;n.farT=0;}
+  const talking=n.talkHold&&(typeof G==='undefined'||G.state==='dialogue');
+  const blockedByPlayer=distP<2.35&&!talking;
+  n.moving=false;
+  if(talking||blockedByPlayer){
+   n.action=talking?'chat':n.action;
+   n.heading=angleLerp(n.heading,Math.atan2(dxP,dzP),step*5);
+  }else if(n.wait>0){
+   n.wait-=step;n.workT+=step;
+   /* gentle look-around while working/serving, route facing kept */
+  }else{
+   const wp=n.route[n.wp],dx=wp[0]-n.x,dz=wp[1]-n.z,dist=Math.hypot(dx,dz);
+   if(dist<.55){
+    n.action=wp[2]||'walk';n.wait=wp[3]||2;n.workT=0;
+    n.wp=(n.wp+1)%n.route.length;
+   }else{
+    n.action='walk';
+    const desired=Math.atan2(dx,dz);
+    n.heading=angleLerp(n.heading,desired,step*2.6);
+    let dh=desired-n.heading;while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
+    const speed=n.speed*clamp(1-Math.abs(dh)*.45,.35,1);
+    let mx=Math.sin(n.heading)*speed*step,mz=Math.cos(n.heading)*speed*step;
+    /* simple separation so villagers do not walk through each other */
+    for(const o of npcs){
+     if(o===n)continue;
+     const ox=n.x+mx-o.x,oz=n.z+mz-o.z,od2=ox*ox+oz*oz;
+     if(od2<.72&&od2>.0001){const od=Math.sqrt(od2);mx+=ox/od*step*.55;mz+=oz/od*step*.55;}
+    }
+    const np=moveActor(n.x,n.z,mx,mz,.34,false,true);
+    const moved=Math.hypot(np.x-n.x,np.z-n.z);
+    n.x=np.x;n.z=np.z;n.moving=moved>step*.12;
+    n.phase+=step*speed*3.6;
+    if(!n.moving){ /* route point blocked by a prop: skip ahead, never statue-stuck */
+     n.stuckT=(n.stuckT||0)+step;
+     if(n.stuckT>1.6){n.stuckT=0;n.wp=(n.wp+1)%n.route.length;}
+    }else n.stuckT=0;
+   }
+  }
+  n.mesh.position.x=n.x;n.mesh.position.z=n.z;
+  if(!(n.mixer&&n.wait>0))n.mesh.position.y=groundY(n.x,n.z);
+  n.mesh.rotation.y=n.heading;
+  if(distP>82)continue;
+  if(n.moving){
+   if(n.mixer){npcPlayAction(n,'Walk_Loop');n.mesh.rotation.x=0;
+    if(n.tool&&!n.toolInHand){n.tool.rotation.x=n.toolKind==='hoe'?-1.15:-.2;n.tool.position.y=.78;}}
+   else{
+    animateHumanoid(n.mesh,n.phase,.58,{headYaw:Math.sin(t*.7+n.phase)*.14});
+    const u=n.mesh.userData;
+    if(n.toolKind==='hoe'){u.armR.sh.rotation.x=-.35;u.armR.el.rotation.x=-1.05;} /* hoe carried */
+    if(n.toolKind==='basket'||n.toolKind==='tray'){u.armR.sh.rotation.x=-.72;u.armR.el.rotation.x=-.55;}
+    if(n.toolKind==='water'){u.armR.sh.rotation.x=-.25;u.armR.el.rotation.x=-.35;}
+   }
+  }else animateNPCWork(n,t);
+  if(n.mixer&&distP<76)n.mixer.update(step);
+ }
+}
+
 
 
 /* ===== v2.0 downloaded-file textures (ambientCG CC0) =====
@@ -2528,7 +2811,7 @@ addNPC('Farmer Bilal',70,99,-0.8,
    humanoid stays as instant fallback until the model parses. */
 (function upgradeNPCs(){
  const map={'Sabith — Tea Shop Owner':'npc-sabith','Old Mariamma':'npc-mariamma',
-            'Forest Guard Suresh':'npc-suresh','Farmer Bilal':'npc-bilal'};
+            'guard razinesh kumar':'npc-suresh','Farmer Bilal':'npc-bilal'};
  npcs.forEach(n=>{
   const name=map[n.name];if(!name)return;
   loadModelFull(name,gltf=>{
@@ -2538,9 +2821,14 @@ addNPC('Farmer Bilal',70,99,-0.8,
     const mixer=new THREE.AnimationMixer(root);
     const idle=gltf.animations.find(c=>c.name==='Idle_Loop')||gltf.animations[0];
     if(!idle)return;
-    mixer.clipAction(idle).play();
-    n.mesh.children.forEach(c=>{c.visible=false;});
+    n.actions={};
+    gltf.animations.forEach(c=>{n.actions[c.name]=mixer.clipAction(c);});
+    n.currentAction='Idle_Loop';
+    n.actions['Idle_Loop'].play();
+    n.mesh.children.forEach(c=>{if(c!==n.tool&&c.name!=='nameLabel')c.visible=false;});
     n.mesh.add(root);n.mixer=mixer;
+    if(n.tool){let hand=null;root.traverse(o=>{if(o.name==='hand_r')hand=o;});
+     if(hand){hand.add(n.tool);n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}}
    }catch(e){}
   });
  });
@@ -3008,6 +3296,7 @@ $('dlgBtn').addEventListener('click',()=>{
  if(dlgQueue.length){$('dlgText').textContent=dlgQueue.shift();return;}
  $('dialogue').classList.add('hidden');
  if(G.state==='dialogue')G.state='playing';
+ for(const n of npcs)n.talkHold=false;
  const cb=dlgCb;dlgCb=null;if(cb)cb();
 });
 function openOverlay(id){$(id).classList.remove('hidden');if(G.state==='playing')G.state='overlay';}
@@ -3193,6 +3482,7 @@ function firstNightEvent(){
  });
 }
 function talkNPC(n){
+ n.talkHold=true;
  const m=G.mission;
  if(n.name.indexOf('Sabith')===0){
   if(m===7){
@@ -3211,13 +3501,23 @@ function talkNPC(n){
    '“It does not hunt the village, child. It guards the circle. The others… the others hunt.”']);
   return;
  }
- if(n.name.indexOf('Suresh')===0){
-  showDialogue('Forest Guard Suresh',['“Three people missing this month. Department says ‘wild animals’.”',
+ if(n.name==='guard razinesh kumar'){
+  showDialogue('guard razinesh kumar',['“Three people missing this month. Department says ‘wild animals’.”',
    '“Crouch and stay dark and they lose you. Sprint and they hear you from the ridge. Remember that.”']);
   return;
  }
- showDialogue('Farmer Bilal',['“Coconut, banana, paddy — Malappuram side is peaceful. Mostly.”',
-  '“Mostly. Last week something stood in my field all night. It never moved. In the morning, only footprints. Backwards.”']);
+ if(n.name.indexOf('Bilal')>=0){
+  showDialogue('Farmer Bilal',['“Coconut, banana, paddy — Malappuram side is peaceful. Mostly.”',
+   '“Mostly. Last week something stood in my field all night. It never moved. In the morning, only footprints. Backwards.”']);
+  return;
+ }
+ const roleLines={
+  road:['“Road is quiet today. Too quiet, if you ask me.”','“Walk safe. After dark, do not answer if the trees call your name.”'],
+  farmer:['“Paddy needs water, banana needs care. Work never ends here.”','“Something stood at the field edge last night. I did not go near it.”'],
+  seller:['“Fresh bananas, hot tea — take something before the road.”','“Business stops before dark. Everyone here knows why.”'],
+  villager:['“We keep our lamps lit and our doors shut at night.”'],
+  guard:['“Stay on the road after dark.”']};
+ showDialogue(n.name,roleLines[n.role]||roleLines.villager);
 }
 function readDiary(){
  G.flags.diary=true;diaryMesh.visible=false;P.collectT=0;AudioSys.bell();
@@ -3874,16 +4174,8 @@ function updateWorld(dt){
    if(p.mesh.userData.ring)p.mesh.userData.ring.scale.setScalar(1+Math.sin(t*3.4+p.z)*0.14);
   }
  }
- // NPC idle + face player
- for(const n of npcs){
-  const d=Math.hypot(n.x-P.x,n.z-P.z);
-  const targetRot=d<7?Math.atan2(P.x-n.x,P.z-n.z):n.rot;
-  let dh=targetRot-n.mesh.rotation.y;
-  while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
-  n.mesh.rotation.y+=dh*Math.min(1,dt*3);
-  if(n.mixer){if(d<70)n.mixer.update(dt);}
-  else animateHumanoid(n.mesh,n.phase+t*0.4,0,{headYaw:Math.sin(t*0.5+n.phase)*0.24});
- }
+ // Living NPCs: routes, farming/serving work, talk-pause (v2.1.2)
+ updateLivingNPCs(dt,t);
  // cursed object + flames + smoke + waterfall
  if(cursedObj.visible){cursedObj.rotation.y+=dt*0.8;cursedObj.position.y=1.55+Math.sin(t*2)*0.09;}
  curseLight.intensity=(G.flags.placed?17:11)+Math.sin(t*6.3)*2.6;
