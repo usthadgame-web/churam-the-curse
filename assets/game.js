@@ -107,6 +107,7 @@ const LOC={
  waterfall:{x:118,z:-112,name:'Waterfall',icon:'💧'},
  fields:{x:72,z:104,name:'Malappuram Fields',icon:'🌴'},
  school:{x:-58,z:58,name:'Village School',icon:'🏫'},
+ academy:{x:-30,z:37,name:'darul hidaya Islamic academy',icon:'🏫'},
  busStop:{x:-44,z:30,name:'Bus Stop',icon:'🚌'}
 };
 const roadPts=[[6,168],[0,128],[-14,92],[-34,62],[-46,34],[-38,4],[-14,-18],[14,-34],[40,-52],[30,-78],[58,-96],[46,-112]]
@@ -166,7 +167,7 @@ function terrainH(x,z){
  h+=smoothstep(120,168,edge)*26;                       // mountain rim
  h+=smoothstep(-40,-150,z)*7;                          // Wayanad rises north
  h+=smoothstep(60,150,-x)*2.5;
- const flatSpots=[[LOC.village,42,1.2],[LOC.tea,26,1.4],[LOC.fields,58,0.4],[LOC.shelter,20,2.6],[LOC.ritual,18,3.4],[LOC.oldVillage,26,2.0],[LOC.cave,18,3.0],[LOC.waterfall,22,2.2]];
+ const flatSpots=[[LOC.village,42,1.2],[LOC.academy,19,2.85],[LOC.tea,26,1.4],[LOC.fields,58,0.4],[LOC.shelter,20,2.6],[LOC.ritual,18,3.4],[LOC.oldVillage,26,2.0],[LOC.cave,18,3.0],[LOC.waterfall,22,2.2]];
  for(const s of flatSpots){const d=Math.hypot(x-s[0].x,z-s[0].z);const t=smoothstep(s[1],s[1]*0.35,d);h=lerp(h,s[2],t*0.92);}
  const rd=distToRoad(x,z);
  if(rd<11){const t=smoothstep(11,3.5,rd);const rh=2.2+Math.sin(z*0.02)*1.4+smoothstep(-40,-150,z)*5;h=lerp(h,rh,t*0.9);}
@@ -2872,6 +2873,11 @@ function placeTrafficCar(car){
  car.mesh.rotation.y=Math.atan2(fx,fz);
  car.mesh.rotation.x=-Math.atan2(fy,Math.hypot(p.dx,p.dz)||1);
 }
+/* v2.1.4 school crossing state (filled by the academy builder below):
+   traffic must stop at the zebra while uniform kids are crossing. */
+let schoolKidsCrossing=false;
+const schoolKids=[];
+let _zebraS=0,_zebraC=null;
 function updateTrafficCars(dt){
  const night=isNight();
  _carHeadMat.emissiveIntensity=night?2.4:.25;
@@ -2898,6 +2904,16 @@ function updateTrafficCars(dt){
   };
   brakeFor(P.x,P.z);
   for(const n of npcs)brakeFor(n.x,n.z);
+  /* v2.1.4: stop at the school zebra while kids cross (both directions),
+     and brake for any kid in the lane as a backstop. Resume when clear. */
+  for(const k of schoolKids)if(k.mesh.visible)brakeFor(k.x,k.z);
+  if(schoolKidsCrossing&&car.route===_mainRoute){
+   const toZebra=car.dir*(_zebraS-car.s); // centre-to-centre along road
+   const stopAt=car.len/2+2.6;           // front bumper ~2.6m before zebra
+   if(toZebra>stopAt&&toZebra<26)
+    want=Math.min(want,car.cruise*clamp((toZebra-stopAt)/9,0,1));
+   else if(toZebra>0&&toZebra<=stopAt)want=0;
+  }
   car.speed+=clamp(want-car.speed,-dt*5.5,dt*2.2);
   if(car.speed<0)car.speed=0;
   car.s+=car.dir*car.speed*dt;
@@ -2919,6 +2935,251 @@ function updateTrafficCars(dt){
  }
 }
 trafficCars.forEach(placeTrafficCar);
+
+/* ===== v2.1.4 darul hidaya Islamic academy + zebra crossing =====
+   Small addition on the v2.1.3 base: no map expansion, no downloaded
+   models. A little code-drawn school beside the existing village road
+   (east side, near the bus stop), a zebra crossing in front of its
+   gate, and 6 little uniform kids who wait, look both ways, cross
+   together to the gate, then later cross back. Traffic stops at the
+   zebra while they cross. Kids go home (hidden) at night. */
+(function buildAcademy(){
+ /* zebra centre = main-road centreline point nearest z=42 */
+ let bp=_mainRoute.pts[0],bd=1e9;
+ for(const q of _mainRoute.pts){const d=Math.abs(q.z-42);if(d<bd){bd=d;bp=q;}}
+ _zebraS=bp.cum;
+ const rp=routePoint(_mainRoute,_zebraS);
+ let tx=rp.dx,tz=rp.dz;const tl=Math.hypot(tx,tz)||1;tx/=tl;tz/=tl;
+ let ex=-tz,ez=tx;if(ex<0){ex=-ex;ez=-ez;}        // east normal (school side)
+ const C={x:rp.x,z:rp.z},T={x:tx,z:tz},E={x:ex,z:ez};
+ _zebraC={x:C.x,z:C.z,ex:ex,ez:ez,tx:tx,tz:tz};
+ const at=(e,t)=>({x:C.x+E.x*e+T.x*t,z:C.z+E.z*e+T.z*t});
+ const schoolC=at(15.5,0),gateP=at(7.9,0);
+ const rotY=Math.atan2(-E.x,-E.z);               // building front (+z) faces road
+ const green=new THREE.MeshStandardMaterial({color:0x1e6b4a,roughness:.72});
+ const greenDark=new THREE.MeshStandardMaterial({color:0x14503a,roughness:.78});
+ const cream=new THREE.MeshStandardMaterial({map:TEX.plaster,color:0xf3ead2,roughness:.92});
+ const white=new THREE.MeshStandardMaterial({color:0xf7f4ea,roughness:.85});
+ const goldTrim=new THREE.MeshStandardMaterial({color:0xd8a94e,roughness:.5,metalness:.35});
+ /* ---- zebra stripes across the asphalt ---- */
+ const zebra=new THREE.Group();scene.add(zebra);
+ const stripeMat=new THREE.MeshStandardMaterial({color:0xf4f6f2,roughness:.82});
+ for(let i=-2;i<=2;i++){
+  const p=at(0,i*1.08);
+  const st=box(.64,.035,6.7,stripeMat,p.x,roadH(p.x,p.z)+0.185,p.z,zebra);
+  st.rotation.y=Math.atan2(E.x,E.z);st.castShadow=false;
+ }
+ /* crossing signs both sides */
+ const crossTex=canvasTex(256,256,(c,w,h)=>{
+  c.fillStyle='#f4d35e';c.fillRect(0,0,w,h);c.strokeStyle='#171310';c.lineWidth=12;
+  c.strokeRect(8,8,w-16,h-16);c.fillStyle='#171310';c.textAlign='center';
+  c.font='900 44px Manrope,system-ui,sans-serif';c.fillText('SCHOOL',w/2,72);
+  c.font='900 34px Manrope,system-ui,sans-serif';c.fillText('CROSSING',w/2,118);
+  /* little zebra bars */
+  c.fillStyle='#171310';for(let i=0;i<4;i++)c.fillRect(38+i*48,150,30,64);
+ });
+ [-5.6,5.6].forEach((e,idx)=>{
+  const p=at(e,idx?-2.9:2.9),g=new THREE.Group();
+  g.position.set(p.x,groundY(p.x,p.z),p.z);g.rotation.y=Math.atan2(T.x,T.z)+(idx?Math.PI:0);
+  cyl(.05,.06,2.5,M.metal,0,1.25,0,g,8);
+  const board=new THREE.Mesh(new THREE.PlaneGeometry(1.15,1.15),
+   new THREE.MeshStandardMaterial({map:crossTex,side:THREE.DoubleSide,roughness:.65}));
+  board.position.y=2.75;board.castShadow=true;g.add(board);zebra.add(g);
+ });
+ registerCull(zebra,C.x,C.z,165);
+ /* ---- path from zebra to gate to door ---- */
+ const pathMat=new THREE.MeshStandardMaterial({map:TEX.ground,color:0xb9a888,roughness:1});
+ for(let e=4.4;e<12.4;e+=1.05){
+  const p=at(e,0),slab=box(1.9,.07,1.12,pathMat,p.x,groundY(p.x,p.z)+.035,p.z,zebra);
+  slab.rotation.y=Math.atan2(E.x,E.z);slab.castShadow=false;
+ }
+ /* ---- school building ---- */
+ const g=new THREE.Group();
+ g.position.set(schoolC.x,groundY(schoolC.x,schoolC.z),schoolC.z);g.rotation.y=rotY;
+ box(12.8,.55,7.4,M.rock,0,.08,0,g);                       // foundation (sunk, grounded)
+ box(12,3.55,6.5,cream,0,2.05,0,g);                        // walls
+ box(12.15,.34,6.65,green,0,.48,0,g);                      // green base band
+ box(12.15,.26,6.65,green,0,3.78,0,g);                     // green top band
+ /* pitched tile roof */
+ [-1,1].forEach(side=>{
+  const slab=box(13.1,.16,4.15,M.roof,0,4.62,side*1.62,g);
+  slab.rotation.x=-side*.5;
+ });
+ box(13.2,.22,.5,M.roofDark,0,5.42,0,g);                   // ridge
+ /* small green dome + crescent finial */
+ cyl(.85,.95,.5,greenDark,0,5.55,0,g,16);
+ const dome=sph(.88,green,0,5.82,0,g);dome.scale.y=.82;
+ cyl(.035,.035,.62,goldTrim,0,6.72,0,g,8);
+ const cres=new THREE.Mesh(new THREE.TorusGeometry(.24,.055,8,20,Math.PI*1.45),goldTrim);
+ cres.position.y=7.12;cres.rotation.z=Math.PI*.78;cres.castShadow=true;g.add(cres);
+ /* sign board with the exact school name, readable from the road */
+ const signTex=canvasTex(1536,224,(c,w,h)=>{
+  c.fillStyle='#14503a';c.fillRect(0,0,w,h);
+  c.strokeStyle='#d8a94e';c.lineWidth=10;c.strokeRect(12,12,w-24,h-24);
+  c.fillStyle='#fff6de';c.textAlign='center';c.textBaseline='middle';
+  let fs=118;c.font='800 '+fs+'px Manrope,system-ui,sans-serif';
+  while(c.measureText('darul hidaya Islamic academy').width>w-90&&fs>40){
+   fs-=6;c.font='800 '+fs+'px Manrope,system-ui,sans-serif';}
+  c.fillText('darul hidaya Islamic academy',w/2,h/2+4);
+ });
+ box(10.9,1.42,.16,greenDark,0,3.28,3.3,g);
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(10.7,1.28),
+  new THREE.MeshStandardMaterial({map:signTex,roughness:.6}));
+ sign.position.set(0,3.28,3.4);sign.castShadow=true;g.add(sign);
+ /* door, windows, porch */
+ box(1.9,2.5,.14,white,0,1.55,3.28,g);
+ box(.82,2.3,.16,green,-.44,1.45,3.32,g);box(.82,2.3,.16,green,.44,1.45,3.32,g);
+ sph(.06,goldTrim,-.1,1.45,3.44,g);sph(.06,goldTrim,.1,1.45,3.44,g);
+ box(3.2,.16,1.5,M.rock,0,.34,3.95,g);box(3.8,.14,1.9,M.rock,0,.16,4.15,g); // steps
+ const winMat=M.glass.clone();windowMats.push(winMat);
+ [-4.6,-2.7,2.7,4.6].forEach(x=>{
+  box(1.34,1.54,.1,white,x,2.15,3.28,g);
+  const win=new THREE.Mesh(new THREE.PlaneGeometry(1.14,1.34),winMat);
+  win.position.set(x,2.15,3.35);g.add(win);
+  box(.06,1.34,.05,white,x,2.15,3.37,g);box(1.14,.06,.05,white,x,2.15,3.37,g);
+ });
+ const porch=box(11.4,.13,2.0,M.roofDark,0,2.98,4.15,g);porch.rotation.x=.14;
+ [-5.2,-1.8,1.8,5.2].forEach(x=>cyl(.075,.09,2.85,greenDark,x,1.42,4.95,g,10));
+ /* compound fence with gate opening on the road side */
+ const fenceMat=new THREE.MeshStandardMaterial({map:TEX.plaster,color:0xe4d9bd,roughness:.95});
+ function fenceRun(x1,z1,x2,z2){
+  const len=Math.hypot(x2-x1,z2-z1),m=box(len,.78,.18,fenceMat,(x1+x2)/2,.39,(z1+z2)/2,g);
+  m.rotation.y=-Math.atan2(z2-z1,x2-x1);
+  const rail=box(len,.09,.26,green,(x1+x2)/2,.83,(z1+z2)/2,g);
+  rail.rotation.y=m.rotation.y;
+  const n=Math.max(1,Math.round(len/3.6));
+  for(let i=0;i<=n;i++)box(.24,1.02,.24,greenDark,x1+(x2-x1)*i/n,.51,z1+(z2-z1)*i/n,g);
+ }
+ fenceRun(-7.6,7.6,-1.7,7.6);fenceRun(1.7,7.6,7.6,7.6);   // front, gate gap centre
+ fenceRun(-7.6,7.6,-7.6,-5.2);fenceRun(7.6,7.6,7.6,-5.2); // sides
+ fenceRun(-7.6,-5.2,7.6,-5.2);                            // back
+ /* gate pillars + arch with the name again */
+ [-1.7,1.7].forEach(x=>{
+  box(.52,3.1,.52,greenDark,x,1.55,7.6,g);
+  sph(.34,goldTrim,x,3.32,7.6,g);
+ });
+ box(4.3,.62,.4,greenDark,0,3.05,7.6,g);
+ const gateSign=new THREE.Mesh(new THREE.PlaneGeometry(4.15,.54),
+  new THREE.MeshStandardMaterial({map:signTex,roughness:.6}));
+ gateSign.position.set(0,3.05,7.83);gateSign.castShadow=true;g.add(gateSign);
+ /* open gate doors */
+ [-1,1].forEach(side=>{
+  const door=new THREE.Group();door.position.set(side*1.55,0,7.6);
+  door.rotation.y=side*-.95;g.add(door);
+  for(let i=0;i<4;i++)box(.07,1.5,.07,green,side*(.22+i*.36),.95,0,door);
+  box(1.45,.08,.06,green,side*.72,1.62,0,door);
+  box(1.45,.08,.06,green,side*.72,.35,0,door);
+ });
+ /* flag pole + bushes + benches in the yard */
+ cyl(.045,.055,4.6,M.metal,-5.6,2.3,6.2,g,8);
+ const flag=new THREE.Mesh(new THREE.PlaneGeometry(1.25,.78),
+  new THREE.MeshStandardMaterial({color:0x1e6b4a,side:THREE.DoubleSide,roughness:.85}));
+ flag.position.set(-4.95,4.18,6.2);flag.castShadow=true;g.add(flag);
+ [[-6.4,4.6],[6.4,4.6],[-6.6,-3.6],[6.6,-3.6]].forEach(p=>{
+  const b=sph(.62,NPC_MAT.leaf,p[0],.5,p[1],g);b.scale.y=.78;});
+ [[-3.6,6.3],[3.6,6.3]].forEach(p=>{
+  box(1.7,.09,.45,M.wood,p[0],.48,p[1],g);
+  box(.09,.48,.4,M.woodDark,p[0]-.7,.24,p[1],g);
+  box(.09,.48,.4,M.woodDark,p[0]+.7,.24,p[1],g);});
+ scene.add(g);registerCull(g,schoolC.x,schoolC.z,165);
+ addBoxCollider(schoolC.x,schoolC.z,6.25,3.5,rotY);
+ /* fence colliders in world space (gate gap stays open) */
+ const cosR=Math.cos(rotY),sinR=Math.sin(rotY);
+ const lw=(lx,lz)=>({x:schoolC.x+lx*cosR+lz*sinR,z:schoolC.z-lx*sinR+lz*cosR});
+ [[-7.6,7.6,-1.7,7.6],[1.7,7.6,7.6,7.6],[-7.6,7.6,-7.6,-5.2],
+  [7.6,7.6,7.6,-5.2],[-7.6,-5.2,7.6,-5.2]].forEach(f=>{
+  const a=lw(f[0],f[1]),b=lw(f[2],f[3]);addSegCollider(a.x,a.z,b.x,b.z,.3);});
+ /* ---- 6 little uniform kids ---- */
+ const shirtMat=new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xf2f0e6,roughness:.92});
+ const navyMat=new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x27355e,roughness:.92});
+ const hijabMat=new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xf6f2e4,roughness:.95});
+ const packCols=[0xc23b3b,0x2e7d86,0xe08a2e,0x7a4a9e,0x3f8e4d,0xd45d8a];
+ const kidDefs=[
+  {girl:false,scale:.61},{girl:true,scale:.59},{girl:false,scale:.56},
+  {girl:true,scale:.63},{girl:false,scale:.58},{girl:true,scale:.55}];
+ kidDefs.forEach((def,i)=>{
+  const mesh=makeLightHumanoid(def.girl
+   ?{top:shirtMat,bottom:navyMat,skirt:true,skirtMat:navyMat,sleeveSkin:false}
+   :{top:shirtMat,bottom:navyMat,sleeveSkin:false});
+  mesh.scale.setScalar(def.scale);
+  const u=mesh.userData;
+  /* backpack + straps */
+  const packMat=new THREE.MeshStandardMaterial({map:TEX.fabric,color:packCols[i],roughness:.92});
+  box(.46,.56,.24,packMat,0,.42,-.36,u.hips);
+  box(.4,.2,.26,packMat,0,.72,-.36,u.hips);
+  if(def.girl){
+   /* modest white hijab: cap + drape, face left clear */
+   const cap=sph(.245,hijabMat,0,.2,-.045,u.head);cap.scale.set(.98,1.14,1.04);
+   const face=sph(.185,M.skin,0,.15,.075,u.head);face.scale.set(.88,1.05,.9);
+   const drape=cyl(.24,.4,.58,hijabMat,0,-.2,-.04,u.head,14);drape.scale.z=.9;
+  }else{
+   const cap=sph(.225,navyMat,0,.27,-.03,u.head);cap.scale.set(.98,.72,1.02);
+   box(.3,.045,.24,navyMat,0,.24,.24,u.head);          // cap brim
+  }
+  scene.add(mesh);
+  schoolKids.push({mesh:mesh,x:0,z:0,phase:i*1.37,girl:def.girl,
+   offT:[-.68,0,.68][i%3],offE:i<3?.48:-.48});
+ });
+ /* crossing loop: wait/look -> cross -> gate/yard -> back -> wait/look -> cross back */
+ const W=at(-5.35,0),EE=at(5.05,0),YARD=at(10.7,1.6),YARD2=at(10.2,-2.0);
+ const legs=[
+  {dur:4,from:W,to:W,mode:'lookE'},
+  {dur:9,from:W,to:EE,mode:'cross'},
+  {dur:5,from:EE,to:YARD,mode:'walk'},
+  {dur:7,from:YARD,to:YARD2,mode:'yard'},
+  {dur:5,from:YARD2,to:EE,mode:'walk'},
+  {dur:4,from:EE,to:EE,mode:'lookW'},
+  {dur:9,from:EE,to:W,mode:'cross'},
+  {dur:1,from:W,to:W,mode:'lookE'}];
+ const LOOP=legs.reduce((a,l)=>a+l.dur,0);
+ let kidT=1.2; // start waiting at the west edge, about to look + cross
+ window.__academy={x:schoolC.x,z:schoolC.z,gateX:gateP.x,gateZ:gateP.z,
+  zebraX:C.x,zebraZ:C.z,ex:E.x,ez:E.z,tx:T.x,tz:T.z,rotY:rotY,
+  setTime:v=>{kidT=((v%LOOP)+LOOP)%LOOP;}};
+ window.__updateSchoolKids=function(dt,t){
+  let night=false;try{night=isNight();}catch(e){night=false;} // G not yet defined on first call
+  if(night){ /* kids are home at night; reset to morning wait */
+   kidT=0;schoolKidsCrossing=false;
+   for(const k of schoolKids)k.mesh.visible=false;
+   return;
+  }
+  /* find current leg */
+  let acc=0,leg=legs[0],lt=0;
+  for(const l of legs){if(kidT<acc+l.dur){leg=l;lt=(kidT-acc)/l.dur;break;}acc+=l.dur;}
+  const ease=lt; // steady little steps, no rushing
+  const cx=lerp(leg.from.x,leg.to.x,ease),cz=lerp(leg.from.z,leg.to.z,ease);
+  let heroNear=false;try{heroNear=Math.hypot(P.x-cx,P.z-cz)<2.1;}catch(e){}
+  if(!heroNear)kidT=(kidT+dt)%LOOP;
+  const moving=(leg.mode==='cross'||leg.mode==='walk'||leg.mode==='yard')&&!heroNear;
+  const dirx=leg.to.x-leg.from.x,dirz=leg.to.z-leg.from.z;
+  let heading;
+  if(Math.hypot(dirx,dirz)>.1)heading=Math.atan2(dirx,dirz);
+  else heading=leg.mode==='lookW'?Math.atan2(-E.x,-E.z):Math.atan2(E.x,E.z);
+  if(heroNear)heading=Math.atan2(P.x-cx,P.z-cz);
+  /* traffic holds from the last look moment until the zebra is clear */
+  const eOff=(cx-C.x)*E.x+(cz-C.z)*E.z;
+  schoolKidsCrossing=(leg.mode==='cross'&&Math.abs(eOff)<5.6)||
+   ((leg.mode==='lookE'||leg.mode==='lookW')&&lt>.62);
+  let low=false,distP=0;try{low=G.quality==='low';distP=Math.hypot(P.x-cx,P.z-cz);}catch(e){}
+  for(const k of schoolKids){
+   k.x=cx+T.x*k.offT+E.x*k.offE;
+   k.z=cz+T.z*k.offT+E.z*k.offE;
+   k.mesh.visible=distP<(low?72:98);
+   k.mesh.position.set(k.x,groundY(k.x,k.z),k.z);
+   k.mesh.rotation.y=heading;
+   if(!k.mesh.visible)continue;
+   if(moving){
+    k.phase+=dt*7.2;
+    animateHumanoid(k.mesh,k.phase,.62,{headYaw:Math.sin(t*1.3+k.phase)*.16});
+   }else{
+    /* waiting: look left, look right, little bounce */
+    animateHumanoid(k.mesh,k.phase+t*.3,0,
+     {headYaw:Math.sin(t*1.15+k.phase*2)*.72});
+   }
+  }
+ };
+ window.__updateSchoolKids(0,0);
+})();
 
 /* ===== v2.0 downloaded-file textures (ambientCG CC0) =====
    Photo PBR maps replace the code-painted ones in place: mutating
@@ -4401,6 +4662,8 @@ function updateWorld(dt){
  }
  // Living NPCs: routes, farming/serving work, talk-pause (v2.1.2)
  updateLivingNPCs(dt,t);
+ // School kids crossing the zebra (v2.1.4) — before traffic so cars stop
+ if(window.__updateSchoolKids)window.__updateSchoolKids(dt,t);
  // Little cars on the roads only (v2.1.3)
  updateTrafficCars(dt);
  // cursed object + flames + smoke + waterfall
