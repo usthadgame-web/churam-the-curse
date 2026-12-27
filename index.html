@@ -77,8 +77,6 @@ button{font-family:inherit;cursor:pointer}
 #topBtns{display:flex;gap:8px;pointer-events:auto}
 .iconBtn{width:46px;height:46px;border-radius:12px;border:1px solid rgba(216,169,78,.4);background:rgba(10,14,11,.78);color:#f2ead8;font-size:19px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
 .iconBtn:active{background:rgba(216,169,78,.35)}
-#btnView{width:auto;padding:0 11px;font-size:13px;font-weight:800;letter-spacing:.04em}
-#btnView.on{background:rgba(216,169,78,.55);color:#14100a}
 #compass{position:absolute;top:calc(104px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:12px;font-weight:700;letter-spacing:.35em;color:rgba(242,234,216,.85);text-shadow:0 1px 6px #000}
 #prompt{position:absolute;z-index:4;left:50%;bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);padding:9px 18px;background:rgba(8,12,9,.85);border:1px solid #d8a94e;border-radius:999px;font-size:14px;font-weight:800;white-space:nowrap;max-width:92cqw;overflow:hidden;text-overflow:ellipsis}
 #prompt b{color:#d8a94e}
@@ -113,24 +111,6 @@ body.forced-landscape #menuSoundHint{right:calc(18px + var(--shell-bottom));bott
 #btnRun{right:8px;bottom:150px;width:54px;height:54px}
 #btnCrouch{right:150px;bottom:52px;width:54px;height:54px}
 #btnTorch{right:146px;bottom:128px;width:54px;height:54px}
-
-/* v2.2.1 riding switches */
-#rideBtns{position:absolute;inset:0;pointer-events:none;z-index:5}
-#rideBtns.hidden{display:none}
-.rideBtn{position:absolute;pointer-events:auto;border-radius:18px;border:2px solid rgba(242,234,216,.45);
- background:rgba(10,14,11,.66);color:#f2ead8;font-weight:800;letter-spacing:.05em;
- display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
- touch-action:none;-webkit-user-select:none;user-select:none}
-.rideBtn .ic{font-size:24px;line-height:1}
-.rideBtn.on,.rideBtn:active{background:rgba(216,169,78,.6);color:#14100a;transform:scale(.95)}
-#btnRideLeft{left:16px;bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:72px;height:72px;border-radius:50%;font-size:11px}
-#btnRideRight{left:100px;bottom:calc(168px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:72px;height:72px;border-radius:50%;font-size:11px}
-#btnRideGas{right:16px;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:92px;height:128px;border-color:rgba(90,200,110,.8);background:rgba(14,60,26,.62);font-size:12px}
-#btnRideBrake{right:120px;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:80px;height:104px;border-color:rgba(216,74,60,.85);background:rgba(90,18,14,.62);font-size:12px}
-#btnRideHorn{right:120px;bottom:calc(140px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:80px;height:58px;font-size:11px}
-#btnRideOff{right:16px;bottom:calc(164px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:92px;height:58px;border-color:rgba(216,169,78,.85);font-size:11px}
-body.forced-landscape #btnRideLeft{left:calc(16px + env(safe-area-inset-top,0px))}
-body.forced-landscape #btnRideRight{left:calc(100px + env(safe-area-inset-top,0px))}
 /* ---------- Menu: premium cinematic horror ---------- */
 #menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;overflow:hidden;
  background:
@@ -348,7 +328,6 @@ body.android #gameTitle{filter:none}
   <div id="topRight">
     <div id="clockBox"><div id="clockTime">6:00 AM</div><div id="clockPhase">Day 1 · Dawn</div></div>
     <div id="topBtns">
-      <button class="iconBtn" id="btnView" aria-label="Camera view">👁 BODY</button>
       <button class="iconBtn" id="btnMap" aria-label="Map">🗺️</button>
       <button class="iconBtn" id="btnInv" aria-label="Backpack">🎒</button>
       <button class="iconBtn" id="btnPause" aria-label="Pause">⏸️</button>
@@ -365,15 +344,6 @@ body.android #gameTitle{filter:none}
     <button class="actBtn" id="btnAtk"><span class="ic">👊</span>ATTACK</button>
     <button class="actBtn" id="btnJump"><span class="ic">⬆️</span>JUMP</button>
   </div>
-  <div id="rideBtns" class="hidden">
-    <button class="rideBtn" id="btnRideLeft"><span class="ic">◀</span>LEFT</button>
-    <button class="rideBtn" id="btnRideRight"><span class="ic">▶</span>RIGHT</button>
-    <button class="rideBtn" id="btnRideHorn"><span class="ic">📯</span>HORN</button>
-    <button class="rideBtn" id="btnRideOff"><span class="ic">🏍️</span>GET OFF</button>
-    <button class="rideBtn" id="btnRideBrake"><span class="ic">🛑</span>BRAKE</button>
-    <button class="rideBtn" id="btnRideGas"><span class="ic">⚡</span>ACCELERATE</button>
-  </div>
-
 </div>
 
 <div id="menu">
@@ -383,7 +353,7 @@ body.android #gameTitle{filter:none}
   <div class="menuMist m2"></div>
   <div id="menuChapter">Chapter 1<br><b>Wayanad · 2026</b></div>
   <div id="menuInner">
-    <div id="menuKicker">Kerala · Wayanad · v4.0</div>
+    <div id="menuKicker">Kerala · Wayanad · v2.1.1</div>
     <h1 id="gameTitle">CHURAM</h1>
     <div id="titleRule"><span class="diamond"></span><span class="line"></span></div>
     <div id="gameSub">THE CURSE OF DARKNESS</div>
@@ -394,7 +364,7 @@ body.android #gameTitle{filter:none}
     <button class="menuBtn" id="btnHow"><span class="ic">?</span><span class="lbl">HOW TO PLAY<small>Controls &amp; survival guide</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnSettings"><span class="ic">⚙</span><span class="lbl">SETTINGS<small>Music · narration · graphics</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnCredits"><span class="ic">✦</span><span class="lbl">CREDITS<small>The world of Churam</small></span><span class="chev">›</span></button>
-    <div id="menuFoot">Third-person survival horror · 12-minute day &amp; night cycle<br>Joystick + drag to look on phone · WASD + mouse on desktop · v4.0</div>
+    <div id="menuFoot">Third-person survival horror · 12-minute day &amp; night cycle<br>Joystick + drag to look on phone · WASD + mouse on desktop · v2.1.1</div>
   </div>
   <button id="menuSoundHint" type="button">🔊 TAP FOR SOUND · theme music</button>
 </div>
@@ -475,15 +445,13 @@ body.android #gameTitle{filter:none}
       <div><b>Left joystick</b> — move</div><div><b>Drag right side</b> — camera</div>
       <div><b>RUN</b> — sprint (loud!)</div><div><b>SNEAK</b> — crouch, quiet</div>
       <div><b>ATTACK</b> — punch / weapon</div><div><b>USE</b> — pick up, talk, open</div>
-      <div><b>LIGHT</b> — flashlight</div><div><b>👁 BODY/HANDS</b> — camera view</div>
-      <div><b>🏍️ USE near bike</b> — ride KANNAPPI SHAFI</div><div><b>🗺️ 🎒</b> — map &amp; backpack</div>
+      <div><b>LIGHT</b> — flashlight</div><div><b>🗺️ 🎒</b> — map &amp; backpack</div>
     </div>
     <h3>Desktop controls</h3>
     <div class="ctrlTable">
       <div><b>W A S D</b> — move</div><div><b>Mouse drag</b> — camera</div>
       <div><b>Shift</b> — sprint</div><div><b>Space</b> — jump</div>
-      <div><b>C</b> — camera BODY/HANDS</div><div><b>X</b> — crouch</div>
-      <div><b>F / Click</b> — attack (horn on bike)</div><div><b>W A S D on bike</b> — ride / steer</div>
+      <div><b>C</b> — crouch</div><div><b>F / Click</b> — attack</div>
       <div><b>E</b> — interact</div><div><b>L</b> — flashlight</div>
       <div><b>M</b> — map</div><div><b>I / Tab</b> — backpack</div>
     </div>
@@ -498,7 +466,7 @@ body.android #gameTitle{filter:none}
     <h2>CREDITS</h2>
     <p><b>CHURAM: THE CURSE OF DARKNESS</b><br>ചുരം: ഇരുളിന്റെ ശാപം</p>
     <p>Concept, story and world design by <b>Ameen</b>. A fictionalised Kerala — Wayanad, Kozhikode and Malappuram — built as a browser survival-horror prototype.</p>
-    <p class="sub">Downloaded files (v4.0 realistic graphics, ~40 MB of 3D items): photoscanned 3D models, photo PBR textures and skies — Poly Haven (polyhaven.com) and ambientCG (ambientcg.com); characters — Quaternius (quaternius.com). All CC0 licence — free for commercial use.</p>
+    <p class="sub">Downloaded files (v2.0): 3D models — Kenney Nature, Car, City Suburban, City Commercial, City Roads, Furniture &amp; Graveyard Kits (kenney.nl) and Quaternius Universal Base Characters &amp; Universal Animation Library (quaternius.com); photo textures — ambientCG (ambientcg.com). All CC0 licence.</p>
     <p class="sub">Single-player chapter 1 · Multiplayer, full open world and the final ending are future stages of the roadmap.</p>
     <div class="closeRow"><button class="bigBtn primary" data-close="creditsOverlay">CLOSE</button></div>
   </div>
@@ -554,67 +522,17 @@ body.android #gameTitle{filter:none}
 </div>
 <div id="turnHint"><span class="arr">↺</span><span>Turn your phone sideways — top to the left.<br>CHURAM plays in landscape.</span></div>
 
-<script>
-'use strict';
-window.addEventListener('error',function(e){var b=document.getElementById('errBox');b.style.display='block';b.textContent='Error: '+(e.message||e.error);});
-</script>
-
-
-
-
-
 <div id="bootLoad" style="position:fixed;inset:0;z-index:200;background:#060a08;color:#f2ead8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px">
 <div style="font-size:30px;font-weight:900;letter-spacing:.28em">CHURAM</div>
-<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v4.0 REALISTIC</div>
+<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v2.1.1</div>
 <div style="width:min(320px,80vw);height:8px;border:1px solid rgba(216,169,78,.5);border-radius:99px;overflow:hidden"><div id="bootBar" style="height:100%;width:2%;background:#d8a94e;transition:width .3s"></div></div>
 <div id="bootMsg" style="font-size:14px;font-weight:600">Loading…</div>
-<div style="font-size:12px;color:#b9ac8d;max-width:340px">First time only: downloading realistic 3D graphics (about 85 MB). Please wait, best on Wi-Fi — after this it opens fast, even offline.</div>
+<div style="font-size:12px;color:#b9ac8d;max-width:340px">Smooth version is back. First time only: downloading about 9 MB. After this it opens fast, even offline.</div>
 <button id="bootRetry" style="display:none;padding:12px 26px;border-radius:99px;border:1px solid #d8a94e;background:rgba(216,169,78,.15);color:#f2ead8;font-size:15px;font-weight:800">Tap to retry</button>
 </div>
 <script>
 (function(){
- var files=[
-  ['assets/three.min.js','3D engine'],
-  ['assets/models-1.js','realistic 3D models'],
-  ['assets/models-2.js','realistic 3D models'],
-  ['assets/models-3.js','realistic 3D models'],
-  ['assets/models-4.js','realistic 3D models'],
-  ['assets/models-5.js','realistic 3D models'],
-  ['assets/models-6.js','realistic 3D models'],
-  ['assets/models-7.js','realistic 3D models'],
-  ['assets/models-8.js','realistic 3D models'],
-  ['assets/models-9.js','realistic 3D models'],
-  ['assets/models-10.js','realistic 3D models'],
-  ['assets/models-11.js','realistic 3D models'],
-  ['assets/models-12.js','realistic 3D models'],
-  ['assets/models-13.js','realistic 3D models'],
-  ['assets/models-14.js','realistic 3D models'],
-  ['assets/models-15.js','realistic 3D models'],
-  ['assets/models-16.js','realistic 3D models'],
-  ['assets/models-17.js','realistic 3D models'],
-  ['assets/models-18.js','realistic 3D models'],
-  ['assets/models-19.js','realistic 3D models'],
-  ['assets/models-20.js','realistic 3D models'],
-  ['assets/models-21.js','realistic 3D models'],
-  ['assets/models-22.js','realistic 3D models'],
-  ['assets/models-23.js','realistic 3D models'],
-  ['assets/models-24.js','realistic 3D models'],
-  ['assets/models-25.js','realistic 3D models'],
-  ['assets/models-26.js','realistic 3D models'],
-  ['assets/textures-1.js','photo textures'],
-  ['assets/tex3-1.js','photo textures'],
-  ['assets/tex3-2.js','photo textures'],
-  ['assets/tex3-3.js','photo textures'],
-  ['assets/tex3-4.js','photo textures'],
-  ['assets/tex3-5.js','photo textures'],
-  ['assets/tex3-6.js','photo textures'],
-  ['assets/tex3-7.js','photo textures'],
-  ['assets/tex3-8.js','photo textures'],
-  ['assets/tex3-9.js','photo textures'],
-  ['assets/tex3-10.js','photo textures'],
-  ['assets/tex3-11.js','photo textures'],
-  ['assets/game.js','game + voice']
- ];
+ var files=[["assets/three.min.js", "3D engine"], ["assets/rb-models-1.js", "game models"], ["assets/rb-models-2.js", "game models"], ["assets/rb-models-3.js", "game models"], ["assets/rb-models-4.js", "game models"], ["assets/rb-models-5.js", "game models"], ["assets/rb-tex-1.js", "photo textures"], ["assets/rb-tex-2.js", "photo textures"], ["assets/game.js", "game + voice"]];
  var bar=document.getElementById('bootBar'),msg=document.getElementById('bootMsg'),retry=document.getElementById('bootRetry'),box=document.getElementById('bootLoad');
  var i=0;
  function step(){
@@ -623,7 +541,7 @@ window.addEventListener('error',function(e){var b=document.getElementById('errBo
   msg.textContent='Loading '+f[1]+'… '+(i+1)+' of '+files.length;
   bar.style.width=Math.round((i/files.length)*100)+'%';
   var sc=document.createElement('script');
-  sc.src=f[0]+'?v=401';
+  sc.src=f[0]+'?v=402';
   sc.onload=function(){i++;bar.style.width=Math.round((i/files.length)*100)+'%';setTimeout(step,30);};
   sc.onerror=function(){msg.textContent='Download stopped at '+f[1]+'. Check internet and retry.';retry.style.display='block';};
   document.body.appendChild(sc);
