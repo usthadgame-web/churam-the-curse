@@ -2443,6 +2443,12 @@ function npcTool(kind){
   cyl(.16,.19,.34,NPC_MAT.metal,0,-.16,0,g,10);
   const sp=cyl(.025,.045,.48,NPC_MAT.metal,.22,-.2,.08,g,7);sp.rotation.z=1.05;
   box(.05,.22,.05,M.woodDark,-.18,-.08,0,g);
+ }else if(kind==='knife'){
+  cyl(.035,.04,.24,M.woodDark,0,-.1,0,g,8);                 // handle
+  box(.16,.035,.05,NPC_MAT.metal,0,.03,0,g);                // guard
+  const blade=box(.07,.66,.016,NPC_MAT.metal,0,.38,0,g);   // blade
+  const tip=new THREE.Mesh(new THREE.ConeGeometry(.04,.16,4),NPC_MAT.metal);
+  tip.position.y=.8;tip.scale.z=.25;tip.castShadow=true;g.add(tip);
  }else if(kind==='tray'){
   cyl(.34,.3,.05,NPC_MAT.metal,0,-.05,0,g,14);
   for(let i=0;i<4;i++){const cup=cyl(.045,.035,.09,M.bone,-.14+(i%2)*.26,.03,-.1+Math.floor(i/2)*.2,g,8);}
@@ -2533,7 +2539,20 @@ setNPCRoute(npcs[0],'seller',[
 setNPCRoute(npcs[1],'villager',[
  [-84,40.5,'chat',3],[-85.5,47.5,'chat',2.6],[-79.5,47,'walk',1.2],[-78.5,41.5,'chat',3]],.95,null);
 setNPCRoute(npcs[2],'guard',[
- [-44,27,'patrol',2.4],[-48.5,31.5,'patrol',2.2],[-43,36.5,'patrol',2.4],[-38.5,30,'patrol',2.2]],1.25,null);
+ [-44,27,'patrol',2.4],[-48.5,31.5,'patrol',2.2],[-43,36.5,'patrol',2.4],[-38.5,30,'patrol',2.2]],1.25,'knife');
+/* guard razinesh kumar night torch: emissive bulb + cheap beam cone.
+   No dynamic light, so no shader recompile spike at nightfall. */
+(function guardTorch(){
+ const n=npcs[2],g=new THREE.Group();g.name='guardTorch';
+ cyl(.05,.065,.3,M.metal,0,0,0,g,10);
+ const bulb=sph(.075,new THREE.MeshStandardMaterial({color:0xffe2a8,emissive:0xffc46b,emissiveIntensity:3.2}),0,.05,.17,g);
+ bulb.castShadow=false;
+ const cone=new THREE.Mesh(new THREE.ConeGeometry(1.5,7,18,1,true),
+  new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+ cone.rotation.x=-Math.PI/2;cone.position.set(0,.02,3.6);g.add(cone);
+ g.position.set(-.48,1.18,.28);g.visible=false;
+ n.mesh.add(g);n.torch=g;
+})();
 setNPCRoute(npcs[3],'farmer',[
  [70,99,'hoe',5],[75.5,105.5,'plant',4.5],[64,108,'water',4.5],
  [57.5,100.5,'hoe',5],[65,95.5,'carry',2.5]],1.0,'hoe');
@@ -2574,6 +2593,9 @@ addAmbientNPC('Anfase','road',30,140,-.8,
 addAmbientNPC('Nafi mon','farmer',34,92,.7,
  {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
  [[34,92,'hoe',5],[40,99,'plant',4.5],[31,106,'water',4.5],[26,97,'carry',2.5]],.95,'hoe');
+addAmbientNPC('choriyan nadim','road',-18,72,-.6,
+ {top:NPC_MAT.shirtB,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
+ [[-18,72,'walk',1],[-29.5,59,'chat',2.5],[-38,44,'walk',1],[-29.5,59,'chat',2]],1.25,'basket');
 addAmbientNPC('Sinnu tk','seller',-52,52,1.6,
  {top:NPC_MAT.shirtC,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
  [[-52,52,'serve',3.5],[-56,47,'serve',3],[-60,51,'walk',1.2],[-55,55,'serve',3]],1.05,'basket');
@@ -2633,12 +2655,27 @@ function animateNPCWork(n,t){
   u.armR.sh.rotation.x+=Math.sin(t*1.4+n.phase)*.12;
  }
 }
-let _npcCullT=0;
+let _npcCullT=0,_npcNight=false;
 function updateLivingNPCs(dt,t){
+ /* v2.1.5: at night everyone is inside their houses because of the
+    ghost — no NPC outside, guard included. They return in the morning. */
+ let night=false;try{night=isNight();}catch(e){}
+ if(night&&!_npcNight){_npcNight=true;
+  for(const n of npcs){
+   if(n.name==='guard razinesh kumar')continue; // he alone patrols at night
+   if(n.home){n.x=n.home.x;n.z=n.home.z;}n.wp=0;n.wait=0;n.talkHold=false;n.moving=false;
+   n.mesh.visible=false;
+  }
+ }
+ if(!night)_npcNight=false;
+ const guard=npcs[2];
+ if(guard.torch)guard.torch.visible=night;
+ if(guard.tool)guard.tool.visible=night; // knife out only at night
  _npcCullT-=dt;
  const cullCheck=_npcCullT<=0;if(cullCheck)_npcCullT=.25;
  for(let i=0;i<npcs.length;i++){
   const n=npcs[i];if(!n.route)continue;
+  if(night&&n.name!=='guard razinesh kumar'){n.mesh.visible=false;continue;}
   const dxP=P.x-n.x,dzP=P.z-n.z,distP=Math.hypot(dxP,dzP);
   if(cullCheck){
    const low=(typeof G!=='undefined'&&G.quality==='low');
@@ -2675,7 +2712,7 @@ function updateLivingNPCs(dt,t){
     const speed=n.speed*clamp(1-Math.abs(dh)*.45,.35,1);
     let mx=Math.sin(n.heading)*speed*step,mz=Math.cos(n.heading)*speed*step;
     /* simple separation so villagers do not walk through each other */
-    for(const o of npcs){
+    if(distP<42)for(const o of npcs){
      if(o===n)continue;
      const ox=n.x+mx-o.x,oz=n.z+mz-o.z,od2=ox*ox+oz*oz;
      if(od2<.72&&od2>.0001){const od=Math.sqrt(od2);mx+=ox/od*step*.55;mz+=oz/od*step*.55;}
@@ -2842,13 +2879,16 @@ const _mainRoute=roadRouteSamples(roadCurve,520,p=>roadH(p.x,p.z)+0.14);
 const _hairpinCurve=new THREE.CatmullRomCurve3(
  CHURAM_PTS.slice(6).map(p=>new THREE.Vector3(p[0],p[2],p[1])),false,'centripetal');
 const _hairpinRoute=roadRouteSamples(_hairpinCurve,340,p=>p.y+0.16);
-function routePoint(route,s){
+const _rpScratch={x:0,z:0,y:0,dx:0,dy:0,dz:0};
+function routePoint(route,s,out){
  const pts=route.pts,ss=clamp(s,0,route.len);
  let lo=0,hi=pts.length-1;
  while(lo<hi){const mid=(lo+hi)>>1;if(pts[mid].cum<ss)lo=mid+1;else hi=mid;}
  const b=pts[lo],a=pts[Math.max(0,lo-1)],seg=(b.cum-a.cum)||1,t=clamp((ss-a.cum)/seg,0,1);
- return {x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t),y:lerp(a.y,b.y,t),
-  dx:b.x-a.x,dy:b.y-a.y,dz:b.z-a.z};
+ const o=out||{x:0,z:0,y:0,dx:0,dy:0,dz:0};
+ o.x=lerp(a.x,b.x,t);o.z=lerp(a.z,b.z,t);o.y=lerp(a.y,b.y,t);
+ o.dx=b.x-a.x;o.dy=b.y-a.y;o.dz=b.z-a.z;
+ return o;
 }
 function addTrafficCar(route,dir,sFrac,cruise,lane,kind,color){
  const car=kind==='bus'?makeKSRTCBus():kind==='auto'?makeAutoRickshaw():makeLittleCar(color);
@@ -2862,7 +2902,7 @@ addTrafficCar(_mainRoute,-1,.38,6.9,1.55,'car',0x7e2a30);
 addTrafficCar(_mainRoute,-1,.82,6.0,1.45,'bus');
 addTrafficCar(_hairpinRoute,1,.30,4.3,1.32,'car',0xc47d2e);
 function placeTrafficCar(car){
- const p=routePoint(car.route,car.s);
+ const p=routePoint(car.route,car.s,_rpScratch);
  let fx=p.dx*car.dir,fy=p.dy*car.dir,fz=p.dz*car.dir;
  const fl=Math.hypot(fx,fz)||1;fx/=fl;fz/=fl;
  /* own lane: offset to the left of travel (India drives on the left);
@@ -2878,14 +2918,29 @@ function placeTrafficCar(car){
 let schoolKidsCrossing=false;
 const schoolKids=[];
 let _zebraS=0,_zebraC=null;
+let _trafficNight=false;
 function updateTrafficCars(dt){
  const night=isNight();
- _carHeadMat.emissiveIntensity=night?2.4:.25;
+ /* v2.1.5: no vehicles at night. Morning: resume safely away from hero. */
+ if(night){_trafficNight=true;
+  for(const car of trafficCars){car.speed=0;car.mesh.visible=false;}
+  if(typeof AudioSys!=='undefined')AudioSys.trafficUpdate(trafficCars);
+  return;
+ }
+ if(_trafficNight){_trafficNight=false;
+  for(const car of trafficCars){
+   let bestS=car.s,bestD=-1;
+   for(let f=0;f<1;f+=.08){const cand=car.route.len*f,pp=routePoint(car.route,cand,_rpScratch);
+    const d=Math.hypot(pp.x-P.x,pp.z-P.z);if(d>bestD){bestD=d;bestS=cand;}}
+   car.s=bestS;car.speed=car.cruise*.7;placeTrafficCar(car);
+  }
+ }
+ _carHeadMat.emissiveIntensity=.25;
  for(const car of trafficCars){
   placeTrafficCar(car);
   let want=car.cruise;
   /* slow for bends: heading change a little ahead */
-  const ahead=routePoint(car.route,car.s+car.dir*9);
+  const ahead=routePoint(car.route,car.s+car.dir*9,_rpScratch);
   let ax=ahead.dx*car.dir,az=ahead.dz*car.dir;const al=Math.hypot(ax,az)||1;ax/=al;az/=al;
   const bend=1-clamp(car.fx*ax+car.fz*az,-1,1);
   want*=clamp(1-bend*(car.kind==='bus'?1.5:1.15),car.kind==='bus'?.3:.38,1);
@@ -2895,18 +2950,28 @@ function updateTrafficCars(dt){
    const gap=car.dir*(o.s-car.s)-(car.len+o.len)/2; // bumper to bumper
    if(gap>-2&&gap<12)want=Math.min(want,car.cruise*clamp((gap-3.5)/8,0,1));
   }
-  /* brake for hero / NPCs standing in this car's lane ahead */
-  const brakeFor=(ox,oz)=>{
-   const rx=ox-car.x,rz=oz-car.z,fwd=rx*car.fx+rz*car.fz-car.len/2; // from front bumper
-   if(fwd<.4||fwd>11)return;
-   const lat=Math.abs(rx*car.fz-rz*car.fx);
-   if(lat<(car.kind==='bus'?1.9:1.7))want=Math.min(want,car.cruise*clamp((fwd-2.2)/6,0,1));
-  };
-  brakeFor(P.x,P.z);
-  for(const n of npcs)brakeFor(n.x,n.z);
+  /* brake for hero / NPCs in lane ahead — only when car is near the
+     hero (far traffic cannot be seen braking; saves per-frame loops) */
+  const nearHero=Math.abs(P.x-car.x)<55&&Math.abs(P.z-car.z)<55;
+  if(nearHero){
+   const latLim=car.kind==='bus'?1.9:1.7;
+   let rx=P.x-car.x,rz=P.z-car.z,fwd=rx*car.fx+rz*car.fz-car.len/2;
+   if(fwd>=.4&&fwd<=11&&Math.abs(rx*car.fz-rz*car.fx)<latLim)
+    want=Math.min(want,car.cruise*clamp((fwd-2.2)/6,0,1));
+   for(const n of npcs){
+    rx=n.x-car.x;rz=n.z-car.z;fwd=rx*car.fx+rz*car.fz-car.len/2;
+    if(fwd<.4||fwd>11)continue;
+    if(Math.abs(rx*car.fz-rz*car.fx)<latLim)
+     want=Math.min(want,car.cruise*clamp((fwd-2.2)/6,0,1));
+   }
+  }
   /* v2.1.4: stop at the school zebra while kids cross (both directions),
      and brake for any kid in the lane as a backstop. Resume when clear. */
-  for(const k of schoolKids)if(k.mesh.visible)brakeFor(k.x,k.z);
+  if(nearHero)for(const k of schoolKids)if(k.mesh.visible){
+   const rx=k.x-car.x,rz=k.z-car.z,fwd=rx*car.fx+rz*car.fz-car.len/2;
+   if(fwd>=.4&&fwd<=11&&Math.abs(rx*car.fz-rz*car.fx)<1.9)
+    want=Math.min(want,car.cruise*clamp((fwd-2.2)/6,0,1));
+  }
   if(schoolKidsCrossing&&car.route===_mainRoute){
    const toZebra=car.dir*(_zebraS-car.s); // centre-to-centre along road
    const stopAt=car.len/2+2.6;           // front bumper ~2.6m before zebra
@@ -2930,9 +2995,11 @@ function updateTrafficCars(dt){
   car.mesh.visible=distP<(low?92:135);
   if(car.mesh.visible){
    for(const w of car.wheels)w.rotation.x+=car.speed*dt/car.wheelR;
-   car.beamMat.opacity=night?.07:0;
+   car.beamMat.opacity=0; // no night traffic in v2.1.5
   }
  }
+ /* daytime engine sound near hero (throttled inside) */
+ if(typeof AudioSys!=='undefined'&&AudioSys.ctx)AudioSys.trafficUpdate(trafficCars);
 }
 trafficCars.forEach(placeTrafficCar);
 
@@ -3122,15 +3189,23 @@ trafficCars.forEach(placeTrafficCar);
  });
  /* crossing loop: wait/look -> cross -> gate/yard -> back -> wait/look -> cross back */
  const W=at(-5.35,0),EE=at(5.05,0),YARD=at(10.7,1.6),YARD2=at(10.2,-2.0);
+ const W2=at(-7.4,3.2),W3=at(-7.0,-3.0);
+ /* v2.1.5: kids cross only every 2.5 minutes (150s between crossings).
+    Cross to school, stay inside yard ~2min, cross back, wait/wander on
+    the west side ~2min, then cross again. Full loop 300s. */
  const legs=[
   {dur:4,from:W,to:W,mode:'lookE'},
   {dur:9,from:W,to:EE,mode:'cross'},
   {dur:5,from:EE,to:YARD,mode:'walk'},
-  {dur:7,from:YARD,to:YARD2,mode:'yard'},
+  {dur:44,from:YARD,to:YARD2,mode:'yard'},
+  {dur:44,from:YARD2,to:YARD,mode:'yard'},
+  {dur:39,from:YARD,to:YARD2,mode:'yard'},
   {dur:5,from:YARD2,to:EE,mode:'walk'},
   {dur:4,from:EE,to:EE,mode:'lookW'},
   {dur:9,from:EE,to:W,mode:'cross'},
-  {dur:1,from:W,to:W,mode:'lookE'}];
+  {dur:44,from:W,to:W2,mode:'yard'},
+  {dur:44,from:W2,to:W3,mode:'yard'},
+  {dur:49,from:W3,to:W,mode:'yard'}];
  const LOOP=legs.reduce((a,l)=>a+l.dur,0);
  let kidT=1.2; // start waiting at the west edge, about to look + cross
  window.__academy={x:schoolC.x,z:schoolC.z,gateX:gateP.x,gateZ:gateP.z,
@@ -3465,7 +3540,88 @@ const AudioSys={
  dog(){this.tone(340,0.14,'square',0.035,240);this.tone(340,0.14,'square',0.03,240,0.24);},
  bell(){this.tone(1180,1.6,'sine',0.1,1175);this.tone(1770,1.1,'sine',0.05,1765);},
  curseSting(){this.tone(98,2.6,'sawtooth',0.2,92);this.tone(104,2.6,'sawtooth',0.16,98,0.05);this.noise(2,0.12,300);},
- /* ---- cinematic sound design ---- */
+ /* ---- v2.1.5 traffic engines + night insects: reused nodes only ---- */
+traffic:{voices:[],lastUpdate:0},
+trafficVoice(kind){
+ if(!this.ctx||!this.unlocked)return null;
+ const ctx=this.ctx;
+ const gain=ctx.createGain();gain.gain.value=0;
+ const pan=ctx.createStereoPanner?ctx.createStereoPanner():null;
+ const filt=ctx.createBiquadFilter();filt.type='lowpass';
+ filt.frequency.value=kind==='bus'?320:kind==='auto'?650:520;
+ filt.connect(gain);
+ if(pan){gain.connect(pan);pan.connect(this.master);}else gain.connect(this.master);
+ const osc=ctx.createOscillator();
+ osc.type=kind==='auto'?'square':kind==='bus'?'sawtooth':'triangle';
+ osc.frequency.value=kind==='bus'?48:kind==='auto'?88:72;
+ const og=ctx.createGain();og.gain.value=kind==='auto'?.32:.55;
+ osc.connect(og);og.connect(filt);osc.start();
+ const sub=ctx.createOscillator();sub.type='sine';
+ sub.frequency.value=kind==='bus'?24:kind==='auto'?44:36;
+ const sg=ctx.createGain();sg.gain.value=.5;
+ sub.connect(sg);sg.connect(filt);sub.start();
+ let lfo=null;
+ if(kind==='auto'){ /* putter-putter amplitude chop */
+  lfo=ctx.createOscillator();lfo.frequency.value=11;
+  const lg=ctx.createGain();lg.gain.value=.18;
+  lfo.connect(lg);lg.connect(og.gain);lfo.start();
+ }
+ return {kind:kind,gain:gain,pan:pan,osc:osc,sub:sub,vol:0,panV:0,dist:999};
+},
+/* called throttled from updateTrafficCars, daytime only */
+trafficUpdate(cars){
+ const now=performance.now();
+ if(now-this.traffic.lastUpdate<120)return;
+ this.traffic.lastUpdate=now;
+ const day=typeof isNight==='function'&&!isNight();
+ cars.forEach((car,i)=>{
+  let v=this.traffic.voices[i];
+  if(!v){v=this.trafficVoice(car.kind);if(!v)return;this.traffic.voices[i]=v;}
+  const dx=car.x-P.x,dz=car.z-P.z,dist=Math.hypot(dx,dz);
+  const maxV=car.kind==='bus'?.16:car.kind==='auto'?.12:.09;
+  let vol=0;
+  if(day&&this.enabled&&dist<55&&car.speed>.3){
+   const f=1-dist/55;vol=maxV*f*f;
+  }
+  const fx=-Math.sin(G.camYaw),fz=-Math.cos(G.camYaw);
+  const rx=-fz,rz=fx;
+  const panV=dist>1?clamp((dx*rx+dz*rz)/dist,-.8,.8):0;
+  v.vol=vol;v.panV=panV;v.dist=dist;
+  if(this.ctx){
+   const t=this.ctx.currentTime;
+   v.gain.gain.setTargetAtTime(vol,t,.18);
+   if(v.pan)v.pan.pan.setTargetAtTime(panV,t,.15);
+   const rpm=clamp(car.speed/(car.cruise||7),0,1);
+   const base=car.kind==='bus'?44:car.kind==='auto'?80:66;
+   v.osc.frequency.setTargetAtTime(base+rpm*(car.kind==='auto'?55:38),t,.2);
+   v.sub.frequency.setTargetAtTime((base+rpm*30)/2,t,.2);
+  }
+ });
+},
+insects:{gain:null,oscs:[]},
+/* soft smooth night insects: gentle sines, slow swells, lowpassed */
+insectUpdate(level){ /* level 0..1 */
+ if(!this.ctx||!this.unlocked)return;
+ if(!this.insects.gain){
+  const ctx=this.ctx;
+  const filt=ctx.createBiquadFilter();filt.type='lowpass';filt.frequency.value=5200;
+  this.insects.gain=ctx.createGain();this.insects.gain.gain.value=0;
+  filt.connect(this.insects.gain);this.insects.gain.connect(this.master);
+  [[3400,.5,.07],[3900,.34,.11],[4600,.2,.05]].forEach(cfg=>{
+   const o=ctx.createOscillator();o.type='sine';o.frequency.value=cfg[0];
+   const og=ctx.createGain();og.gain.value=cfg[1]*.5;
+   const lfo=ctx.createOscillator();lfo.frequency.value=cfg[2];
+   const lg=ctx.createGain();lg.gain.value=cfg[1]*.5;
+   lfo.connect(lg);lg.connect(og.gain);
+   o.connect(og);og.connect(filt);o.start();lfo.start();
+   this.insects.oscs.push(o);
+  });
+ }
+ const target=this.enabled?clamp(level,0,1)*.02:0;
+ this.insects.gain.gain.setTargetAtTime(target,this.ctx.currentTime,1.6);
+ this.insects.level=level;
+},
+/* ---- cinematic sound design ---- */
  engine:{nodes:[],gain:null,osc:null,sub:null,noiseGain:null},
  engineStart(){
   if(!this.ctx||this.engine.gain)return;const ctx=this.ctx,E=this.engine;
@@ -3738,7 +3894,7 @@ const G={
 };
 const P={
  x:42,z:-112,y:0,vy:0,heading:2.75,speedNorm:0,phase:0,
- hp:100,maxHp:100,stamina:100,hunger:100,thirst:100,battery:100,
+ hp:100,maxHp:100,hunger:100,thirst:100,battery:100,
  crouch:false,sprinting:false,flashlight:false,weapon:'fists',owned:{fists:true},
  attackCd:0,attackT:9,collectT:9,hurtT:0,dead:false,
  inv:{wood:0,stone:0,food:1,water:1,medicine:0,cloth:0,metal:0,battery:0,rope:0,nails:0}
@@ -3857,7 +4013,7 @@ function die(srcName){
  P.dead=true;G.state='dead';
  $('deathText').textContent=(srcName?srcName+' dragged you into the trees.':'The darkness took you.')+
   ' You survived to Day '+G.day+', mission '+(Math.min(G.mission+1,10))+' of 10.';
- setTimeout(()=>$('deathOverlay').classList.remove('hidden'),900);
+ setTimeout(()=>{if(P.dead&&G.state==='dead')$('deathOverlay').classList.remove('hidden');},900);
 }
 
 /* ================= interactables ================= */
@@ -3866,7 +4022,7 @@ function nearestInteract(){
  function add(x,z,r,label,fn){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn});}
  for(const p of pickups){if(p.taken)continue;
   add(p.x,p.z,3.1,'Collect '+ITEMS[p.type].name+(p.amount>1?' ×'+p.amount:''),()=>collectPickup(p));}
- for(const n of npcs)add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n));
+ for(const n of npcs){if(isNight()&&n.name!=='guard razinesh kumar')continue;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n));}
  if(G.mission===1&&!G.flags.hasObject)add(LOC.ritual.x,LOC.ritual.z,4,'Take the cursed object',takeCursedObject);
  if(G.mission===10)add(LOC.ritual.x,LOC.ritual.z,4.2,'Place the object on the altar',placeObject);
  add(LOC.shelter.x,LOC.shelter.z,4.6,shelterInteractLabel(),shelterInteract);
@@ -3882,6 +4038,7 @@ function nearestInteract(){
  return cands[0]||null;
 }
 function collectPickup(p){
+ if(p.taken)return;
  p.taken=true;p.respawn=150;p.mesh.visible=false;
  P.inv[p.type]+=p.amount;G.collected+=p.amount;P.collectT=0;
  AudioSys.pickup();
@@ -3915,7 +4072,7 @@ function restAtShelter(){
  fadeTransition(()=>{
   const isDay=G.time>6&&G.time<17.5;
   G.time=isDay?18.6:6.1;if(!isDay)G.day++;
-  P.hp=clamp(P.hp+45,0,P.maxHp);P.stamina=100;
+  P.hp=clamp(P.hp+45,0,P.maxHp);
   P.hunger=clamp(P.hunger-18,0,100);P.thirst=clamp(P.thirst-18,0,100);
   clearAmbientEnemies();
   toast(isDay?'You rest until dusk':'You sleep until dawn','Health restored. Day '+G.day);
@@ -3947,8 +4104,9 @@ function takeCursedObject(){
  });
 }
 function firstNightEvent(){
+ G.flags.firstNightStarted=true;
  fadeTransition(()=>{
-  G.time=19.6;P.hp=clamp(P.hp+30,0,P.maxHp);P.stamina=100;updateVitals();
+  G.time=19.6;P.hp=clamp(P.hp+30,0,P.maxHp);updateVitals();
   P.x=LOC.shelter.x;P.z=LOC.shelter.z;P.y=groundY(P.x,P.z);
   chapterCard('Chapter 4','SHE IS KNOCKING','Do not open the door. Do not answer her.');
   setTimeout(()=>{AudioSys.knock();},1400);
@@ -3988,8 +4146,15 @@ function talkNPC(n){
   return;
  }
  if(n.name==='guard razinesh kumar'){
-  showDialogue('guard razinesh kumar',['“Three people missing this month. Department says ‘wild animals’.”',
-   '“Crouch and stay dark and they lose you. Sprint and they hear you from the ridge. Remember that.”']);
+  if(isNight()){
+   showDialogue('guard razinesh kumar',['“Everyone else is inside. Good. The forest is honest only at night — people are not.”',
+    '“I protect these trees, so the trees warn me. Three people missing this month, and the department still says ‘wild animals’.”',
+    '“The curse is not hunting the village, friend. Something woke it, and it is looking for what was taken. Think about the future before you run. Crouch, stay dark, and do not answer if the trees call your name.”']);
+  }else{
+   showDialogue('guard razinesh kumar',['“I am guard razinesh kumar. These trees are my family — cut one, and the whole churam feels it.”',
+    '“Three people missing this month. Department says ‘wild animals’. I know many truths about this forest, but some truths only come out at night.”',
+    '“Protect nature today, and nature protects our tomorrow. Remember that.”']);
+  }
   return;
  }
  if(n.name.indexOf('Bilal')>=0){
@@ -4019,6 +4184,45 @@ function readRecord(){
   'Take the idol back to the ritual altar. End this.'],
   ()=>{chapterCard('Chapter 8','THE RITUAL','Return what you took.');setMission(10);
    spawnEnemy('beast',LOC.cave.x-16,LOC.cave.z+10,{scripted:true});AudioSys.whisper();});
+}
+/* v2.1.5: death/respawn + resume must restore the active scripted
+   encounter. Before, applySave()->clearEnemies() deleted the Guardian
+   (and Shadow/Disguised One) while the mission still demanded killing
+   it — hero revived, ghost gone, no way to progress. */
+function ensureScripted(type,x,z,onDeath){
+ let e=enemies.find(en=>en.scripted&&en.type===type&&!en.dead);
+ if(e){e.x=x;e.z=z;e.hp=e.maxHp;e.state='chase';e.lastSeen={x:P.x,z:P.z};e.onDeath=onDeath;}
+ else{e=spawnEnemy(type,x,z,{scripted:true,onDeath:onDeath});e.state='chase';e.lastSeen={x:P.x,z:P.z};}
+ e.mesh.visible=true;
+ return e;
+}
+function restoreScriptedEncounter(){
+ const m=G.mission;
+ if(m===2&&!G.flags.shadowDefeated){
+  ensureScripted('shadow',LOC.ritual.x+12,LOC.ritual.z+10,()=>{
+   G.flags.shadowDefeated=true;
+   if(G.mission===2){setMission(3);toast('You survived the Awakening','Reach the shelter site.');}});
+ }else if(m===6&&!G.flags.disguisedDefeated&&(G.flags.firstNightStarted||isNight())){
+  G.hideTimer=30;
+  const e=ensureScripted('disguised',LOC.shelter.x+9,LOC.shelter.z+9,()=>{
+   G.flags.disguisedDefeated=true;
+   fadeTransition(()=>{G.time=6.2;G.day++;P.hp=clamp(P.hp+35,0,P.maxHp);updateVitals();
+    chapterCard('Day '+G.day,'YOU SURVIVED THE FIRST NIGHT','The village must know something. Find the tea shop.');
+    setMission(7);});});
+  e.revealed=false;
+ }else if(m===9||m===10){
+  ensureScripted('beast',LOC.cave.x-16,LOC.cave.z+10,null);
+ }else if(m===11&&!G.flags.guardianDefeated){
+  G.flags.placed=true;cursedObj.visible=true;
+  ensureScripted('guardian',LOC.ritual.x+10,LOC.ritual.z-8,()=>{
+   G.flags.guardianDefeated=true;setMission(12);
+   setTimeout(()=>{G.state='overlay';$('choiceOverlay').classList.remove('hidden');},1200);});
+  toast('👹 THE GUARDIAN','Destroy it — the mission continues.');
+ }else if(m===12){
+  G.flags.guardianDefeated=true;
+  setTimeout(()=>{if(G.mission===12){G.state='overlay';$('choiceOverlay').classList.remove('hidden');}},600);
+ }
+ updateMissionHUD();
 }
 function placeObject(){
  G.flags.placed=true;cursedObj.visible=true;curseLight.intensity=18;P.collectT=0;
@@ -4052,10 +4256,9 @@ document.querySelectorAll('[data-ending]').forEach(b=>b.addEventListener('click'
 /* ================= vitals / inventory UI ================= */
 let _vitalsKey='';
 function updateVitals(){
- const key=Math.round(P.hp)+'|'+Math.round(P.stamina)+'|'+Math.round(P.hunger)+'|'+Math.round(P.thirst)+'|'+P.weapon+'|'+(P.flashlight?Math.round(P.battery):-1);
+ const key=Math.round(P.hp)+'|'+Math.round(P.hunger)+'|'+Math.round(P.thirst)+'|'+P.weapon+'|'+(P.flashlight?Math.round(P.battery):-1);
  if(key===_vitalsKey)return;_vitalsKey=key;
  $('hpFill').style.width=clamp(P.hp/P.maxHp*100,0,100)+'%';
- $('stFill').style.width=clamp(P.stamina,0,100)+'%';
  $('huFill').style.width=clamp(P.hunger,0,100)+'%';
  $('thFill').style.width=clamp(P.thirst,0,100)+'%';
  $('weaponName').textContent=WEAPONS[P.weapon].name+(P.flashlight?' · 🔦 '+Math.round(P.battery)+'%':'');
@@ -4217,7 +4420,7 @@ function syncToggles(){
 function doJump(){
  if(G.state!=='playing'||P.dead)return;
  const gy=groundY(P.x,P.z);
- if(P.y<=gy+0.05&&P.stamina>8){P.vy=5.6;P.stamina-=8;AudioSys.noise(0.12,0.08,400);}
+ if(P.y<=gy+0.05){P.vy=5.6;AudioSys.noise(0.12,0.08,400);} // v2.1.5: no stamina
 }
 function doAttack(){
  if(G.state!=='playing'||P.dead||P.attackCd>0)return;
@@ -4304,12 +4507,14 @@ function updateDayNight(){
  moonMesh.visible=nightF>0.2;if(moonMesh.userData.glow){moonMesh.userData.glow.visible=moonMesh.visible;moonMesh.userData.glow.material.opacity=nightF*0.5;}
  fireflies.material.opacity=nightF*0.9;
  const lampsOn=dayF<0.42;
+ if(lampsOn!==updateDayNight._lamps){updateDayNight._lamps=lampsOn;
  for(const l of lampLights){
   if(l.light){l.light.visible=!SOFT_GL&&(lampsOn||!!l.shelter);
    l.light.intensity=lampsOn?(l.shelter?10:13):(l.shelter?7:0);}
   l.bulb.emissiveIntensity=lampsOn?2.2:0.05;
  }
  for(const wm of windowMats)wm.emissiveIntensity=lampsOn?1.25:0;
+ }
  flashlight.visible=!SOFT_GL&&(P.flashlight||G.state==='menu');
  flashlight.intensity=flashlight.visible?165:0;
  playerBeam.visible=P.flashlight||G.state==='menu';
@@ -4326,10 +4531,28 @@ function updateDayNight(){
 }
 
 /* ================= update: player ================= */
+/* v2.1.5 hang fix: spatial grid for the ~686 circle colliders.
+   Before, every movement try scanned all colliders x2 passes, for the
+   hero + 17 NPCs + enemies every frame — periodic frame spikes.
+   Grid rebuilds only when collider count changes (shelter builds). */
+let _colGrid=null,_colGridN=-1;
+function colliderGrid(){
+ if(_colGrid&&_colGridN===colliders.length)return _colGrid;
+ const cell=8,grid=new Map();
+ for(const c of colliders){
+  const x0=Math.floor((c.x-c.r-1)/cell),x1=Math.floor((c.x+c.r+1)/cell);
+  const z0=Math.floor((c.z-c.r-1)/cell),z1=Math.floor((c.z+c.r+1)/cell);
+  for(let gx=x0;gx<=x1;gx++)for(let gz=z0;gz<=z1;gz++){
+   const k=gx*4096+gz;let arr=grid.get(k);if(!arr){arr=[];grid.set(k,arr);}arr.push(c);
+  }
+ }
+ _colGrid=grid;_colGridN=colliders.length;return grid;
+}
 function collide(x,z,r,enemy){
  x=clamp(x,-HALF+4,HALF-4);z=clamp(z,-HALF+4,HALF-4);
+ const near=colliderGrid().get(Math.floor(x/8)*4096+Math.floor(z/8))||[];
  for(let pass=0;pass<2;pass++){
-  for(const c of colliders){
+  for(const c of near){
    if(c.enemyOnly&&!enemy)continue;
    const dx=x-c.x,dz=z-c.z,rr2=c.r+r;
    if(dx>rr2||dx<-rr2||dz>rr2||dz<-rr2)continue;
@@ -4379,12 +4602,13 @@ function moveActor(x,z,dx,dz,r,enemy,slopeLimit){
  let cx=x,cz=z;
  for(let i=0;i<steps;i++){
   const sx=dx/steps,sz=dz/steps;
-  const tries=[[cx+sx,cz+sz],[cx+sx,cz],[cx,cz+sz]];
+  const gy0=slopeLimit?groundY(cx,cz):0;
   let moved=false;
-  for(const t of tries){
-   const np=collide(t[0],t[1],r,enemy);
-   if(slopeLimit&&groundY(np.x,np.z)-groundY(cx,cz)>0.42)continue;
-   if(Math.abs(np.x-cx)>0.0001||Math.abs(np.z-cz)>0.0001||t===tries[2]){
+  for(let ti=0;ti<3;ti++){
+   const tx=ti===2?cx:cx+sx,tz=ti===1?cz:cz+sz;
+   const np=collide(tx,tz,r,enemy);
+   if(slopeLimit&&groundY(np.x,np.z)-gy0>0.42)continue;
+   if(Math.abs(np.x-cx)>0.0001||Math.abs(np.z-cz)>0.0001||ti===2){
     cx=np.x;cz=np.z;moved=true;break;
    }
   }
@@ -4401,7 +4625,7 @@ function updatePlayer(dt){
  const il=Math.hypot(ix,iy);if(il>1){ix/=il;iy/=il;}
  const sprintHeld=P.sprinting||keys.ShiftLeft||keys.ShiftRight;
  const moving=il>0.12;
- let speed=P.crouch?2.1:(sprintHeld&&P.stamina>2?8.6:4.6);
+ let speed=P.crouch?2.1:(sprintHeld?8.6:4.6); // v2.1.5: run forever, no stamina
  if(P.hunger<=0||P.thirst<=0)speed*=0.72;
  if(moving&&G.state==='playing'){
   const fx=-Math.sin(G.camYaw),fz=-Math.cos(G.camYaw);
@@ -4420,11 +4644,9 @@ function updatePlayer(dt){
   P.phase+=dt*speed*1.85;
   G.stepTimer-=dt*speed;
   if(G.stepTimer<=0){G.stepTimer=3.1;if(P.y<=groundY(P.x,P.z)+0.1)AudioSys.step(sprintHeld);}
-  if(sprintHeld&&!P.crouch)P.stamina=clamp(P.stamina-dt*13,0,100);
  }else{
   P.speedNorm=lerp(P.speedNorm,0,dt*8);
  }
- if(!sprintHeld||!moving)P.stamina=clamp(P.stamina+dt*(P.crouch?13:9),0,100);
  // gravity / jump
  const gy=groundY(P.x,P.z);
  P.vy-=15.5*dt;P.y+=P.vy*dt;
@@ -4641,19 +4863,24 @@ function updateWorld(dt){
    if(!e.scripted&&!e.dead&&e.type!=='beast'){e.dead=true;e.deathT=1.4;}
   }
  }
+ // soft night insects, smooth fade by daylight (v2.1.5)
+ updateWorld._insT=(updateWorld._insT||0)-dt;
+ if(updateWorld._insT<=0){updateWorld._insT=.5;
+  AudioSys.insectUpdate(clamp((0.35-daylightFactor())/0.35,0,1));}
  // ambience sounds
  G.ambientTimer-=dt;
  if(G.ambientTimer<=0&&G.state==='playing'){
   G.ambientTimer=rr(2.5,6);
-  if(isNight()){AudioSys.cricket();if(rand()<0.22)AudioSys.dog();if(rand()<0.16)AudioSys.whisper();}
+  if(isNight()){if(rand()<0.22)AudioSys.dog();if(rand()<0.16)AudioSys.whisper();}
   else if(rand()<0.8)AudioSys.bird();
  }
- // pickups bob + respawn
+ // pickups bob + respawn (v2.1.5: distance check staggered 4 Hz)
  const t=performance.now()*0.001;
+ updateWorld._pkT=(updateWorld._pkT||0)-dt;
+ const pkCheck=updateWorld._pkT<=0;if(pkCheck)updateWorld._pkT=.25;
  for(const p of pickups){
   if(p.taken){p.respawn-=dt;if(p.respawn<=0){p.taken=false;p.mesh.visible=true;}continue;}
-  const d=Math.hypot(p.x-P.x,p.z-P.z);
-  p.mesh.visible=d<85;
+  if(pkCheck){const dx=p.x-P.x,dz=p.z-P.z;p.mesh.visible=(dx*dx+dz*dz)<7225;}
   if(p.mesh.visible){
    p.mesh.position.y=p.baseY+Math.sin(t*2.4+p.x)*0.07;
    p.mesh.rotation.y+=dt*0.7;
@@ -4724,9 +4951,10 @@ function updateWorld(dt){
   const mdTxt='◆ '+Math.round(d)+' m';
   if(mdTxt!==updateWorld._md){updateWorld._md=mdTxt;$('missionDist').textContent=mdTxt;}
  }else{beacon.visible=beaconRing.visible=false;if(updateWorld._md){updateWorld._md='';$('missionDist').textContent='';}}
- // interact prompt
+ // interact prompt (v2.1.5: 8 Hz check, not every frame)
  if(G.state==='playing'){
-  currentInteract=nearestInteract();
+  updateWorld._prT=(updateWorld._prT||0)-dt;
+  if(updateWorld._prT<=0){updateWorld._prT=.12;currentInteract=nearestInteract();}
   const pr=$('prompt');
   if(currentInteract){
    if(updateWorld._pr!==currentInteract.label){updateWorld._pr=currentInteract.label;
@@ -4858,7 +5086,7 @@ function serializeSave(){
  return {
   v:1,savedAt:Date.now(),
   x:P.x,z:P.z,heading:P.heading,camYaw:G.camYaw,
-  hp:P.hp,stamina:P.stamina,hunger:P.hunger,thirst:P.thirst,battery:P.battery,
+  hp:P.hp,hunger:P.hunger,thirst:P.thirst,battery:P.battery,
   inv:P.inv,owned:P.owned,weapon:P.weapon,
   mission:G.mission,flags:G.flags,discovered:G.discovered,
   time:G.time,day:G.day,weather:G.weather,freeRoam:!!G.freeRoam,
@@ -4882,8 +5110,9 @@ let _saveTimer=6;
 function writeSave(showToast){
  if(P.dead||G.state==='menu'||G.state==='cinematic')return false;
  try{
-  const ok=SaveStore.put(SAVE_KEY,JSON.stringify(serializeSave()));
-  if(ok){G.checkpoint=serializeSave();if(showToast)toast('💾 Game saved','Resume any time from the menu.');}
+  const snap=serializeSave();
+  const ok=SaveStore.put(SAVE_KEY,JSON.stringify(snap));
+  if(ok){G.checkpoint=snap;if(showToast)toast('💾 Game saved','Resume any time from the menu.');}
   return ok;
  }catch(e){return false;}
 }
@@ -4894,7 +5123,7 @@ function applySave(s){
  P.x=s.x;P.z=s.z;P.y=groundY(P.x,P.z);P.vy=0;P.heading=isFinite(s.heading)?s.heading:2.75;
  G.camYaw=isFinite(s.camYaw)?s.camYaw:P.heading+Math.PI;G.camPitch=0.34;
  P.hp=clamp(isFinite(s.hp)?s.hp:100,20,100);
- P.stamina=clamp(isFinite(s.stamina)?s.stamina:100,0,100);
+ /* old saves may carry stamina; ignored in v2.1.5 */
  P.hunger=clamp(isFinite(s.hunger)?s.hunger:100,0,100);
  P.thirst=clamp(isFinite(s.thirst)?s.thirst:100,0,100);
  P.battery=clamp(isFinite(s.battery)?s.battery:100,0,100);
@@ -4917,9 +5146,9 @@ function applySave(s){
 }
 function saveCheckpoint(){writeSave(true);}
 function loadCheckpoint(){
- if(G.checkpoint&&applySave(G.checkpoint))return true;
- const s=readSave();
- return s?applySave(s):false;
+ const ok=(G.checkpoint&&applySave(G.checkpoint))||(()=>{const s=readSave();return s?applySave(s):false;})();
+ if(ok)restoreScriptedEncounter();
+ return ok;
 }
 function refreshResumeButton(){
  const s=readSave();
@@ -4969,7 +5198,7 @@ function resetGame(){
  G.kills=0;G.collected=0;G.weather='clear';G.weatherTimer=80;G.freeRoam=false;
  G.hideTimer=undefined;G.startClock=performance.now();
  P.x=42;P.z=-112;P.y=groundY(P.x,P.z);P.vy=0;P.heading=2.75;   // facing the hairpin mountain + wreck
- P.hp=100;P.stamina=100;P.hunger=100;P.thirst=100;P.battery=100;
+ P.hp=100;P.hunger=100;P.thirst=100;P.battery=100;
  P.crouch=false;P.sprinting=false;P.flashlight=false;P.dead=false;P.weapon='fists';P.owned={fists:true};
  P.inv={wood:0,stone:0,food:1,water:1,medicine:0,cloth:0,metal:0,battery:0,rope:0,nails:0};
  setWeaponVisual('fists');syncToggles();updateMissionHUD();updateVitals();
@@ -5898,6 +6127,7 @@ $('btnContinue').addEventListener('click',()=>{
  document.body.classList.add('turn-hint-done');
  const s=readSave();
  if(s&&applySave(s)){
+  restoreScriptedEncounter();
   $('menu').classList.add('hidden');
   $('hud').classList.remove('hidden');
   G.state='playing';
@@ -5919,6 +6149,7 @@ $('btnRetry').addEventListener('click',()=>{
   P.hp=72;P.hunger=Math.max(P.hunger,45);P.thirst=Math.max(P.thirst,45);
   const safe=shelterLevel>=1?LOC.shelter:LOC.car;
   P.x=safe.x+2;P.z=safe.z+2;P.y=groundY(P.x,P.z);
+  restoreScriptedEncounter();
  }
  G.state='playing';updateVitals();
  toast('🌅 You wake up','The curse is not finished with you.');
@@ -6050,10 +6281,10 @@ function monitorFps(rawDt){
  if(G.state!=='playing'&&G.state!=='cinematic'&&G.state!=='menu')return;
  if(fpsCooldown>0){fpsCooldown-=rawDt;return;}
  fpsFrames++;fpsTime+=rawDt;
- if(fpsTime<1.5)return;
+ if(fpsTime<0.9)return;
  const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
- if(fps<28&&effectiveQuality()!=='low'){
-  autoStep=Math.min(2,autoStep+1);fpsGoodWindows=0;fpsCooldown=2.5;
+ if(fps<30&&effectiveQuality()!=='low'){
+  autoStep=Math.min(2,autoStep+1);fpsGoodWindows=0;fpsCooldown=1.2;
   applyQuality();
   try{toast('Graphics adjusted for smooth play','Change it any time in Settings');}catch(e){}
  }else if(fps>57&&autoStep>0){
@@ -6113,7 +6344,7 @@ function frame(now){
   /* shadow map refresh throttle: sun/player move slowly; a full
      shadow re-render every frame was a steady Android cost + spikes */
   frame._shT=(frame._shT||0)+dt;
-  if(sun.castShadow&&frame._shT>(IS_ANDROID?0.34:0.18)){frame._shT=0;renderer.shadowMap.needsUpdate=true;}
+  if(sun.castShadow&&sun.intensity>0.05&&frame._shT>(IS_ANDROID?0.5:0.45)){frame._shT=0;renderer.shadowMap.needsUpdate=true;}
   if(!SOFT_GL||(frame._n=(frame._n||0)+1)%4===0)renderer.render(scene,camera);
  }catch(err){
   const b=$('errBox');b.style.display='block';b.textContent='Error: '+(err&&err.message||err);
