@@ -2498,22 +2498,30 @@ function setNPCRoute(n,role,route,speed,toolKind){
  return n;
 }
 function makeNameLabel(name){
- const c=document.createElement('canvas');c.width=320;c.height=72;
+ /* v2.1.3: label floats well above the head (head top ~2.32, label
+    bottom ~2.72) so it never covers the face, with a bigger, bolder
+    pill that stays readable at normal camera distance. */
+ const c=document.createElement('canvas');c.width=640;c.height=128;
  const g=c.getContext('2d');
- g.fillStyle='rgba(6,10,8,.72)';g.strokeStyle='rgba(216,169,78,.9)';g.lineWidth=3;
- const r=18;g.beginPath();g.roundRect(6,8,308,56,r);g.fill();g.stroke();
- g.fillStyle='#fff3d6';g.font='700 31px Manrope,system-ui,sans-serif';
- g.textAlign='center';g.textBaseline='middle';g.fillText(name,160,38,292);
+ g.fillStyle='rgba(4,8,6,.88)';g.strokeStyle='rgba(232,185,92,.98)';g.lineWidth=6;
+ const r=34;g.beginPath();g.roundRect(8,12,624,104,r);g.fill();g.stroke();
+ g.font='800 56px Manrope,system-ui,sans-serif';
+ g.textAlign='center';g.textBaseline='middle';
+ g.lineWidth=10;g.strokeStyle='rgba(0,0,0,.92)';g.strokeText(name,320,67,584);
+ g.fillStyle='#fff6de';g.fillText(name,320,67,584);
  const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+ tex.anisotropy=4;
  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
- sp.scale.set(2.35,.53,1);sp.position.y=2.28;sp.name='nameLabel';
+ const w=name.length>14?3.05:2.55;
+ sp.scale.set(w,w*.2,1);sp.position.y=3.08;sp.name='nameLabel';sp.renderOrder=12;
+ sp.userData.baseW=w;
  return sp;
 }
 function addAmbientNPC(name,role,x,z,rot,opts,route,speed,toolKind){
  const mesh=makeLightHumanoid(opts);
  mesh.position.set(x,groundY(x,z),z);mesh.rotation.y=rot;scene.add(mesh);
  const npc={name:name,mesh:mesh,x:x,z:z,rot:rot,lines:null,phase:rand()*6,ambient:true};
- mesh.add(makeNameLabel(name));
+ npc.nameLabel=makeNameLabel(name);mesh.add(npc.nameLabel);
  npcs.push(npc);
  return setNPCRoute(npc,role,route,speed,toolKind);
 }
@@ -2529,7 +2537,8 @@ setNPCRoute(npcs[3],'farmer',[
  [70,99,'hoe',5],[75.5,105.5,'plant',4.5],[64,108,'water',4.5],
  [57.5,100.5,'hoe',5],[65,95.5,'carry',2.5]],1.0,'hoe');
 [['Sabith',0],['Old Mariamma',1],['guard razinesh kumar',2],['Farmer Bilal',3]].forEach(pair=>{
- npcs[pair[1]].mesh.add(makeNameLabel(pair[0]));});
+ npcs[pair[1]].nameLabel=makeNameLabel(pair[0]);
+ npcs[pair[1]].mesh.add(npcs[pair[1]].nameLabel);});
 /* Ambient villagers: exactly 12 named NPCs — 4 road, 4 farming, 4 selling. */
 addAmbientNPC('Adi Annan','road',-41,35,2.4,
  {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
@@ -2633,6 +2642,12 @@ function updateLivingNPCs(dt,t){
   if(cullCheck){
    const low=(typeof G!=='undefined'&&G.quality==='low');
    n.mesh.visible=distP<(low?58:76)&&(!low||!n.ambient||i%2===0);
+   /* v2.1.3: grow the name pill a little with distance so it stays
+      readable mid-range without ballooning up close (4 Hz, no alloc). */
+   if(n.nameLabel){
+    const f=clamp(distP/12,.82,1.38),bw=n.nameLabel.userData.baseW||3;
+    n.nameLabel.scale.set(bw*f,bw*.2*f,1);
+   }
   }
   /* Far NPCs: move in 4 Hz steps, no limb/mixer work. */
   let step=dt;
@@ -2693,7 +2708,217 @@ function updateLivingNPCs(dt,t){
  }
 }
 
-
+/* ===== v2.1.3 road traffic (same small-update rules) =====
+   Five lightweight code-drawn vehicles total (3 little cars, 1 Kerala
+   auto rickshaw, 1 KSRTC bus), no downloaded models, no map change.
+   They only ever follow the existing road centrelines (main village
+   road + hairpin levels 2-4, clear of the wreck on level 1), in their
+   own lane, grounded on the asphalt ribbon height. They slow for
+   bends, keep spacing, and brake for the hero / NPCs ahead.
+   Headlights are emissive + a cheap beam cone at night (no new lights). */
+const trafficCars=[];
+const _carHeadMat=new THREE.MeshStandardMaterial({color:0xfff2c4,emissive:0xffdf8a,emissiveIntensity:.25});
+const _carTailMat=new THREE.MeshStandardMaterial({color:0x7e1d17,emissive:0xd8231a,emissiveIntensity:.55});
+const _carGlassMat=new THREE.MeshStandardMaterial({color:0x22303a,roughness:.08,metalness:.2,envMapIntensity:1.5});
+function trafficWheel(g,x,z,r,wheels){
+ const wg=new THREE.Group();wg.position.set(x,r,z);g.add(wg);
+ const w=cyl(r,r,r*.72,M.tyre,0,0,0,wg,14);w.rotation.z=Math.PI/2;
+ const hub=cyl(r*.46,r*.46,r*.78,M.metal,0,0,0,wg,10);hub.rotation.z=Math.PI/2;
+ wheels.push(wg);return wg;
+}
+function trafficBeam(g,y,z,len){
+ const beamMat=new THREE.MeshBasicMaterial({color:0xffe9bb,transparent:true,opacity:0,
+  depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
+ const beam=new THREE.Mesh(new THREE.ConeGeometry(1.1,len,16,1,true),beamMat);
+ beam.rotation.x=-Math.PI/2+.045;beam.position.set(0,y,z+len/2);g.add(beam);
+ return beamMat;
+}
+function makeLittleCar(color){
+ const g=new THREE.Group();g.rotation.order='YXZ';
+ const paint=new THREE.MeshStandardMaterial({color:color,roughness:.38,metalness:.25,envMapIntensity:.9});
+ const trim=new THREE.MeshStandardMaterial({color:0x232528,roughness:.75});
+ box(1.66,.52,3.45,paint,0,.58,0,g);                 // body (forward = +z)
+ box(1.7,.18,3.5,trim,0,.3,0,g);                     // lower trim
+ box(1.5,.5,1.85,_carGlassMat,0,1.06,-.12,g);        // cabin glass
+ box(1.56,.09,1.95,paint,0,1.35,-.12,g);             // roof
+ const shield=box(1.44,.52,.06,_carGlassMat,0,1.02,.86,g);shield.rotation.x=.5;
+ box(1.6,.16,.24,trim,0,.34,1.78,g);box(1.6,.16,.24,trim,0,.34,-1.78,g); // bumpers
+ [-.56,.56].forEach(x=>{
+  sph(.105,_carHeadMat,x,.62,1.74,g);                // headlights
+  sph(.085,_carTailMat,x,.64,-1.74,g);               // taillights
+  box(.05,.16,.3,paint,x*1.62,1.02,.72,g);           // mirrors
+ });
+ const wheels=[];
+ [[-.78,1.12],[.78,1.12],[-.78,-1.12],[.78,-1.12]].forEach(p=>trafficWheel(g,p[0],p[1],.32,wheels));
+ const beamMat=trafficBeam(g,.55,1.7,8.5);
+ scene.add(g);
+ return {mesh:g,wheels:wheels,beamMat:beamMat,kind:'car',len:3.6,wheelR:.32};
+}
+function makeAutoRickshaw(){
+ /* Kerala auto: black body, yellow front, open sides, 3 wheels. */
+ const g=new THREE.Group();g.rotation.order='YXZ';
+ const black=new THREE.MeshStandardMaterial({color:0x17181a,roughness:.55,metalness:.15});
+ const yellow=new THREE.MeshStandardMaterial({color:0xf2b705,roughness:.42,metalness:.15});
+ const seat=new THREE.MeshStandardMaterial({color:0x5a2e22,roughness:.9});
+ box(1.34,.62,1.55,black,0,.62,-.55,g);              // rear body
+ box(1.38,.16,1.6,yellow,0,.36,-.55,g);              // yellow skirt stripe
+ box(1.2,.14,1.5,black,0,1.62,-.5,g);                // canopy roof
+ [-.58,.58].forEach(x=>{
+  box(.07,.78,.07,black,x,1.22,-1.18,g);             // canopy rear posts
+  box(.07,.72,.07,black,x,1.2,.16,g);                // canopy front posts
+ });
+ box(1.14,.34,.5,seat,0,.78,-.82,g);                 // passenger bench
+ box(1.14,.5,.12,seat,0,1.05,-1.12,g);               // bench backrest
+ const cowl=box(.92,.78,.62,yellow,0,.72,.78,g);cowl.rotation.x=-.18; // yellow front cowl
+ const shield=box(.98,.62,.05,_carGlassMat,0,1.32,.62,g);shield.rotation.x=.32; // windshield
+ box(1.0,.1,.08,black,0,1.66,.42,g);                 // windshield top bar
+ sph(.13,_carHeadMat,0,.82,1.12,g);                  // single headlight
+ [-.5,.5].forEach(x=>sph(.07,_carTailMat,x,.72,-1.34,g));
+ box(.62,.06,.06,M.metal,0,1.02,.48,g);              // handlebar
+ const wheels=[];
+ trafficWheel(g,0,1.02,.27,wheels);                 // front wheel (3-wheeler)
+ trafficWheel(g,-.62,-.92,.3,wheels);
+ trafficWheel(g,.62,-.92,.3,wheels);
+ const beamMat=trafficBeam(g,.7,1.1,7.5);
+ scene.add(g);
+ return {mesh:g,wheels:wheels,beamMat:beamMat,kind:'auto',len:2.7,wheelR:.3};
+}
+function makeKSRTCBus(){
+ /* KSRTC bus: red lower / cream upper, window band, big KSRTC text. */
+ const g=new THREE.Group();g.rotation.order='YXZ';
+ const red=new THREE.MeshStandardMaterial({color:0xb02a24,roughness:.45,metalness:.12});
+ const cream=new THREE.MeshStandardMaterial({color:0xf0e2c4,roughness:.5,metalness:.08});
+ const trim=new THREE.MeshStandardMaterial({color:0x232528,roughness:.75});
+ box(2.3,1.15,8.4,red,0,.95,0,g);                    // red lower body
+ box(2.3,1.25,8.4,cream,0,2.15,0,g);                 // cream upper body
+ box(2.36,.14,8.46,red,0,2.84,0,g);                  // roof edge
+ box(2.34,.3,8.44,trim,0,.32,0,g);                   // skirt
+ [-1.16,1.16].forEach(x=>{
+  box(.04,.72,7.5,_carGlassMat,x,2.28,-.15,g);       // window band
+  for(let i=0;i<7;i++)box(.05,.74,.09,cream,x,2.28,-3.55+i*1.14,g); // pillars
+ });
+ box(2.0,.95,.06,_carGlassMat,0,2.2,4.21,g);         // front windshield
+ box(2.0,.8,.06,_carGlassMat,0,2.25,-4.21,g);        // rear glass
+ box(1.7,.42,.06,trim,0,1.28,4.21,g);                // grille
+ [-.78,.78].forEach(x=>{
+  sph(.17,_carHeadMat,x,.82,4.22,g);
+  sph(.13,_carTailMat,x,.9,-4.22,g);
+  box(.06,.34,.16,trim,x*1.52,2.15,4.0,g);           // mirrors
+ });
+ const sideTex=canvasTex(1024,160,(c,w,h)=>{
+  c.fillStyle='#f0e2c4';c.fillRect(0,0,w,h);
+  c.fillStyle='#b02a24';c.font='900 104px Manrope,system-ui,sans-serif';
+  c.textAlign='center';c.textBaseline='middle';c.fillText('KSRTC',w/2,h/2+4);
+ });
+ [-1.17,1.17].forEach(x=>{
+  const sign=new THREE.Mesh(new THREE.PlaneGeometry(4.6,.72),
+   new THREE.MeshStandardMaterial({map:sideTex,roughness:.55}));
+  sign.position.set(x,1.28,-.2);sign.rotation.y=x>0?Math.PI/2:-Math.PI/2;g.add(sign);
+ });
+ const frontTex=canvasTex(512,128,(c,w,h)=>{
+  c.fillStyle='#171310';c.fillRect(0,0,w,h);
+  c.fillStyle='#ffd94e';c.font='900 72px Manrope,system-ui,sans-serif';
+  c.textAlign='center';c.textBaseline='middle';c.fillText('KSRTC',w/2,h/2+2);
+ });
+ const board=new THREE.Mesh(new THREE.PlaneGeometry(1.8,.45),
+  new THREE.MeshStandardMaterial({map:frontTex,roughness:.55}));
+ board.position.set(0,2.98,4.27);g.add(board);
+ const wheels=[];
+ [[-1.02,2.75],[1.02,2.75],[-1.02,-2.75],[1.02,-2.75]].forEach(p=>trafficWheel(g,p[0],p[1],.5,wheels));
+ const beamMat=trafficBeam(g,.85,4.2,10);
+ scene.add(g);
+ return {mesh:g,wheels:wheels,beamMat:beamMat,kind:'bus',len:8.5,wheelR:.5};
+}
+function roadRouteSamples(curve,count,yFn){
+ const pts=curve.getSpacedPoints(count),out=[];let len=0;
+ for(let i=0;i<pts.length;i++){
+  if(i>0)len+=pts[i].distanceTo(pts[i-1]);
+  out.push({x:pts[i].x,z:pts[i].z,y:yFn(pts[i]),cum:len});
+ }
+ return {pts:out,len:len};
+}
+const _mainRoute=roadRouteSamples(roadCurve,520,p=>roadH(p.x,p.z)+0.14);
+const _hairpinCurve=new THREE.CatmullRomCurve3(
+ CHURAM_PTS.slice(6).map(p=>new THREE.Vector3(p[0],p[2],p[1])),false,'centripetal');
+const _hairpinRoute=roadRouteSamples(_hairpinCurve,340,p=>p.y+0.16);
+function routePoint(route,s){
+ const pts=route.pts,ss=clamp(s,0,route.len);
+ let lo=0,hi=pts.length-1;
+ while(lo<hi){const mid=(lo+hi)>>1;if(pts[mid].cum<ss)lo=mid+1;else hi=mid;}
+ const b=pts[lo],a=pts[Math.max(0,lo-1)],seg=(b.cum-a.cum)||1,t=clamp((ss-a.cum)/seg,0,1);
+ return {x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t),y:lerp(a.y,b.y,t),
+  dx:b.x-a.x,dy:b.y-a.y,dz:b.z-a.z};
+}
+function addTrafficCar(route,dir,sFrac,cruise,lane,kind,color){
+ const car=kind==='bus'?makeKSRTCBus():kind==='auto'?makeAutoRickshaw():makeLittleCar(color);
+ car.route=route;car.dir=dir;car.s=sFrac*route.len;car.cruise=cruise;
+ car.lane=lane;car.speed=cruise*.8;car.x=0;car.z=0;
+ trafficCars.push(car);return car;
+}
+addTrafficCar(_mainRoute, 1,.16,7.2,1.55,'car',0x2e7d86);
+addTrafficCar(_mainRoute, 1,.58,5.6,1.5,'auto');
+addTrafficCar(_mainRoute,-1,.38,6.9,1.55,'car',0x7e2a30);
+addTrafficCar(_mainRoute,-1,.82,6.0,1.45,'bus');
+addTrafficCar(_hairpinRoute,1,.30,4.3,1.32,'car',0xc47d2e);
+function placeTrafficCar(car){
+ const p=routePoint(car.route,car.s);
+ let fx=p.dx*car.dir,fy=p.dy*car.dir,fz=p.dz*car.dir;
+ const fl=Math.hypot(fx,fz)||1;fx/=fl;fz/=fl;
+ /* own lane: offset to the left of travel (India drives on the left);
+    opposing cars therefore pass in the other lane, never head-on */
+ const lx=fz,lz=-fx;
+ car.x=p.x+lx*car.lane;car.z=p.z+lz*car.lane;car.fx=fx;car.fz=fz;
+ car.mesh.position.set(car.x,p.y,car.z);
+ car.mesh.rotation.y=Math.atan2(fx,fz);
+ car.mesh.rotation.x=-Math.atan2(fy,Math.hypot(p.dx,p.dz)||1);
+}
+function updateTrafficCars(dt){
+ const night=isNight();
+ _carHeadMat.emissiveIntensity=night?2.4:.25;
+ for(const car of trafficCars){
+  placeTrafficCar(car);
+  let want=car.cruise;
+  /* slow for bends: heading change a little ahead */
+  const ahead=routePoint(car.route,car.s+car.dir*9);
+  let ax=ahead.dx*car.dir,az=ahead.dz*car.dir;const al=Math.hypot(ax,az)||1;ax/=al;az/=al;
+  const bend=1-clamp(car.fx*ax+car.fz*az,-1,1);
+  want*=clamp(1-bend*(car.kind==='bus'?1.5:1.15),car.kind==='bus'?.3:.38,1);
+  /* keep spacing behind a same-direction car on the same road */
+  for(const o of trafficCars){
+   if(o===car||o.route!==car.route||o.dir!==car.dir)continue;
+   const gap=car.dir*(o.s-car.s)-(car.len+o.len)/2; // bumper to bumper
+   if(gap>-2&&gap<12)want=Math.min(want,car.cruise*clamp((gap-3.5)/8,0,1));
+  }
+  /* brake for hero / NPCs standing in this car's lane ahead */
+  const brakeFor=(ox,oz)=>{
+   const rx=ox-car.x,rz=oz-car.z,fwd=rx*car.fx+rz*car.fz-car.len/2; // from front bumper
+   if(fwd<.4||fwd>11)return;
+   const lat=Math.abs(rx*car.fz-rz*car.fx);
+   if(lat<(car.kind==='bus'?1.9:1.7))want=Math.min(want,car.cruise*clamp((fwd-2.2)/6,0,1));
+  };
+  brakeFor(P.x,P.z);
+  for(const n of npcs)brakeFor(n.x,n.z);
+  car.speed+=clamp(want-car.speed,-dt*5.5,dt*2.2);
+  if(car.speed<0)car.speed=0;
+  car.s+=car.dir*car.speed*dt;
+  /* end of road: re-enter at the far end, only when nobody is watching
+     that entry point, so a car never pops in beside the player */
+  if(car.s>car.route.len-car.len/2||car.s<car.len/2){
+   const entryS=car.dir>0?car.len/2+1:car.route.len-car.len/2-1,ep=routePoint(car.route,entryS);
+   if(Math.hypot(ep.x-P.x,ep.z-P.z)>34){car.s=entryS;car.speed=car.cruise*.7;}
+   else{car.s=clamp(car.s,car.len/2,car.route.len-car.len/2);car.speed=0;}
+  }
+  placeTrafficCar(car);
+  const distP=Math.hypot(P.x-car.x,P.z-car.z);
+  const low=(typeof G!=='undefined'&&G.quality==='low');
+  car.mesh.visible=distP<(low?92:135);
+  if(car.mesh.visible){
+   for(const w of car.wheels)w.rotation.x+=car.speed*dt/car.wheelR;
+   car.beamMat.opacity=night?.07:0;
+  }
+ }
+}
+trafficCars.forEach(placeTrafficCar);
 
 /* ===== v2.0 downloaded-file textures (ambientCG CC0) =====
    Photo PBR maps replace the code-painted ones in place: mutating
@@ -4176,6 +4401,8 @@ function updateWorld(dt){
  }
  // Living NPCs: routes, farming/serving work, talk-pause (v2.1.2)
  updateLivingNPCs(dt,t);
+ // Little cars on the roads only (v2.1.3)
+ updateTrafficCars(dt);
  // cursed object + flames + smoke + waterfall
  if(cursedObj.visible){cursedObj.rotation.y+=dt*0.8;cursedObj.position.y=1.55+Math.sin(t*2)*0.09;}
  curseLight.intensity=(G.flags.placed?17:11)+Math.sin(t*6.3)*2.6;
