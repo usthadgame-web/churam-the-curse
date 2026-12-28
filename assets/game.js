@@ -3894,9 +3894,10 @@ let _footballNight=false;
   const img=new Image();
   img.onload=()=>{
    try{
-    if(texKey&&TEX[texKey]){TEX[texKey].image=img;TEX[texKey].needsUpdate=true;}
+    if(window.__PH_ACTIVE&&(name==='asphalt'||name==='grass'||name==='bark')){/* PH layer owns these */}
+    else if(texKey&&TEX[texKey]){TEX[texKey].image=img;TEX[texKey].needsUpdate=true;}
     if(name==='stone-wall'){TEX.stoneWall=TEX.stoneWall||img;}
-    if(name==='asphalt'&&window.__asphTex){
+    if(name==='asphalt'&&window.__asphTex&&!window.__PH_ACTIVE){
      window.__asphTex.forEach(t=>{
       const c=t.image,g=c.getContext('2d'),w=c.width,h=c.height;
       g.globalCompositeOperation='source-over';g.globalAlpha=1;
@@ -3930,6 +3931,129 @@ let _footballNight=false;
  }
  setTimeout(next,350);
 })();
+
+/* ===== v2.1.9 Poly Haven CC0 realistic-light layer =====
+   Photo ground/asphalt/bark + simplified scanned rocks, fallen log,
+   stump, ferns and moss. Every model <3,100 tris, textures <=1K
+   (512 small), total extra download ~1.4MB. Instanced + registerDetail
+   density scaling; Low (battery) keeps the old look entirely.
+   ?ph=tex|rocks|plants limits groups (staged testing); default all. */
+const PH=(()=>{
+ const q=(typeof location!=='undefined'&&location.search)||'';
+ const only=(q.match(/[?&]ph=([a-z]+)/)||[])[1]||'all';
+ const on=g=>only==='all'||only===g;
+ const meshes=[];let texOn=false,oldGround=null,oldBark=null,oldRoad=null;
+ window.__PH_ACTIVE=on('tex')||on('plants');
+ function quality(){try{return effectiveQuality();}catch(e){return 'medium';}}
+ function drawRoad(img){
+  (window.__asphTex||[]).forEach(t=>{
+   const c=t.image,g=c.getContext('2d'),w=c.width,h=c.height;
+   g.globalCompositeOperation='source-over';g.globalAlpha=1;
+   g.fillStyle='#101114';g.fillRect(0,0,w,h);
+   g.globalAlpha=.55;g.drawImage(img,0,0,w,h);g.globalAlpha=1;
+   g.fillStyle='rgba(5,6,8,.5)';g.fillRect(0,0,w,h);
+   g.fillStyle='rgba(255,255,255,.97)';
+   g.fillRect(9,0,10,h);g.fillRect(w-19,0,10,h);
+   g.fillRect(w/2-6,8,12,118);
+   t.needsUpdate=true;
+  });
+ }
+ function applyTex(){
+  const want=quality()!=='low';
+  if(want===texOn)return;
+  if(!window.PH_TEX)return;
+  if(want){
+   if(!oldGround){oldGround=TEX.ground.image;oldBark=TEX.bark.image;
+    const t=(window.__asphTex||[])[0];
+    if(t){oldRoad=document.createElement('canvas');oldRoad.width=t.image.width;oldRoad.height=t.image.height;
+     oldRoad.getContext('2d').drawImage(t.image,0,0);}}
+   const load=(key,fn)=>{const img=new Image();img.onload=()=>{try{fn(img);}catch(e){}};
+    img.src='data:image/jpeg;base64,'+window.PH_TEX[key];};
+   if(on('tex')){
+    load('ground',img=>{TEX.ground.image=img;TEX.ground.needsUpdate=true;});
+    load('asphalt',drawRoad);
+   }
+   if(on('plants'))load('bark',img=>{TEX.bark.image=img;TEX.bark.needsUpdate=true;});
+   texOn=true;
+  }else{
+   if(oldGround){TEX.ground.image=oldGround;TEX.ground.needsUpdate=true;}
+   if(oldBark){TEX.bark.image=oldBark;TEX.bark.needsUpdate=true;}
+   if(oldRoad)(window.__asphTex||[]).forEach(t=>{
+    const g=t.image.getContext('2d');g.globalAlpha=1;
+    g.drawImage(oldRoad,0,0,t.image.width,t.image.height);t.needsUpdate=true;});
+   texOn=false;
+  }
+ }
+ function scatter(name,spots,opts){
+  opts=opts||{};
+  if(!window.PH_MODELS||!window.PH_MODELS[name]||!spots.length)return;
+  MODEL_B64['ph-'+name]=window.PH_MODELS[name];
+  spots.sort((a,b)=>Math.hypot(a.x-42,a.z+112)-Math.hypot(b.x-42,b.z+112));
+  loadModel('ph-'+name,root=>{
+   const m4=new THREE.Matrix4(),qt=new THREE.Quaternion(),e=new THREE.Euler(),
+         v=new THREE.Vector3(),sc=new THREE.Vector3();
+   modelParts(root).forEach(p=>{
+    const mat=p.mat;
+    mat.color=new THREE.Color(0xffffff);mat.roughness=.95;mat.metalness=0;mat.envMapIntensity=.3;
+    if(opts.alpha){mat.alphaTest=.32;mat.side=THREE.DoubleSide;mat.transparent=false;}
+    const inst=new THREE.InstancedMesh(p.geo,mat,spots.length);
+    spots.forEach((sp,i)=>{
+     e.set(sp.rx||0,sp.r,sp.rz||0);qt.setFromEuler(e);
+     v.set(sp.x,groundY(sp.x,sp.z)+(sp.y!==undefined?sp.y:-0.08),sp.z);
+     sc.set(sp.s,sp.s*(sp.sy||1),sp.s);
+     m4.compose(v,qt,sc);inst.setMatrixAt(i,m4);
+    });
+    inst.castShadow=!!opts.shadow;inst.receiveShadow=true;
+    inst.frustumCulled=false;
+    scene.add(inst);registerDetail(inst);applyModelDensity(inst,spots.length);
+    meshes.push(inst);
+   });
+   spots.forEach(sp=>{if(sp.col)addCollider(sp.x,sp.z,sp.col);});
+   apply();
+  });
+ }
+ function spotIn(zones,roadD,churamD,locD){
+  return ()=>{
+   const zone=mrand();let x,z,acc=0;
+   for(const zn of zones){acc+=zn[0];if(zone<=acc){x=mrr(zn[1],zn[2]);z=mrr(zn[3],zn[4]);break;}}
+   if(x===undefined){const zn=zones[zones.length-1];x=mrr(zn[1],zn[2]);z=mrr(zn[3],zn[4]);}
+   if(!clearOfWorld(x,z,roadD,churamD,locD))return null;
+   return {x:x,z:z};
+  };
+ }
+ const forest=[[0.55,0,105,-165,-75],[0.3,-105,-40,-10,75],[0.15,25,120,55,140]];
+ if(on('rocks')){
+  const rockSampler=spotIn(forest,6.5,8.5,10);
+  scatter('rock_07',modelSpots(9,()=>{const s=rockSampler();if(!s)return null;
+   s.s=mrr(4.5,7.5);s.sy=mrr(.8,1.1);s.r=mrand()*6.28;s.col=s.s>6?0.9:0;return s;}),{shadow:true});
+  scatter('rock_09',modelSpots(9,()=>{const s=rockSampler();if(!s)return null;
+   s.s=mrr(7,12);s.sy=mrr(.8,1.15);s.r=mrand()*6.28;s.col=s.s>9.5?0.8:0;return s;}),{shadow:true});
+  scatter('dead_tree_trunk',modelSpots(5,()=>{const s=rockSampler();if(!s)return null;
+   s.s=mrr(1.1,1.7);s.r=mrand()*6.28;s.col=0.7;return s;}),{shadow:true});
+  scatter('tree_stump_01',modelSpots(5,()=>{const s=rockSampler();if(!s)return null;
+   s.s=mrr(.9,1.4);s.r=mrand()*6.28;s.col=0.6;return s;}),{shadow:true});
+ }
+ if(on('plants')){
+  const plantSampler=spotIn(forest,5.2,7.5,8);
+  scatter('fern_02',modelSpots(20,()=>{const s=plantSampler();if(!s)return null;
+   s.s=mrr(.9,1.6);s.r=mrand()*6.28;return s;}),{alpha:true});
+  scatter('moss_01',modelSpots(14,()=>{const s=plantSampler();if(!s)return null;
+   s.s=mrr(4,7);s.r=mrand()*6.28;s.y=0.02;return s;}),{alpha:true});
+ }
+ function apply(){
+  const q=quality();
+  meshes.forEach(m=>{m.visible=q!=='low';m.castShadow=q==='high';});
+  applyTex();
+ }
+ function stats(){
+  return {only:only,texOn:texOn,meshes:meshes.length,
+   visible:meshes.filter(m=>m.visible).length,
+   instances:meshes.reduce((a,m)=>a+(m.visible?m.count:0),0)};
+ }
+ setTimeout(apply,900);
+ return {apply:apply,stats:stats,meshes:meshes};
+})();
+
 /* ===== v2.0 downloaded models: village, tea shop, ghat props ===== */
 (function placeV2Models(){
  // model houses beside the code village (colliders match footprint)
@@ -6859,6 +6983,7 @@ function applyQuality(){
  if(typeof rainPts!=='undefined'&&rainPts&&rainPts.geometry)
   rainPts.geometry.setDrawRange(0,q==='high'?1100:q==='medium'?650:350);
  const grain=$('grain');if(grain)grain.style.display=(q==='low'||IS_ANDROID)?'none':'block';
+ try{if(typeof PH!=='undefined')PH.apply();}catch(e){}
  onResize();
 }
 $('setQuality').addEventListener('change',function(){
