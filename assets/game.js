@@ -108,8 +108,12 @@ const LOC={
  fields:{x:72,z:104,name:'Malappuram Fields',icon:'🌴'},
  school:{x:-58,z:58,name:'Village School',icon:'🏫'},
  academy:{x:-30,z:37,name:'darul hidaya Islamic academy',icon:'🏫'},
- busStop:{x:-39.3,z:30.2,name:'Bus Stop',icon:'🚌'}
+ busStop:{x:-39.3,z:30.2,name:'Bus Stop',icon:'🚌'},
+ football:{x:2,z:62,name:'Football Ground',icon:'⚽'}
 };
+/* v2.1.7 mud football ground east of the academy: existing open area,
+   clear of the road, zebra and NPC routes. */
+function inFootballPitch(x,z,pad){pad=pad||0;return Math.abs(x-LOC.football.x)<13+pad&&Math.abs(z-LOC.football.z)<8+pad;}
 const roadPts=[[6,168],[0,128],[-14,92],[-34,62],[-46,34],[-38,4],[-14,-18],[14,-34],[40,-52],[30,-78],[58,-96],[46,-112]]
  .map(p=>new THREE.Vector3(p[0],0,p[1]));
 const roadCurve=new THREE.CatmullRomCurve3(roadPts);
@@ -167,7 +171,7 @@ function terrainH(x,z){
  h+=smoothstep(120,168,edge)*26;                       // mountain rim
  h+=smoothstep(-40,-150,z)*7;                          // Wayanad rises north
  h+=smoothstep(60,150,-x)*2.5;
- const flatSpots=[[LOC.village,42,1.2],[LOC.academy,19,2.85],[LOC.busStop,10,2.55],[LOC.tea,26,1.4],[LOC.fields,58,0.4],[LOC.shelter,20,2.6],[LOC.ritual,18,3.4],[LOC.oldVillage,26,2.0],[LOC.cave,18,3.0],[LOC.waterfall,22,2.2]];
+ const flatSpots=[[LOC.village,42,1.2],[LOC.academy,19,2.85],[LOC.busStop,10,2.55],[LOC.football,30,2.35],[LOC.tea,26,1.4],[LOC.fields,58,0.4],[LOC.shelter,20,2.6],[LOC.ritual,18,3.4],[LOC.oldVillage,26,2.0],[LOC.cave,18,3.0],[LOC.waterfall,22,2.2]];
  for(const s of flatSpots){const d=Math.hypot(x-s[0].x,z-s[0].z);const t=smoothstep(s[1],s[1]*0.35,d);h=lerp(h,s[2],t*0.92);}
  const rd=distToRoad(x,z);
  if(rd<11){const t=smoothstep(11,3.5,rd);const rh=2.2+Math.sin(z*0.02)*1.4+smoothstep(-40,-150,z)*5;h=lerp(h,rh,t*0.9);}
@@ -569,6 +573,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   if(chd<9)tmp.lerp(cRock,smoothstep(9,4.6,chd)*0.75);        // rocky cut slope by the bends
   if(h>9&&z<-118&&x>4&&x<100)tmp.lerp(cRock,0.28);            // mountain face
   if(Math.hypot(x-LOC.village.x,z-LOC.village.z)<34)tmp.lerp(cDry,0.35);
+  if(inFootballPitch(x,z,2.5))tmp.lerp(cMud,0.72);
   colors.push(tmp.r,tmp.g,tmp.b);
  }
  geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
@@ -1155,7 +1160,7 @@ const treeSpots=[];
  const spots=[];let guard=0;
  while(spots.length<460&&guard++<9000){
   const x=rr(-HALF+6,HALF-6),z=rr(-HALF+6,HALF-6);
-  if(distToRoad(x,z)<7.5)continue;
+  if(distToRoad(x,z)<7.5||inFootballPitch(x,z,2))continue;
   if(distToChuram(x,z)<9.5)continue;                       // keep the hairpins clear
   if(Math.hypot(x-46,z+116)<15)continue;                   // viewpoint clearing at spawn
   let bad=false;
@@ -1206,7 +1211,7 @@ const treeSpots=[];
  while(palms.length<125&&guard++<4000){
   const south=rand()<0.65;
   const x=south?rr(-10,150):rr(-140,-30),z=south?rr(45,155):rr(0,95);
-  if(distToRoad(x,z)<6)continue;
+  if(distToRoad(x,z)<6||inFootballPitch(x,z,2))continue;
   let bad=false;for(const k in LOC){if(Math.hypot(x-LOC[k].x,z-LOC[k].z)<11){bad=true;break;}}
   if(bad)continue;palms.push({x:x,z:z,s:rr(.8,1.3),r:rand()*6.28});
  }
@@ -1246,7 +1251,7 @@ const treeSpots=[];
   if(zone<0.45){x=rr(-10,150);z=rr(45,155);}
   else if(zone<0.75){x=rr(-135,-35);z=rr(-5,90);}
   else{x=rr(-120,120);z=rr(-130,-25);}
-  if(distToRoad(x,z)<5||distToChuram(x,z)<8.5)continue;
+  if(distToRoad(x,z)<5||distToChuram(x,z)<8.5||inFootballPitch(x,z,1.5))continue;
   let bad=false;for(const k in LOC){if(Math.hypot(x-LOC[k].x,z-LOC[k].z)<9){bad=true;break;}}
   if(bad)continue;bananaSpots.push({x:x,z:z,s:rr(.8,1.35),r:rand()*6.28});
  }
@@ -1279,7 +1284,7 @@ const treeSpots=[];
  const bushes=new THREE.InstancedMesh(bushGeo,M.leaf2,340);
  for(let i=0;i<340;i++){
   let x,z,tries=0;
-  do{x=rr(-HALF+4,HALF-4);z=rr(-HALF+4,HALF-4);}while((distToRoad(x,z)<5||distToChuram(x,z)<7.5)&&tries++<24);
+  do{x=rr(-HALF+4,HALF-4);z=rr(-HALF+4,HALF-4);}while((distToRoad(x,z)<5||distToChuram(x,z)<7.5||inFootballPitch(x,z,1))&&tries++<24);
   e.set(0,rand()*6.28,0);q.setFromEuler(e);
   const bs=(distToChuram(x,z)<7.5)?0.001:rr(.6,1.9);v.set(x,groundY(x,z),z);sc.set(bs,bs*rr(.75,1.1),bs);
   m4.compose(v,q,sc);bushes.setMatrixAt(i,m4);
@@ -1294,7 +1299,7 @@ const treeSpots=[];
    const a=rand()*6.28,d=rr(1.2,4.2);x=t.x+Math.cos(a)*d;z=t.z+Math.sin(a)*d;}
   else{x=rr(-HALF+4,HALF-4);z=rr(-HALF+4,HALF-4);}
   e.set(0,rand()*6.28,0);q.setFromEuler(e);
-  const fs=(distToRoad(x,z)<4.8||distToChuram(x,z)<7.2)?0.001:rr(.7,1.6);v.set(x,groundY(x,z)-.03,z);sc.set(fs,fs,fs);
+  const fs=(distToRoad(x,z)<4.8||distToChuram(x,z)<7.2||inFootballPitch(x,z,.5))?0.001:rr(.7,1.6);v.set(x,groundY(x,z)-.03,z);sc.set(fs,fs,fs);
   m4.compose(v,q,sc);ferns.setMatrixAt(i,m4);
   ferns.setColorAt(i,col.setHSL(.33+rand()*.05,.5,.5+rand()*.4));
  }
@@ -1303,7 +1308,7 @@ const treeSpots=[];
  const rocks=new THREE.InstancedMesh(rockGeo,M.rock,170);
  for(let i=0;i<170;i++){
   let x=rr(-HALF+4,HALF-4),z=rr(-HALF+4,HALF-4);let rs=rr(.35,2.1);
-  if(distToChuram(x,z)<7.5)rs=0.001;
+  if(distToChuram(x,z)<7.5||inFootballPitch(x,z,1))rs=0.001;
   e.set(rand()*3,rand()*3,rand()*3);q.setFromEuler(e);
   v.set(x,groundY(x,z)+0.15*rs,z);sc.set(rs,rs*rr(.55,1),rs);
   m4.compose(v,q,sc);rocks.setMatrixAt(i,m4);
@@ -1315,7 +1320,7 @@ const treeSpots=[];
  for(let i=0;i<1150;i++){
   let x=rr(-HALF+3,HALF-3),z=rr(-HALF+3,HALF-3);
   e.set(rr(-.08,.08),rand()*6.28,rr(-.08,.08));q.setFromEuler(e);
-  const gs=(distToRoad(x,z)<4.6||distToChuram(x,z)<6.4)?0.001:rr(.65,1.7); // v2.1 clear of asphaltv.set(x,groundY(x,z)-.04,z);sc.set(gs,gs*rr(.8,1.35),gs);
+  const gs=(distToRoad(x,z)<4.6||distToChuram(x,z)<6.4||inFootballPitch(x,z,.3))?0.001:rr(.65,1.7); // v2.1 clear of asphaltv.set(x,groundY(x,z)-.04,z);sc.set(gs,gs*rr(.8,1.35),gs);
   m4.compose(v,q,sc);grass.setMatrixAt(i,m4);
   grass.setColorAt(i,col.setHSL(.3+rand()*.07,.52,.5+rand()*.45));
  }
@@ -1435,7 +1440,7 @@ makeHouse(-118,-20,0.1,{wall:M.wallGrey,roof:M.roofDark,abandoned:true,w:5.5,d:5
  const kettle=cyl(0.16,0.2,0.34,M.metal,-3.4,1.05,4.4,g);kettle.castShadow=true;
  makeLamp(LOC.tea.x+6,LOC.tea.z+6,true);
 })();
-/* bus stop — v2.1.6: moved OFF the road. It used to sit at (-44,30),
+/* bus stop — v2.1.7: moved OFF the road. It used to sit at (-44,30),
    only 2.06m from the centreline = inside the east lane (asphalt half
    width 3.4m). Now on the east shoulder by the academy: centre 6.76m
    from the centreline, nearest roof corner 5.78m, so the whole shelter
@@ -1656,6 +1661,7 @@ function clearOfWorld(x,z,roadD,churamD,locD){
  if(Math.hypot(x-36,z+119)<10.5)return false;        // parking apron
  if(Math.hypot(x-LOC.car.x,z-LOC.car.z)<7)return false;
  for(const k in LOC)if(Math.hypot(x-LOC[k].x,z-LOC[k].z)<locD)return false;
+ if(inFootballPitch(x,z,2))return false;
  return true;
 }
 /* Model trees around the Churam / spawn forest (augmenting the
@@ -2425,8 +2431,8 @@ function addNPC(name,x,z,rot,opts,lines){
 addNPC('Sabith — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xd8cfb8,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x7d5a34,roughness:.9}),beard:true,bareLegs:true,sandal:true,sleeveSkin:true,mundu:true},
  null);
-addNPC('Old Mariamma',-84,40.5,1.2,
- {top:new THREE.MeshStandardMaterial({map:TEX.sari,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x8e6b3a,roughness:.9}),longHair:true,bareLegs:true,sandal:true,sleeveSkin:true,skirt:true},null);
+addNPC('Abbas Kai',-84,40.5,1.2,
+ {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x3f6b62,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.9}),beard:true,bareLegs:true,sandal:true,sleeveSkin:true,mundu:true},null);
 addNPC('guard razinesh kumar',-40.9,24.5,2.9,
  {top:new THREE.MeshStandardMaterial({color:0x4a5d3a,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x3d4a32,roughness:.9}),cap:0x4a5d3a,beard:true},null);
 addNPC('Farmer Bilal',70,99,-0.8,
@@ -2558,7 +2564,7 @@ setNPCRoute(npcs[0],'seller',[
  [LOC.tea.x+4.6,LOC.tea.z+7.6,'serve',3.0],[LOC.tea.x+1.2,LOC.tea.z+5.4,'serve',2.8]],1.05,'tray');
 setNPCRoute(npcs[1],'villager',[
  [-84,40.5,'chat',3],[-85.5,47.5,'chat',2.6],[-79.5,47,'walk',1.2],[-78.5,41.5,'chat',3]],.95,null);
-/* v2.1.6: guard patrols the east shoulder in front of the bus stop,
+/* v2.1.7: guard patrols the east shoulder in front of the bus stop,
    up to the academy zebra and back — never standing in a traffic lane */
 setNPCRoute(npcs[2],'guard',[
  [-40.9,24.5,'patrol',2.4],[-41.1,30.2,'patrol',2.2],[-40.4,36,'patrol',2.4],
@@ -2579,7 +2585,7 @@ setNPCRoute(npcs[2],'guard',[
 setNPCRoute(npcs[3],'farmer',[
  [70,99,'hoe',5],[75.5,105.5,'plant',4.5],[64,108,'water',4.5],
  [57.5,100.5,'hoe',5],[65,95.5,'carry',2.5]],1.0,'hoe');
-[['Sabith',0],['Old Mariamma',1],['guard razinesh kumar',2],['Farmer Bilal',3]].forEach(pair=>{
+[['Sabith',0],['Abbas Kai',1],['guard razinesh kumar',2],['Farmer Bilal',3]].forEach(pair=>{
  npcs[pair[1]].nameLabel=makeNameLabel(pair[0]);
  npcs[pair[1]].mesh.add(npcs[pair[1]].nameLabel);});
 /* Ambient villagers: exactly 12 named NPCs — 4 road, 4 farming, 4 selling. */
@@ -3210,7 +3216,7 @@ trafficCars.forEach(placeTrafficCar);
   schoolKids.push({mesh:mesh,x:0,z:0,phase:i*1.37,girl:def.girl,
    offT:[-.68,0,.68][i%3],offE:i<3?.48:-.48});
  });
- /* v2.1.6 kids loop (fixes stuck walking animation in front of school:
+ /* v2.1.7 kids loop (fixes stuck walking animation in front of school:
     the old "yard" legs crept 3.6m over 44s with full walk animation).
     Now, on a 300s loop with a crossing every 2.5 minutes:
       look -> cross zebra -> gate -> school DOOR -> INSIDE (hidden)
@@ -3339,6 +3345,536 @@ trafficCars.forEach(placeTrafficCar);
  window.__updateSchoolKids(0,0);
 })();
 
+
+/* ===== v2.1.7 kids' mud football ground =====
+   Small daytime addition east of darul hidaya Islamic academy, in an
+   existing open area fully off the asphalt. Worn mud-brown pitch,
+   wooden goals, six colourful-jersey kids (3 v 3), simple grounded
+   ball physics, passing/shooting/celebration, occasional mud slips
+   with dust puffs, and light Malayalam shout bubbles. No downloaded
+   models, no map expansion; kids go home at night. */
+const footballKids=[];
+let _footballNight=false;
+(function buildFootball(){
+ const C=LOC.football,L=26,W=16,HX=L/2,HZ=W/2,GOAL_W=4.4,GOAL_H=1.85;
+ const group=new THREE.Group();scene.add(group);
+ /* --- worn mud pitch: segmented surface follows the drawn terrain --- */
+ const pitchTex=canvasTex(1024,640,(c,w,h)=>{
+  c.fillStyle='#6d4a2c';c.fillRect(0,0,w,h);
+  for(let i=0;i<10;i++){c.fillStyle=i%2?'rgba(122,82,45,.55)':'rgba(91,59,33,.55)';
+   c.fillRect(i*w/10,0,w/10,h);}
+  /* mud blotches, worn patches, little stones */
+  for(let i=0;i<900;i++){
+   const x=Math.random()*w,y=Math.random()*h,r=2+Math.random()*26;
+   c.fillStyle=Math.random()<.5?'rgba(52,34,20,.16)':'rgba(151,106,62,.15)';
+   c.beginPath();c.ellipse(x,y,r,r*.45,Math.random()*3,0,7);c.fill();
+  }
+  for(let i=0;i<260;i++){c.fillStyle='rgba(210,190,155,.28)';
+   c.fillRect(Math.random()*w,Math.random()*h,2,2);}
+  /* worn white lines */
+  c.strokeStyle='rgba(245,242,230,.88)';c.lineWidth=7;
+  c.strokeRect(34,34,w-68,h-68);
+  c.beginPath();c.moveTo(w/2,34);c.lineTo(w/2,h-34);c.stroke();
+  c.beginPath();c.arc(w/2,h/2,82,0,7);c.stroke();
+  c.fillStyle='rgba(245,242,230,.9)';
+  c.beginPath();c.arc(w/2,h/2,7,0,7);c.fill();
+  c.strokeRect(34,h/2-150,150,300);c.strokeRect(w-184,h/2-150,150,300);
+  c.strokeRect(34,h/2-72,62,144);c.strokeRect(w-96,h/2-72,62,144);
+  c.beginPath();c.arc(142,h/2,6,0,7);c.fill();
+  c.beginPath();c.arc(w-142,h/2,6,0,7);c.fill();
+  /* scuff the lines back into the mud */
+  for(let i=0;i<420;i++){
+   c.fillStyle='rgba(105,70,40,.35)';
+   c.fillRect(Math.random()*w,Math.random()*h,3+Math.random()*12,2+Math.random()*5);
+  }
+ });
+ const pitchGeo=new THREE.PlaneGeometry(L,W,26,16);
+ pitchGeo.rotateX(-Math.PI/2);
+ const pp=pitchGeo.attributes.position;
+ for(let i=0;i<pp.count;i++){
+  const x=C.x+pp.getX(i),z=C.z+pp.getZ(i);
+  pp.setY(i,groundY(x,z)+0.045);
+ }
+ pitchGeo.computeVertexNormals();
+ const pitch=new THREE.Mesh(pitchGeo,new THREE.MeshStandardMaterial({
+  map:pitchTex,roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+ pitch.position.set(C.x,0,C.z);pitch.receiveShadow=true;group.add(pitch);
+ /* muddy apron edge so the patch reads as a village ground, not a rug */
+ const apronGeo=new THREE.PlaneGeometry(L+3.2,W+3.2,20,12);
+ apronGeo.rotateX(-Math.PI/2);
+ const ap=apronGeo.attributes.position;
+ for(let i=0;i<ap.count;i++){
+  const x=C.x+ap.getX(i),z=C.z+ap.getZ(i);
+  ap.setY(i,groundY(x,z)+0.025);
+ }
+ apronGeo.computeVertexNormals();
+ const apron=new THREE.Mesh(apronGeo,new THREE.MeshStandardMaterial({
+  color:0x5d4027,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+ apron.position.set(C.x,0,C.z);apron.receiveShadow=true;group.add(apron);
+
+ /* --- wooden goals at both ends --- */
+ const woodMat=new THREE.MeshStandardMaterial({map:TEX.wood,color:0x9a6b3d,roughness:.92});
+ const woodDark=new THREE.MeshStandardMaterial({map:TEX.wood,color:0x6e4a28,roughness:.95});
+ const netTex=canvasTex(256,256,(c,w,h)=>{
+  c.clearRect(0,0,w,h);c.strokeStyle='rgba(240,240,230,.72)';c.lineWidth=2;
+  for(let i=0;i<=w;i+=24){c.beginPath();c.moveTo(i,0);c.lineTo(i,h);c.stroke();
+   c.beginPath();c.moveTo(0,i);c.lineTo(w,i);c.stroke();}
+ });
+ netTex.wrapS=netTex.wrapT=THREE.RepeatWrapping;netTex.repeat.set(3,2);
+ const netMat=new THREE.MeshBasicMaterial({map:netTex,transparent:true,opacity:.5,
+  side:THREE.DoubleSide,depthWrite:false});
+ function woodenGoal(side){ /* side -1 west goal, +1 east goal */
+  const gx=C.x+side*HX,g=new THREE.Group();
+  const gy=groundY(gx,C.z);
+  g.position.set(gx,gy,C.z);
+  [-GOAL_W/2,GOAL_W/2].forEach(dz=>{
+   const post=cyl(.075,.09,GOAL_H,woodMat,0,GOAL_H/2,dz,g,10);
+   post.rotation.z=side*.018;
+   /* back stay + ground peg */
+   const stay=cyl(.045,.055,1.65,woodDark,side*.48,.72,dz,g,8);
+   stay.rotation.z=side*.72;
+   box(.34,.16,.34,M.rock,side*.88,.08,dz,g);
+   addCollider(gx,C.z+dz,.2);
+  });
+  const bar=cyl(.07,.07,GOAL_W+.25,woodMat,0,GOAL_H,0,g,10);
+  bar.rotation.x=Math.PI/2;
+  /* rope lashings where bar meets posts */
+  [-GOAL_W/2,GOAL_W/2].forEach(dz=>{
+   const lash=new THREE.Mesh(new THREE.TorusGeometry(.105,.032,6,14),M.rope||woodDark);
+   lash.position.set(0,GOAL_H-.04,dz);lash.rotation.x=Math.PI/2;
+   lash.castShadow=true;g.add(lash);
+  });
+  const back=new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W,GOAL_H),netMat);
+  back.position.set(side*.92,GOAL_H/2,0);back.rotation.y=Math.PI/2;g.add(back);
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(.92,GOAL_W),netMat);
+  top.position.set(side*.46,GOAL_H-.03,0);top.rotation.x=Math.PI/2;top.rotation.z=Math.PI/2;g.add(top);
+  group.add(g);return g;
+ }
+ woodenGoal(-1);woodenGoal(1);
+ /* corner flags: little bamboo sticks with coloured cloth */
+ [[-HX,-HZ,0xd83a34],[HX,-HZ,0xf2c230],[-HX,HZ,0x2e7dcc],[HX,HZ,0x35a852]].forEach(f=>{
+  const x=C.x+f[0],z=C.z+f[1],g=new THREE.Group();
+  g.position.set(x,groundY(x,z),z);
+  cyl(.025,.035,1.25,woodMat,0,.62,0,g,7);
+  const flag=new THREE.Mesh(new THREE.PlaneGeometry(.52,.34),
+   new THREE.MeshStandardMaterial({color:f[2],side:THREE.DoubleSide,roughness:.85}));
+  flag.position.set(.27,1.08,0);flag.castShadow=true;g.add(flag);
+  group.add(g);
+ });
+ registerCull(group,C.x,C.z,165);
+
+ /* --- ball --- */
+ const ballTex=canvasTex(256,128,(c,w,h)=>{
+  c.fillStyle='#f4f1e8';c.fillRect(0,0,w,h);c.fillStyle='#20242a';
+  for(let i=0;i<18;i++){const x=(i%6)*44+12,y=Math.floor(i/6)*44+16;
+   c.beginPath();c.arc(x,y,13,0,7);c.fill();}
+  c.fillStyle='rgba(105,70,40,.35)';
+  for(let i=0;i<90;i++)c.fillRect(Math.random()*w,Math.random()*h,4,3);
+ });
+ const ballMesh=new THREE.Mesh(new THREE.SphereGeometry(.22,20,14),
+  new THREE.MeshStandardMaterial({map:ballTex,roughness:.62}));
+ ballMesh.castShadow=true;ballMesh.receiveShadow=true;scene.add(ballMesh);
+ const ball={x:C.x,z:C.z,y:groundY(C.x,C.z)+.22,vx:0,vz:0,vy:0,
+  owner:null,lastTeam:0,lastKicker:null,touchCd:0,spin:0};
+
+ /* --- six kids, 3 v 3, colourful jerseys --- */
+ const jerseyCols=[0xd83a34,0xf07d24,0xe84f8a,0x2e7dcc,0x35a852,0xf2c230];
+ const homes=[[-8.5,0],[-4.5,-4.2],[-3.5,4.4],[8.5,0],[4.5,4.2],[3.5,-4.4]];
+ for(let i=0;i<6;i++){
+  const team=i<3?0:1;
+  const jersey=new THREE.MeshStandardMaterial({map:TEX.fabric,color:jerseyCols[i],roughness:.9});
+  const shorts=new THREE.MeshStandardMaterial({map:TEX.fabric,
+   color:team?0x27355e:0xf0ead8,roughness:.92});
+  const girl=(i===2||i===4);
+  const mesh=makeLightHumanoid({top:jersey,bottom:shorts,bareLegs:true,sleeveSkin:true});
+  const scale=.57+((i*37)%10)*.009;
+  mesh.scale.setScalar(scale);
+  /* white jersey stripe */
+  box(.56,.13,.42,new THREE.MeshStandardMaterial({color:0xffffff,roughness:.85}),
+   0,.48,0,mesh.userData.hips);
+  if(girl){
+   const hijab=new THREE.MeshStandardMaterial({map:TEX.fabric,color:jerseyCols[i],roughness:.95});
+   const cap=sph(.245,hijab,0,.2,-.045,mesh.userData.head);cap.scale.set(.98,1.14,1.04);
+   const face=sph(.185,M.skin,0,.15,.075,mesh.userData.head);face.scale.set(.88,1.05,.9);
+   const drape=cyl(.24,.4,.58,hijab,0,-.2,-.04,mesh.userData.head,14);drape.scale.z=.9;
+  }
+  scene.add(mesh);
+  footballKids.push({mesh:mesh,team:team,role:i%3, /* 0 keeper, 1/2 runners */
+   x:C.x+homes[i][0],z:C.z+homes[i][1],homeX:C.x+homes[i][0],homeZ:C.z+homes[i][1],
+   heading:team?-Math.PI/2:Math.PI/2,phase:i*1.71,speed:2.75+((i*29)%10)*.025,
+   decideT:1+i*.4,fallT:0,fallCd:5+i*2.3,celebrateT:0,moving:false,scale:scale});
+ }
+
+ /* --- Malayalam shout bubbles (pre-made sprites, one at a time) --- */
+ const shouts=['പാസ് താ!','ഷൂട്ട് ചെയ്യൂ!','ഗോൾ!','ഇവിടെ! ഇവിടെ!',
+  'നല്ല കളി!','വേഗം ഓടൂ!','അയ്യോ! വീണു! 😂','എന്റെ ബോൾ!'];
+ const shoutSprites=shouts.map(text=>{
+  const tex=canvasTex(512,128,(c,w,h)=>{
+   c.fillStyle='rgba(255,252,240,.96)';c.strokeStyle='rgba(40,30,20,.9)';c.lineWidth=6;
+   c.beginPath();c.roundRect(10,10,w-20,h-34,34);c.fill();c.stroke();
+   c.beginPath();c.moveTo(w/2-24,h-28);c.lineTo(w/2+8,h-4);c.lineTo(w/2+30,h-28);
+   c.closePath();c.fill();c.stroke();
+   c.fillStyle='#241a10';c.textAlign='center';c.textBaseline='middle';
+   let fs=54;c.font='800 '+fs+'px Manrope,system-ui,sans-serif';
+   while(c.measureText(text).width>w-70&&fs>30){fs-=4;
+    c.font='800 '+fs+'px Manrope,system-ui,sans-serif';}
+   c.fillText(text,w/2,h/2-10);
+  });
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+  sp.scale.set(2.35,.59,1);sp.visible=false;sp.renderOrder=13;scene.add(sp);return sp;
+ });
+ let shoutT=0,shoutNext=5,shoutKid=null,shoutIdx=-1;
+ function showShout(idx,kid){
+  shoutSprites.forEach(sp=>sp.visible=false);
+  shoutIdx=idx;shoutKid=kid;shoutT=1.7;
+  if(idx>=0&&kid)shoutSprites[idx].visible=true;
+ }
+
+ /* --- cheap mud dust puffs (small sprite pool) --- */
+ const dustTex=canvasTex(128,128,(c,w,h)=>{
+  const gr=c.createRadialGradient(64,64,4,64,64,62);
+  gr.addColorStop(0,'rgba(190,150,105,.75)');
+  gr.addColorStop(.55,'rgba(150,112,72,.38)');
+  gr.addColorStop(1,'rgba(150,112,72,0)');
+  c.fillStyle=gr;c.fillRect(0,0,w,h);
+ });
+ const dust=[];
+ for(let i=0;i<14;i++){
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:dustTex,transparent:true,
+   opacity:0,depthWrite:false}));
+  sp.visible=false;sp.renderOrder=11;scene.add(sp);
+  dust.push({sp:sp,t:0,life:0,x:0,y:0,z:0,vx:0,vy:0,vz:0});
+ }
+ let dustI=0;
+ function puff(x,z,n,spread){
+  for(let i=0;i<n;i++){
+   const d=dust[dustI++%dust.length];
+   d.t=0;d.life=.55+Math.random()*.35;
+   d.x=x+(Math.random()-.5)*spread;d.z=z+(Math.random()-.5)*spread;
+   d.y=groundY(d.x,d.z)+.18;
+   d.vx=(Math.random()-.5)*1.1;d.vz=(Math.random()-.5)*1.1;d.vy=.55+Math.random()*.6;
+   d.sp.visible=true;
+  }
+ }
+
+ const score=[0,0];
+ let mode='play',modeT=0,goalCount=0,lastGoalTeam=-1,farT=0,fbFrame=0;
+ const clampPitch=(v,half,pad)=>clamp(v,-half+pad,half-pad);
+ function resetKickoff(team){
+  footballKids.forEach((k,i)=>{
+   k.x=k.homeX;k.z=k.homeZ;k.fallT=0;k.celebrateT=0;
+   k.heading=k.team?-Math.PI/2:Math.PI/2;k.decideT=1.2+i*.35;
+  });
+  ball.x=C.x;ball.z=C.z;ball.y=groundY(C.x,C.z)+.22;
+  ball.vx=ball.vz=ball.vy=0;
+  ball.owner=footballKids[team?4:1];ball.lastTeam=team;
+  mode='play';modeT=0;
+ }
+ function kickBall(k,tx,tz,power,lift){
+  const dx=tx-ball.x,dz=tz-ball.z,d=Math.hypot(dx,dz)||1;
+  ball.owner=null;ball.lastTeam=k.team;ball.lastKicker=k;ball.touchCd=.55;
+  ball.vx=dx/d*power;ball.vz=dz/d*power;ball.vy=lift||0;
+  k.decideT=1.4;puff(ball.x,ball.z,3,.45);
+ }
+ function goalScored(team){
+  score[team]++;goalCount++;lastGoalTeam=team;
+  mode='celebrate';modeT=2.9;ball.owner=null;
+  ball.vx*=.25;ball.vz*=.25;
+  footballKids.forEach(k=>{if(k.team===team)k.celebrateT=2.7;});
+  const scorer=footballKids[team?4:1];
+  showShout(2,scorer);
+  puff(ball.x,ball.z,7,1.1);
+ }
+ function updateBall(dt){
+  if(ball.touchCd>0)ball.touchCd-=dt;
+  if(ball.owner){
+   const k=ball.owner;
+   const ahead=.52;
+   ball.x=k.x+Math.sin(k.heading)*ahead;
+   ball.z=k.z+Math.cos(k.heading)*ahead;
+   const gy=groundY(ball.x,ball.z)+.22;
+   ball.y=gy+Math.abs(Math.sin(k.phase*1.7))*.045; /* little dribble bounce */
+   ball.vx=ball.vz=ball.vy=0;
+   if(mode==='play'&&Math.abs(ball.z-C.z)<GOAL_W/2-.12){
+    if(ball.x-C.x>HX+.18){goalScored(0);return;}
+    if(ball.x-C.x<-HX-.18){goalScored(1);return;}
+   }
+  }else{
+   ball.vy-=9.8*dt;
+   ball.x+=ball.vx*dt;ball.z+=ball.vz*dt;ball.y+=ball.vy*dt;
+   const gy=groundY(ball.x,ball.z)+.22;
+   if(ball.y<gy){
+    ball.y=gy;
+    if(ball.vy<-1.15){ball.vy=-ball.vy*.46;puff(ball.x,ball.z,2,.35);}
+    else ball.vy=0;
+    const fr=Math.max(0,1-2.15*dt);ball.vx*=fr;ball.vz*=fr;
+   }else{
+    const drag=Math.max(0,1-.12*dt);ball.vx*=drag;ball.vz*=drag;
+   }
+   /* wooden post bounces */
+   [-1,1].forEach(side=>{
+    [-GOAL_W/2,GOAL_W/2].forEach(dz=>{
+     const px=C.x+side*HX,pz=C.z+dz;
+     const dx=ball.x-px,dz2=ball.z-pz,d2=dx*dx+dz2*dz2;
+     if(d2<.09&&ball.y<groundY(px,pz)+GOAL_H){
+      const d=Math.sqrt(d2)||.01,nx=dx/d,nz=dz2/d;
+      const dot=ball.vx*nx+ball.vz*nz;
+      if(dot<0){ball.vx-=1.65*dot*nx;ball.vz-=1.65*dot*nz;puff(ball.x,ball.z,2,.3);}
+      ball.x=px+nx*.31;ball.z=pz+nz*.31;
+     }
+    });
+   });
+   /* goal? crosses a goal line inside the wooden posts, under the bar */
+   if(mode==='play'){
+    const relX=ball.x-C.x,relZ=Math.abs(ball.z-C.z);
+    if(relZ<GOAL_W/2-.12&&ball.y<groundY(ball.x,ball.z)+GOAL_H){
+     if(relX>HX+.18){goalScored(0);return;}
+     if(relX<-HX-.18){goalScored(1);return;}
+    }
+    /* out of play: soft mud boundary keeps the game flowing — ball
+       is nudged back in instead of rolling to the road/forest */
+    if(Math.abs(relX)>HX+1.15){ball.x=C.x+Math.sign(relX)*(HX+1.15);ball.vx*=-.42;}
+    if(Math.abs(ball.z-C.z)>HZ+.85){
+     ball.z=C.z+Math.sign(ball.z-C.z)*(HZ+.85);ball.vz*=-.42;
+    }
+   }
+  }
+  ballMesh.position.set(ball.x,ball.y,ball.z);
+  const sp=Math.hypot(ball.vx,ball.vz);
+  if(sp>.05||ball.owner){
+   ball.spin+=dt*(ball.owner?5.5:sp*3.4);
+   ballMesh.rotation.set(ball.spin*.72,ball.spin*.31,ball.spin);
+  }
+ }
+ function kidTarget(k){
+  const attackX=C.x+(k.team?-HX:HX);
+  const defendX=C.x+(k.team?HX:-HX);
+  if(mode==='celebrate')return {x:k.x,z:k.z,speed:0};
+  if(ball.owner===k){
+   /* dribble toward goal, weaving a little */
+   return {x:attackX,z:C.z+Math.sin(k.phase*.55)*2.1,speed:k.speed*.94};
+  }
+  if(ball.owner&&ball.owner.team===k.team){
+   if(k.role===0)return {x:defendX+(k.team?-1.15:1.15),
+    z:C.z+clamp((ball.z-C.z)*.35,-1.7,1.7),speed:k.speed*.8};
+   /* support run ahead / wide */
+   const dir=k.team?-1:1;
+   return {x:clamp(ball.x+dir*(3.2+k.role*1.6),C.x-HX+1,C.x+HX-1),
+    z:C.z+(k.role===1?-4.4:4.4),speed:k.speed*.92};
+  }
+  /* defending or loose ball: nearest chases, keeper guards, other covers */
+  let nearest=null,nd=1e9;
+  for(const o of footballKids){
+   if(o.team!==k.team||o.role===0||o.fallT>0)continue;
+   const d=Math.hypot(o.x-ball.x,o.z-ball.z);
+   if(d<nd){nd=d;nearest=o;}
+  }
+  if(k.role===0){
+   const gx=defendX+(k.team?-1.05:1.05);
+   return {x:gx,z:C.z+clamp((ball.z-C.z)*.55,-1.85,1.85),speed:k.speed*.95};
+  }
+  if(k===nearest)return {x:ball.x,z:ball.z,speed:k.speed*1.08};
+  return {x:(ball.x+defendX)/2,z:C.z+(k.role===1?-3.4:3.4),speed:k.speed*.86};
+ }
+ function updateKids(dt,t){
+  /* alternate update order so neither team gets a last-move tackle edge */
+  const reverse=(fbFrame++%2)===1;
+  for(let ki=0;ki<footballKids.length;ki++){
+   const k=footballKids[reverse?footballKids.length-1-ki:ki];
+   k.fallCd-=dt;k.decideT-=dt;
+   const wasFallen=k.fallT>0;
+   if(k.fallT>0)k.fallT-=dt;
+   if(k.celebrateT>0)k.celebrateT-=dt;
+   const tgt=kidTarget(k);
+   let tx=tgt.x,tz=tgt.z;
+   /* separation + avoid running through the hero */
+   for(const o of footballKids){
+    if(o===k)continue;
+    const dx=k.x-o.x,dz=k.z-o.z,d2=dx*dx+dz*dz;
+    if(d2<.72&&d2>.0001){const d=Math.sqrt(d2);tx+=dx/d*.65;tz+=dz/d*.65;}
+   }
+   try{
+    const dx=k.x-P.x,dz=k.z-P.z,d2=dx*dx+dz*dz;
+    if(d2<3.2&&d2>.0001){const d=Math.sqrt(d2);tx+=dx/d*1.5;tz+=dz/d*1.5;}
+   }catch(e){}
+   tx=C.x+clampPitch(tx-C.x,HX,.55);tz=C.z+clampPitch(tz-C.z,HZ,.55);
+   const dx=tx-k.x,dz=tz-k.z,dist=Math.hypot(dx,dz);
+   k.moving=false;
+   if(k.fallT<=0&&dist>.22&&tgt.speed>0){
+    const desired=Math.atan2(dx,dz);
+    k.heading=angleLerp(k.heading,desired,dt*5.2);
+    const step=Math.min(dist,tgt.speed*dt);
+    k.x+=Math.sin(k.heading)*step;
+    k.z+=Math.cos(k.heading)*step;
+    k.x=C.x+clampPitch(k.x-C.x,HX,.45);
+    k.z=C.z+clampPitch(k.z-C.z,HZ,.45);
+    k.phase+=dt*9.2;k.moving=true;
+    /* occasional mud slip while running hard / turning */
+    if(k.fallCd<=0&&tgt.speed>2.45&&Math.random()<dt*.008){
+     k.fallT=1.55;k.fallCd=18+Math.random()*17;
+     if(ball.owner===k){ball.owner=null;ball.vx=Math.sin(k.heading)*1.5;
+      ball.vz=Math.cos(k.heading)*1.5;ball.vy=.7;}
+     puff(k.x,k.z,8,1.15);
+     showShout(6,k);
+    }
+   }
+   /* gain / trap the ball */
+   if(mode==='play'&&k.fallT<=0&&ball.owner!==k){
+    const bd=Math.hypot(k.x-ball.x,k.z-ball.z);
+    const bs=Math.hypot(ball.vx,ball.vz);
+    if(bd<(k.role===0?.8:.58)&&!(k===ball.lastKicker&&ball.touchCd>0)&&(!ball.owner||ball.owner.team!==k.team)){
+     if(ball.owner){
+      /* tackle: poke it loose, sometimes win it cleanly */
+      if(Math.random()<.42){ball.owner=k;ball.lastTeam=k.team;k.decideT=1.1;
+       puff(ball.x,ball.z,4,.7);}
+      else{ball.owner=null;ball.vx=(Math.random()-.5)*4.4;
+       ball.vz=(Math.random()-.5)*4.4;ball.vy=1.1;puff(ball.x,ball.z,5,.8);}
+     }else if(bs<6.4||k.role===0){
+      ball.owner=k;ball.lastTeam=k.team;k.decideT=.9+Math.random()*.8;
+      if(bs>3.4)puff(ball.x,ball.z,3,.5);
+     }else{
+      /* fast shot deflects off the kid */
+      ball.vx*=-.32;ball.vz*=-.32;ball.vy=Math.max(ball.vy,1.4);
+      puff(ball.x,ball.z,4,.6);
+     }
+    }
+   }
+   /* owner decisions: pass, shoot, or keep dribbling */
+   if(mode==='play'&&ball.owner===k&&k.fallT<=0&&k.decideT<=0){
+    const goalX=C.x+(k.team?-HX:HX);
+    const distGoal=Math.hypot(goalX-k.x,C.z-k.z);
+    let pressure=1e9;
+    for(const o of footballKids)if(o.team!==k.team)
+     pressure=Math.min(pressure,Math.hypot(o.x-k.x,o.z-k.z));
+    if(distGoal<9&&Math.abs(k.z-C.z)<5.2&&Math.random()<.8){
+     const aimZ=C.z+(Math.random()<.5?-1.45:1.45);
+     kickBall(k,goalX+(k.team?-1:1),aimZ,8.6+Math.random()*1.7,1.55+Math.random()*.8);
+     if(Math.random()<.65)showShout(1,k);
+    }else if(pressure<2.5||Math.random()<.62){
+     const mates=footballKids.filter(o=>o.team===k.team&&o!==k&&o.role!==0&&o.fallT<=0);
+     if(mates.length){
+      const mate=mates[Math.floor(Math.random()*mates.length)];
+      const dir=k.team?-1:1;
+      kickBall(k,mate.x+dir*1.1,mate.z,5.2+Math.random()*1.3,.75);
+      if(Math.random()<.5)showShout(0,mate);
+     }else k.decideT=.8;
+    }else k.decideT=1.5+Math.random();
+   }
+   /* place + animate */
+   const gy=groundY(k.x,k.z);
+   let jump=0;
+   if(k.celebrateT>0)jump=Math.abs(Math.sin(t*7+k.phase))*.34;
+   k.mesh.position.set(k.x,gy+jump,k.z);
+   k.mesh.rotation.y=k.heading;
+   if(k.fallT>0){
+    /* slip: sit/fall in the mud, then get up laughing */
+    const f=k.fallT>1.05?(1.55-k.fallT)/.5:(k.fallT<.45?k.fallT/.45:1);
+    k.mesh.rotation.x=-1.18*clamp(f,0,1);
+    k.mesh.position.y=gy+.08*clamp(f,0,1);
+    animateHumanoid(k.mesh,k.phase+t*2,0,{headYaw:Math.sin(t*6+k.phase)*.3});
+    const u=k.mesh.userData;
+    u.armL.sh.rotation.x=-2.5;u.armR.sh.rotation.x=-2.2;
+    u.legL.hip.rotation.x=-.5;u.legR.hip.rotation.x=.35;
+   }else{
+    k.mesh.rotation.x=0;
+    if(k.celebrateT>0){
+     animateHumanoid(k.mesh,k.phase+t*3,0,{headYaw:Math.sin(t*5+k.phase)*.35});
+     const u=k.mesh.userData;
+     u.armL.sh.rotation.x=-2.95;u.armR.sh.rotation.x=-2.95;
+     u.armL.el.rotation.x=-.15;u.armR.el.rotation.x=-.15;
+    }else if(k.moving){
+     animateHumanoid(k.mesh,k.phase,.92,{lean:.12,
+      headYaw:clamp(Math.atan2(ball.x-k.x,ball.z-k.z)-k.heading,-.7,.7)});
+    }else{
+     animateHumanoid(k.mesh,k.phase+t*.4,0,{headYaw:Math.sin(t*1.2+k.phase)*.45});
+    }
+   }
+   void wasFallen;
+  }
+ }
+ function updateDust(dt){
+  for(const d of dust){
+   if(!d.sp.visible)continue;
+   d.t+=dt;
+   if(d.t>=d.life){d.sp.visible=false;d.sp.material.opacity=0;continue;}
+   d.x+=d.vx*dt;d.z+=d.vz*dt;d.y+=d.vy*dt;d.vy*=.96;
+   const f=d.t/d.life,s=.45+f*1.15;
+   d.sp.position.set(d.x,d.y,d.z);
+   d.sp.scale.set(s,s*.72,1);
+   d.sp.material.opacity=.5*(1-f);
+  }
+ }
+ resetKickoff(0);
+ window.__football={
+  x:C.x,z:C.z,score:score,
+  state:()=>({mode:mode,score:score.slice(),goals:goalCount,lastGoalTeam:lastGoalTeam,
+   ball:{x:ball.x,z:ball.z,y:ball.y,vx:ball.vx,vz:ball.vz,
+    owner:ball.owner?footballKids.indexOf(ball.owner):-1},
+   kids:footballKids.map(k=>({team:k.team,role:k.role,x:k.x,z:k.z,
+    visible:k.mesh.visible,fallT:k.fallT,moving:k.moving})),
+   shout:shoutIdx,roadDistCentre:distToRoad(C.x,C.z),
+   roadDistNearestEdge:Math.min(
+    distToRoad(C.x-HX,C.z-HZ),distToRoad(C.x-HX,C.z),distToRoad(C.x-HX,C.z+HZ),
+    distToRoad(C.x,C.z-HZ),distToRoad(C.x,C.z+HZ),
+    distToRoad(C.x+HX,C.z-HZ),distToRoad(C.x+HX,C.z),distToRoad(C.x+HX,C.z+HZ))}),
+  forceShot:team=>{
+   const k=footballKids[team?4:1];
+   ball.owner=k;k.x=C.x+(team?-6.5:6.5);k.z=C.z;
+   k.heading=team?-Math.PI/2:Math.PI/2;
+   ball.x=k.x+Math.sin(k.heading)*.52;ball.z=k.z;
+   kickBall(k,C.x+(team?-HX-1:HX+1),C.z+1.72,10.1,1.35);
+  },
+  forceFall:i=>{const k=footballKids[i||1];k.fallT=1.55;k.fallCd=20;
+   puff(k.x,k.z,8,1.15);showShout(6,k);}
+ };
+ window.__updateFootball=function(dt,t){
+  let night=false;try{night=isNight();}catch(e){}
+  if(night){
+   if(!_footballNight){_footballNight=true;showShout(-1,null);
+    footballKids.forEach(k=>k.mesh.visible=false);
+    ballMesh.visible=false;dust.forEach(d=>d.sp.visible=false);}
+   return;
+  }
+  if(_footballNight){_footballNight=false;resetKickoff(0);}
+  let distP=0,low=false;
+  try{distP=Math.hypot(P.x-C.x,P.z-C.z);low=G.quality==='low';}catch(e){}
+  const visDist=low?78:108;
+  const visible=distP<visDist;
+  footballKids.forEach(k=>k.mesh.visible=visible);
+  ballMesh.visible=visible;
+  /* far away: simulate in 4 Hz steps, no per-frame animation cost */
+  let step=dt;
+  if(distP>visDist){farT+=dt;if(farT<.25){updateDust(dt);return;}
+   step=Math.min(farT,.34);farT=0;}
+  if(mode==='celebrate'){
+   modeT-=step;
+   updateBall(step);updateKids(step,t);
+   if(modeT<=0)resetKickoff(lastGoalTeam===0?1:0);
+  }else{
+   updateKids(step,t);
+   updateBall(step);
+  }
+  /* occasional Malayalam shouts, only when the hero can see them */
+  shoutNext-=step;
+  if(shoutT>0){
+   shoutT-=step;
+   if(shoutT<=0)showShout(-1,null);
+  }else if(shoutNext<=0&&distP<58&&mode==='play'){
+   shoutNext=7+Math.random()*6;
+   const kid=footballKids[Math.floor(Math.random()*footballKids.length)];
+   const idx=[0,1,3,4,5,7][Math.floor(Math.random()*6)];
+   showShout(idx,kid);
+  }
+  if(shoutKid&&shoutIdx>=0){
+   const sp=shoutSprites[shoutIdx];
+   sp.visible=visible;
+   sp.position.set(shoutKid.x,groundY(shoutKid.x,shoutKid.z)+2.05,shoutKid.z);
+  }
+  updateDust(dt);
+ };
+ window.__updateFootball(0,0);
+})();
+
 /* ===== v2.0 downloaded-file textures (ambientCG CC0) =====
    Photo PBR maps replace the code-painted ones in place: mutating
    TEX.*.image updates every material sharing the texture. Decoded
@@ -3415,7 +3951,7 @@ trafficCars.forEach(placeTrafficCar);
  placeModel('power-pole',-70,38,0.3,4.2,{circle:0.35});
  placeModel('highway-sign',29,-103.5,2.9,2.4,{circle:0.4});
  placeModel('road-sign',50,-102,2.75,2.4,{circle:0.3});
- placeModel('bench',42.85,-107.16,3.1,2.4,{circle:0.6}); // v2.1.6: was in the road (1.96m from centreline), now 5.5m shoulder
+ placeModel('bench',42.85,-107.16,3.1,2.4,{circle:0.6}); // v2.1.7: was in the road (1.96m from centreline), now 5.5m shoulder
  placeModel('barrier',24,-116.5,0.4,3.0,{seg:[22.6,-116.5,25.4,-116.5]});
  placeModel('guard-rail',30,-109.6,0,3.2,{seg:[28.4,-109.6,31.6,-109.6]});
  // abandoned village: gravestones, iron fence, the ghost
@@ -3454,7 +3990,7 @@ trafficCars.forEach(placeTrafficCar);
 /* NPCs become downloaded Quaternius characters (idle loop), code
    humanoid stays as instant fallback until the model parses. */
 (function upgradeNPCs(){
- const map={'Sabith — Tea Shop Owner':'npc-sabith','Old Mariamma':'npc-mariamma',
+ const map={'Sabith — Tea Shop Owner':'npc-sabith','Abbas Kai':'npc-bilal',
             'guard razinesh kumar':'npc-suresh','Farmer Bilal':'npc-bilal'};
  npcs.forEach(n=>{
   const name=map[n.name];if(!name)return;
@@ -4223,8 +4759,8 @@ function talkNPC(n){
    '“Rule of this village: after dark, if someone calls your name from the trees — it is not someone.”']);
   return;
  }
- if(n.name.indexOf('Mariamma')===0){
-  showDialogue('Old Mariamma',['“My grandmother saw the Guardian once. Horns like a temple bull. Eyes like lamps.”',
+ if(n.name==='Abbas Kai'){
+  showDialogue('Abbas Kai',['“My grandmother saw the Guardian once. Horns like a temple bull. Eyes like lamps.”',
    '“It does not hunt the village, child. It guards the circle. The others… the others hunt.”']);
   return;
  }
@@ -4976,6 +5512,8 @@ function updateWorld(dt){
  if(window.__updateSchoolKids)window.__updateSchoolKids(dt,t);
  // Little cars on the roads only (v2.1.3)
  updateTrafficCars(dt);
+ // Kids' mud football, daytime only (v2.1.7)
+ if(window.__updateFootball)window.__updateFootball(dt,t);
  // cursed object + flames + smoke + waterfall
  if(cursedObj.visible){cursedObj.rotation.y+=dt*0.8;cursedObj.position.y=1.55+Math.sin(t*2)*0.09;}
  curseLight.intensity=(G.flags.placed?17:11)+Math.sin(t*6.3)*2.6;
