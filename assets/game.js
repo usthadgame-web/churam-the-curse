@@ -2428,14 +2428,14 @@ function addNPC(name,x,z,rot,opts,lines){
  const npc={name:name,mesh:mesh,x:x,z:z,rot:rot,lines:lines,phase:rand()*6};
  npcs.push(npc);return npc;
 }
-addNPC('Sabith — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
+addNPC('lolappan — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xd8cfb8,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x7d5a34,roughness:.9}),beard:true,bareLegs:true,sandal:true,sleeveSkin:true,mundu:true},
  null);
 addNPC('Abbas Kai',-84,40.5,1.2,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x3f6b62,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.9}),beard:true,bareLegs:true,sandal:true,sleeveSkin:true,mundu:true},null);
-addNPC('guard razinesh kumar',-40.9,24.5,2.9,
+addNPC('Pappu',-40.9,24.5,2.9,
  {top:new THREE.MeshStandardMaterial({color:0x4a5d3a,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x3d4a32,roughness:.9}),cap:0x4a5d3a,beard:true},null);
-addNPC('Farmer Bilal',70,99,-0.8,
+addNPC('Farmer Kuriyakos',70,99,-0.8,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x9c4a32,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.9}),bareLegs:true,sandal:true,sleeveSkin:true,mundu:true,moustache:true},null);
 
 /* ===== v2.1.2 living NPCs (small update on smooth v2.1.1 base) =====
@@ -2569,7 +2569,7 @@ setNPCRoute(npcs[1],'villager',[
 setNPCRoute(npcs[2],'guard',[
  [-40.9,24.5,'patrol',2.4],[-41.1,30.2,'patrol',2.2],[-40.4,36,'patrol',2.4],
  [-39.2,39.5,'patrol',2.6],[-40.4,36,'patrol',1.2],[-41.1,30.2,'patrol',1.2]],1.25,'knife');
-/* guard razinesh kumar night torch: emissive bulb + cheap beam cone.
+/* Pappu night torch: emissive bulb + cheap beam cone.
    No dynamic light, so no shader recompile spike at nightfall. */
 (function guardTorch(){
  const n=npcs[2],g=new THREE.Group();g.name='guardTorch';
@@ -2585,47 +2585,47 @@ setNPCRoute(npcs[2],'guard',[
 setNPCRoute(npcs[3],'farmer',[
  [70,99,'hoe',5],[75.5,105.5,'plant',4.5],[64,108,'water',4.5],
  [57.5,100.5,'hoe',5],[65,95.5,'carry',2.5]],1.0,'hoe');
-[['Sabith',0],['Abbas Kai',1],['guard razinesh kumar',2],['Farmer Bilal',3]].forEach(pair=>{
+[['lolappan',0],['Abbas Kai',1],['Pappu',2],['Farmer Kuriyakos',3]].forEach(pair=>{
  npcs[pair[1]].nameLabel=makeNameLabel(pair[0]);
  npcs[pair[1]].mesh.add(npcs[pair[1]].nameLabel);});
 /* Ambient villagers: exactly 12 named NPCs — 4 road, 4 farming, 4 selling. */
-addAmbientNPC('Adi Annan','road',-41,35,2.4,
+addAmbientNPC('Yesu Das','road',-41,35,2.4,
  {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
  [[-41,35,'walk',1],[-33,6,'chat',2.5],[-41,35,'walk',1],[-29.5,59,'chat',2.5]],1.3,'basket');
-addAmbientNPC('Anas bai','road',-63,31,-1.2,
+addAmbientNPC('Abdulla kutty','road',-63,31,-1.2,
  {top:NPC_MAT.shirtD,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
  [[-63,31,'walk',1],[-74,35,'chat',2.5],[-82,45,'walk',1],[-74,35,'chat',2]],1.15,'basket');
-addAmbientNPC('Sinanpli','road',5,126,.4,
+addAmbientNPC('At sahib','road',5,126,.4,
  {top:NPC_MAT.shirtE,bottom:NPC_MAT.dark,beard:true},
  [[5,126,'walk',1],[-9,90,'walk',1],[-29.5,59,'chat',2.5],[-9,90,'walk',1]],1.4,null);
-addAmbientNPC('Kannappi shafi','farmer',82,96,1,
+addAmbientNPC('Chotu bhai','farmer',82,96,1,
  {top:NPC_MAT.shirtC,mundu:true,bareLegs:true,sleeveSkin:true},
  [[82,96,'hoe',5],[88,103,'plant',4.5],[80,110,'hoe',5],[74,101,'carry',2.5]],.95,'hoe');
-addAmbientNPC('Sukumaran rafi','farmer',46,104,-.6,
+addAmbientNPC('Bada bai','farmer',46,104,-.6,
  {top:NPC_MAT.shirtD,mundu:true,bareLegs:true,sleeveSkin:true},
  [[46,104,'plant',5],[52,110,'water',4.5],[44,116,'plant',5],[39,107,'carry',2.5]],.9,'basket');
-addAmbientNPC('Annan hidash','farmer',96,122,2,
+addAmbientNPC('Pori mani','farmer',96,122,2,
  {top:NPC_MAT.shirtB,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
  [[96,122,'water',4.5],[90,114,'hoe',5],[98,108,'plant',4.5],[103,117,'carry',2.5]],1.0,'water');
-addAmbientNPC('Ziyad sp','seller',-65,34,.8,
+addAmbientNPC('Meenoli','seller',-65,34,.8,
  {top:NPC_MAT.shirtB,mundu:true,bareLegs:true,sleeveSkin:true},
  [[-65,34,'serve',3.5],[-61.5,37.5,'serve',3],[-64,40.5,'serve',3.5],[-67.5,37,'walk',1.2]],1.05,'basket');
-addAmbientNPC('Razinseh kumar','seller',-76,50,2.2,
+addAmbientNPC('Chutti','seller',-76,50,2.2,
  {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
  [[-76,50,'serve',3.5],[-72,46,'serve',3],[-74.5,42.5,'walk',1.2],[-78,46,'serve',3]],1.0,'tray');
-addAmbientNPC('Fadhil chakochan','seller',61,91,-.4,
+addAmbientNPC('Mitti','seller',61,91,-.4,
  {top:NPC_MAT.shirtE,mundu:true,bareLegs:true,sleeveSkin:true},
  [[61,91,'serve',3.5],[66,88,'serve',3],[70,92,'walk',1.2],[64,95,'serve',3]],1.05,'basket');
-addAmbientNPC('Anfase','road',30,140,-.8,
+addAmbientNPC('Wakikuttan','road',30,140,-.8,
  {top:NPC_MAT.shirtC,bottom:NPC_MAT.dark,beard:true},
  [[30,140,'walk',1],[45,124,'chat',2.5],[57,111,'walk',1],[45,124,'chat',2]],1.3,'basket');
-addAmbientNPC('Nafi mon','farmer',34,92,.7,
+addAmbientNPC('Annan natholi','farmer',34,92,.7,
  {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
  [[34,92,'hoe',5],[40,99,'plant',4.5],[31,106,'water',4.5],[26,97,'carry',2.5]],.95,'hoe');
 addAmbientNPC('choriyan nadim','road',-18,72,-.6,
  {top:NPC_MAT.shirtB,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
  [[-18,72,'walk',1],[-29.5,59,'chat',2.5],[-38,44,'walk',1],[-29.5,59,'chat',2]],1.25,'basket');
-addAmbientNPC('Sinnu tk','seller',-52,52,1.6,
+addAmbientNPC('Siri','seller',-52,52,1.6,
  {top:NPC_MAT.shirtC,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
  [[-52,52,'serve',3.5],[-56,47,'serve',3],[-60,51,'walk',1.2],[-55,55,'serve',3]],1.05,'basket');
 function npcPlayAction(n,name){
@@ -2691,7 +2691,7 @@ function updateLivingNPCs(dt,t){
  let night=false;try{night=isNight();}catch(e){}
  if(night&&!_npcNight){_npcNight=true;
   for(const n of npcs){
-   if(n.name==='guard razinesh kumar')continue; // he alone patrols at night
+   if(n.name==='Pappu')continue; // he alone patrols at night
    if(n.home){n.x=n.home.x;n.z=n.home.z;}n.wp=0;n.wait=0;n.talkHold=false;n.moving=false;
    n.mesh.visible=false;
   }
@@ -2704,7 +2704,7 @@ function updateLivingNPCs(dt,t){
  const cullCheck=_npcCullT<=0;if(cullCheck)_npcCullT=.25;
  for(let i=0;i<npcs.length;i++){
   const n=npcs[i];if(!n.route)continue;
-  if(night&&n.name!=='guard razinesh kumar'){n.mesh.visible=false;continue;}
+  if(night&&n.name!=='Pappu'){n.mesh.visible=false;continue;}
   const dxP=P.x-n.x,dzP=P.z-n.z,distP=Math.hypot(dxP,dzP);
   if(cullCheck){
    const low=(typeof G!=='undefined'&&G.quality==='low');
@@ -3990,8 +3990,8 @@ let _footballNight=false;
 /* NPCs become downloaded Quaternius characters (idle loop), code
    humanoid stays as instant fallback until the model parses. */
 (function upgradeNPCs(){
- const map={'Sabith — Tea Shop Owner':'npc-sabith','Abbas Kai':'npc-bilal',
-            'guard razinesh kumar':'npc-suresh','Farmer Bilal':'npc-bilal'};
+ const map={'lolappan — Tea Shop Owner':'npc-lolappan','Abbas Kai':'npc-kuriyakos',
+            'Pappu':'npc-pappu','Farmer Kuriyakos':'npc-kuriyakos'};
  npcs.forEach(n=>{
   const name=map[n.name];if(!name)return;
   loadModelFull(name,gltf=>{
@@ -4574,7 +4574,7 @@ const MISSIONS=[
  {title:'4 · The First Night',text:()=>'Collect wood for shelter walls ('+Math.min(P.inv.wood,5)+'/5). Glowing rings mark supplies.',target:()=>nearestPickupTarget('wood')||LOC.shelter},
  {title:'4 · The First Night',text:()=>'Build the shelter — stand at the frame and press USE.',target:()=>LOC.shelter},
  {title:'4 · The First Night',text:()=>'Rest at your shelter. Survive whatever knocks.',target:()=>LOC.shelter},
- {title:'5 · The Abandoned Village',text:()=>'Ask Sabith at the tea shop about the curse. Follow the road west.',target:()=>LOC.tea},
+ {title:'5 · The Abandoned Village',text:()=>'Ask lolappan at the tea shop about the curse. Follow the road west.',target:()=>LOC.tea},
  {title:'6 · The Old Records',text:()=>'Search the abandoned village for the missing diary.',target:()=>({x:LOC.oldVillage.x+3.2,z:LOC.oldVillage.z+3.6})},
  {title:'7 · The Hidden Cave',text:()=>'Find the carved record inside the hidden cave, east in the deep forest.',target:()=>LOC.cave},
  {title:'8 · The Ritual',text:()=>'Return the cursed object to the ritual altar.',target:()=>LOC.ritual},
@@ -4641,7 +4641,7 @@ function nearestInteract(){
  function add(x,z,r,label,fn){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn});}
  for(const p of pickups){if(p.taken)continue;
   add(p.x,p.z,3.1,'Collect '+ITEMS[p.type].name+(p.amount>1?' ×'+p.amount:''),()=>collectPickup(p));}
- for(const n of npcs){if(isNight()&&n.name!=='guard razinesh kumar')continue;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n));}
+ for(const n of npcs){if(isNight()&&n.name!=='Pappu')continue;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n));}
  if(G.mission===1&&!G.flags.hasObject)add(LOC.ritual.x,LOC.ritual.z,4,'Take the cursed object',takeCursedObject);
  if(G.mission===10)add(LOC.ritual.x,LOC.ritual.z,4.2,'Place the object on the altar',placeObject);
  add(LOC.shelter.x,LOC.shelter.z,4.6,shelterInteractLabel(),shelterInteract);
@@ -4747,15 +4747,15 @@ function firstNightEvent(){
 function talkNPC(n){
  n.talkHold=true;
  const m=G.mission;
- if(n.name.indexOf('Sabith')===0){
+ if(n.name.indexOf('lolappan')===0){
   if(m===7){
-   showDialogue('Sabith — Tea Shop Owner',['“You came down the Churam road? At night?? Sit. Drink. Your hands are shaking.”',
+   showDialogue('lolappan — Tea Shop Owner',['“You came down the Churam road? At night?? Sit. Drink. Your hands are shaking.”',
     '“Listen… people here do not say her name after dark. Long ago a ritual was done in the stone circle. They buried the idol to keep the curse asleep.”',
     '“An old diary in the abandoned village — north-west of here — tells the rest. Take food. And whatever you picked up in that forest… do not keep it.”'],
-    ()=>{P.inv.food+=2;P.inv.water+=2;toast('+2 Food · +2 Water','Sabith refuses payment.');setMission(8);});
+    ()=>{P.inv.food+=2;P.inv.water+=2;toast('+2 Food · +2 Water','lolappan refuses payment.');setMission(8);});
    return;
   }
-  showDialogue('Sabith — Tea Shop Owner',[m<7?'“Churam road is closed, friend. Landslide, they say. Strange, no rain…”':'“You are still alive. Good. Tea?”',
+  showDialogue('lolappan — Tea Shop Owner',[m<7?'“Churam road is closed, friend. Landslide, they say. Strange, no rain…”':'“You are still alive. Good. Tea?”',
    '“Rule of this village: after dark, if someone calls your name from the trees — it is not someone.”']);
   return;
  }
@@ -4764,20 +4764,20 @@ function talkNPC(n){
    '“It does not hunt the village, child. It guards the circle. The others… the others hunt.”']);
   return;
  }
- if(n.name==='guard razinesh kumar'){
+ if(n.name==='Pappu'){
   if(isNight()){
-   showDialogue('guard razinesh kumar',['“Everyone else is inside. Good. The forest is honest only at night — people are not.”',
+   showDialogue('Pappu',['“Everyone else is inside. Good. The forest is honest only at night — people are not.”',
     '“I protect these trees, so the trees warn me. Three people missing this month, and the department still says ‘wild animals’.”',
     '“The curse is not hunting the village, friend. Something woke it, and it is looking for what was taken. Think about the future before you run. Crouch, stay dark, and do not answer if the trees call your name.”']);
   }else{
-   showDialogue('guard razinesh kumar',['“I am guard razinesh kumar. These trees are my family — cut one, and the whole churam feels it.”',
+   showDialogue('Pappu',['“I am Pappu, the guard here. These trees are my family — cut one, and the whole churam feels it.”',
     '“Three people missing this month. Department says ‘wild animals’. I know many truths about this forest, but some truths only come out at night.”',
     '“Protect nature today, and nature protects our tomorrow. Remember that.”']);
   }
   return;
  }
- if(n.name.indexOf('Bilal')>=0){
-  showDialogue('Farmer Bilal',['“Coconut, banana, paddy — Malappuram side is peaceful. Mostly.”',
+ if(n.name.indexOf('Kuriyakos')>=0){
+  showDialogue('Farmer Kuriyakos',['“Coconut, banana, paddy — Malappuram side is peaceful. Mostly.”',
    '“Mostly. Last week something stood in my field all night. It never moved. In the morning, only footprints. Backwards.”']);
   return;
  }
