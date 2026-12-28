@@ -108,7 +108,7 @@ const LOC={
  fields:{x:72,z:104,name:'Malappuram Fields',icon:'🌴'},
  school:{x:-58,z:58,name:'Village School',icon:'🏫'},
  academy:{x:-30,z:37,name:'darul hidaya Islamic academy',icon:'🏫'},
- busStop:{x:-44,z:30,name:'Bus Stop',icon:'🚌'}
+ busStop:{x:-39.3,z:30.2,name:'Bus Stop',icon:'🚌'}
 };
 const roadPts=[[6,168],[0,128],[-14,92],[-34,62],[-46,34],[-38,4],[-14,-18],[14,-34],[40,-52],[30,-78],[58,-96],[46,-112]]
  .map(p=>new THREE.Vector3(p[0],0,p[1]));
@@ -167,7 +167,7 @@ function terrainH(x,z){
  h+=smoothstep(120,168,edge)*26;                       // mountain rim
  h+=smoothstep(-40,-150,z)*7;                          // Wayanad rises north
  h+=smoothstep(60,150,-x)*2.5;
- const flatSpots=[[LOC.village,42,1.2],[LOC.academy,19,2.85],[LOC.tea,26,1.4],[LOC.fields,58,0.4],[LOC.shelter,20,2.6],[LOC.ritual,18,3.4],[LOC.oldVillage,26,2.0],[LOC.cave,18,3.0],[LOC.waterfall,22,2.2]];
+ const flatSpots=[[LOC.village,42,1.2],[LOC.academy,19,2.85],[LOC.busStop,10,2.55],[LOC.tea,26,1.4],[LOC.fields,58,0.4],[LOC.shelter,20,2.6],[LOC.ritual,18,3.4],[LOC.oldVillage,26,2.0],[LOC.cave,18,3.0],[LOC.waterfall,22,2.2]];
  for(const s of flatSpots){const d=Math.hypot(x-s[0].x,z-s[0].z);const t=smoothstep(s[1],s[1]*0.35,d);h=lerp(h,s[2],t*0.92);}
  const rd=distToRoad(x,z);
  if(rd<11){const t=smoothstep(11,3.5,rd);const rh=2.2+Math.sin(z*0.02)*1.4+smoothstep(-40,-150,z)*5;h=lerp(h,rh,t*0.9);}
@@ -1435,15 +1435,35 @@ makeHouse(-118,-20,0.1,{wall:M.wallGrey,roof:M.roofDark,abandoned:true,w:5.5,d:5
  const kettle=cyl(0.16,0.2,0.34,M.metal,-3.4,1.05,4.4,g);kettle.castShadow=true;
  makeLamp(LOC.tea.x+6,LOC.tea.z+6,true);
 })();
-/* bus stop */
+/* bus stop — v2.1.6: moved OFF the road. It used to sit at (-44,30),
+   only 2.06m from the centreline = inside the east lane (asphalt half
+   width 3.4m). Now on the east shoulder by the academy: centre 6.76m
+   from the centreline, nearest roof corner 5.78m, so the whole shelter
+   clears both lanes with a waiting strip in front. Front (+z local,
+   sign + open side) faces west onto the road, bench/posts at the back. */
 (function busStop(){
- const g=new THREE.Group();g.position.set(LOC.busStop.x,groundY(LOC.busStop.x,LOC.busStop.z),LOC.busStop.z);g.rotation.y=2.5;
- box(4.4,0.14,1.9,M.roofDark,0,2.6,0,g);
+ const bx=LOC.busStop.x,bz=LOC.busStop.z,rotY=-1.61;
+ const g=new THREE.Group();g.position.set(bx,groundY(bx,bz),bz);g.rotation.y=rotY;
+ box(4.9,0.55,2.4,M.rock,0,-0.16,0,g);                   // grounded concrete pad/foundation
+ box(4.4,0.14,1.9,M.roofDark,0,2.6,0,g);                 // roof
  cyl(0.07,0.07,2.6,M.metal,-2,1.3,-0.7,g);cyl(0.07,0.07,2.6,M.metal,2,1.3,-0.7,g);
- box(3.6,0.1,0.45,M.wood,0,0.55,-0.45,g);
+ cyl(0.07,0.07,2.6,M.metal,-2,1.3,0.7,g);cyl(0.07,0.07,2.6,M.metal,2,1.3,0.7,g);
+ box(3.6,0.1,0.45,M.wood,0,0.55,-0.45,g);                // bench
+ box(0.09,0.55,0.4,M.woodDark,-1.5,0.27,-0.45,g);
+ box(0.09,0.55,0.4,M.woodDark,1.5,0.27,-0.45,g);
+ box(4.4,0.5,0.08,M.roofDark,0,2.28,-0.82,g);            // back board under roof
  const signTex=canvasTex(256,96,(c,w,h)=>{c.fillStyle='#1d4e6b';c.fillRect(0,0,w,h);c.fillStyle='#fff';c.textAlign='center';c.font='bold 40px sans-serif';c.fillText('BUS STOP',w/2,60);});
  const s=new THREE.Mesh(new THREE.PlaneGeometry(2.2,0.8),new THREE.MeshStandardMaterial({map:signTex,side:THREE.DoubleSide}));
- s.position.set(0,2.05,0.3);g.add(s);scene.add(g);
+ s.position.set(0,2.05,0.55);g.add(s);scene.add(g);
+ registerCull(g,bx,bz,150);
+ /* collider along the bench/back + front posts: hero can step under the
+    roof from the road side but cannot walk through bench or posts */
+ const cosR=Math.cos(rotY),sinR=Math.sin(rotY);
+ const lw=(lx,lz)=>({x:bx+lx*cosR+lz*sinR,z:bz-lx*sinR+lz*cosR});
+ const ba=lw(-2.1,-0.55),bb=lw(2.1,-0.55);
+ addSegCollider(ba.x,ba.z,bb.x,bb.z,0.38);
+ [-2,2].forEach(lx=>{const fp=lw(lx,0.7);addCollider(fp.x,fp.z,0.22);});
+ window.__busStop={x:bx,z:bz,rotY:rotY};
 })();
 makeLamp(-84,40,true);makeLamp(-58,50,false);makeLamp(70,98,false);makeLamp(-16,-46,true);
 
@@ -2407,7 +2427,7 @@ addNPC('Sabith — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
  null);
 addNPC('Old Mariamma',-84,40.5,1.2,
  {top:new THREE.MeshStandardMaterial({map:TEX.sari,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x8e6b3a,roughness:.9}),longHair:true,bareLegs:true,sandal:true,sleeveSkin:true,skirt:true},null);
-addNPC('guard razinesh kumar',-44,27,2.9,
+addNPC('guard razinesh kumar',-40.9,24.5,2.9,
  {top:new THREE.MeshStandardMaterial({color:0x4a5d3a,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x3d4a32,roughness:.9}),cap:0x4a5d3a,beard:true},null);
 addNPC('Farmer Bilal',70,99,-0.8,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x9c4a32,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.9}),bareLegs:true,sandal:true,sleeveSkin:true,mundu:true,moustache:true},null);
@@ -2538,8 +2558,11 @@ setNPCRoute(npcs[0],'seller',[
  [LOC.tea.x+4.6,LOC.tea.z+7.6,'serve',3.0],[LOC.tea.x+1.2,LOC.tea.z+5.4,'serve',2.8]],1.05,'tray');
 setNPCRoute(npcs[1],'villager',[
  [-84,40.5,'chat',3],[-85.5,47.5,'chat',2.6],[-79.5,47,'walk',1.2],[-78.5,41.5,'chat',3]],.95,null);
+/* v2.1.6: guard patrols the east shoulder in front of the bus stop,
+   up to the academy zebra and back — never standing in a traffic lane */
 setNPCRoute(npcs[2],'guard',[
- [-44,27,'patrol',2.4],[-48.5,31.5,'patrol',2.2],[-43,36.5,'patrol',2.4],[-38.5,30,'patrol',2.2]],1.25,'knife');
+ [-40.9,24.5,'patrol',2.4],[-41.1,30.2,'patrol',2.2],[-40.4,36,'patrol',2.4],
+ [-39.2,39.5,'patrol',2.6],[-40.4,36,'patrol',1.2],[-41.1,30.2,'patrol',1.2]],1.25,'knife');
 /* guard razinesh kumar night torch: emissive bulb + cheap beam cone.
    No dynamic light, so no shader recompile spike at nightfall. */
 (function guardTorch(){
@@ -3187,71 +3210,131 @@ trafficCars.forEach(placeTrafficCar);
   schoolKids.push({mesh:mesh,x:0,z:0,phase:i*1.37,girl:def.girl,
    offT:[-.68,0,.68][i%3],offE:i<3?.48:-.48});
  });
- /* crossing loop: wait/look -> cross -> gate/yard -> back -> wait/look -> cross back */
- const W=at(-5.35,0),EE=at(5.05,0),YARD=at(10.7,1.6),YARD2=at(10.2,-2.0);
- const W2=at(-7.4,3.2),W3=at(-7.0,-3.0);
- /* v2.1.5: kids cross only every 2.5 minutes (150s between crossings).
-    Cross to school, stay inside yard ~2min, cross back, wait/wander on
-    the west side ~2min, then cross again. Full loop 300s. */
- const legs=[
-  {dur:4,from:W,to:W,mode:'lookE'},
-  {dur:9,from:W,to:EE,mode:'cross'},
-  {dur:5,from:EE,to:YARD,mode:'walk'},
-  {dur:44,from:YARD,to:YARD2,mode:'yard'},
-  {dur:44,from:YARD2,to:YARD,mode:'yard'},
-  {dur:39,from:YARD,to:YARD2,mode:'yard'},
-  {dur:5,from:YARD2,to:EE,mode:'walk'},
-  {dur:4,from:EE,to:EE,mode:'lookW'},
-  {dur:9,from:EE,to:W,mode:'cross'},
-  {dur:44,from:W,to:W2,mode:'yard'},
-  {dur:44,from:W2,to:W3,mode:'yard'},
-  {dur:49,from:W3,to:W,mode:'yard'}];
- const LOOP=legs.reduce((a,l)=>a+l.dur,0);
+ /* v2.1.6 kids loop (fixes stuck walking animation in front of school:
+    the old "yard" legs crept 3.6m over 44s with full walk animation).
+    Now, on a 300s loop with a crossing every 2.5 minutes:
+      look -> cross zebra -> gate -> school DOOR -> INSIDE (hidden)
+      -> come out of door -> look -> cross back -> SPLIT UP, each kid
+      walks to a different home area and disappears inside -> later
+      regroup from those areas back to the zebra -> wait -> repeat.
+    Walking animation only while actually translating; waiting is idle.
+    Traffic stops only for the look-tail + crossing, as before. */
+ const W=at(-5.35,0),EE=at(5.05,0),GATE=gateP,DOOR=at(12.35,0);
+ const LOOP=300,KID_SPEED=1.25;
+ function makePath(pts){
+  const cum=[0];let total=0;
+  for(let i=1;i<pts.length;i++){total+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z);cum.push(total);}
+  return {pts:pts,cum:cum,total:total};
+ }
+ function pathAt(path,dist){
+  const d=clamp(dist,0,path.total);let i=1;
+  while(i<path.cum.length-1&&path.cum[i]<d)i++;
+  const segLen=(path.cum[i]-path.cum[i-1])||1,lt=(d-path.cum[i-1])/segLen;
+  const a=path.pts[i-1],b=path.pts[i];
+  return {x:lerp(a.x,b.x,lt),z:lerp(a.z,b.z,lt),
+   heading:Math.atan2(b.x-a.x,b.z-a.z)};
+ }
+ const crossPath=makePath([W,EE]),crossBackPath=makePath([EE,W]);
+ const inPath=makePath([EE,GATE,DOOR]);
+ const outPath=makePath([DOOR,GATE,EE]);
+ /* each kid's own way home after crossing back: village, tea shop,
+    south house, old-village direction, village south, village school */
+ const kidHomes=[
+  [{x:-56,z:43},{x:-68,z:42},{x:-79,z:41.5}],
+  [{x:-56,z:38},{x:-64,z:31},{x:-67,z:28.5}],
+  [{x:-54,z:52},{x:-60,z:62},{x:-64,z:70}],
+  [{x:-57,z:36},{x:-66,z:24},{x:-73,z:13}],
+  [{x:-57,z:47},{x:-67,z:50},{x:-75,z:52}],
+  [{x:-53,z:50},{x:-56,z:55},{x:-57.5,z:57}]];
+ schoolKids.forEach((k,i)=>{
+  const start={x:W.x+T.x*k.offT+E.x*k.offE,z:W.z+T.z*k.offT+E.z*k.offE};
+  k.splitPath=makePath([start].concat(kidHomes[i]));
+  k.returnPath=makePath(kidHomes[i].slice().reverse().concat([start]));
+  k.home=kidHomes[i][kidHomes[i].length-1];
+ });
  let kidT=1.2; // start waiting at the west edge, about to look + cross
+ let kidMode='lookE';
+ function groupCentre(){
+  if(kidT<4)return {mode:'lookE',x:W.x,z:W.z,heading:Math.atan2(E.x,E.z),moving:false,group:true};
+  if(kidT<13){const p=pathAt(crossPath,(kidT-4)/9*crossPath.total);
+   return {mode:'cross',x:p.x,z:p.z,heading:p.heading,moving:true,group:true};}
+  if(kidT<19){const p=pathAt(inPath,(kidT-13)/6*inPath.total);
+   return {mode:'walkIn',x:p.x,z:p.z,heading:p.heading,moving:true,group:true};}
+  if(kidT<144)return {mode:'inside',x:DOOR.x,z:DOOR.z,heading:Math.atan2(E.x,E.z),moving:false,group:true,hidden:true};
+  if(kidT<150){const p=pathAt(outPath,(kidT-144)/6*outPath.total);
+   return {mode:'walkOut',x:p.x,z:p.z,heading:p.heading,moving:true,group:true};}
+  if(kidT<154)return {mode:'lookW',x:EE.x,z:EE.z,heading:Math.atan2(-E.x,-E.z),moving:false,group:true};
+  if(kidT<163){const p=pathAt(crossBackPath,(kidT-154)/9*crossBackPath.total);
+   return {mode:'crossBack',x:p.x,z:p.z,heading:p.heading,moving:true,group:true};}
+  if(kidT<255)return {mode:'split',group:false};
+  if(kidT<295)return {mode:'regroup',group:false};
+  return {mode:'wait',x:W.x,z:W.z,heading:Math.atan2(E.x,E.z),moving:false,group:true};
+ }
+ function kidState(k,i){
+  const g=groupCentre();
+  if(g.group)return {mode:g.mode,hidden:!!g.hidden,moving:g.moving,heading:g.heading,
+   x:g.x+T.x*k.offT+E.x*k.offE,z:g.z+T.z*k.offT+E.z*k.offE};
+  if(g.mode==='split'){
+   const startT=163+i*1.2,dist=(kidT-startT)*KID_SPEED;
+   if(dist<0)return {mode:'splitWait',x:W.x+T.x*k.offT+E.x*k.offE,z:W.z+T.z*k.offT+E.z*k.offE,
+    heading:Math.atan2(-E.x,-E.z),moving:false,hidden:false};
+   if(dist>=k.splitPath.total)return {mode:'atHome',x:k.home.x,z:k.home.z,
+    heading:0,moving:false,hidden:true};
+   const p=pathAt(k.splitPath,dist);
+   return {mode:'split',x:p.x,z:p.z,heading:p.heading,moving:true,hidden:false};
+  }
+  /* regroup: leave home in time to be back at the zebra by t=295 */
+  const startT=295-k.returnPath.total/KID_SPEED-i*0.8;
+  const dist=(kidT-startT)*KID_SPEED;
+  if(dist<0)return {mode:'atHome',x:k.home.x,z:k.home.z,heading:0,moving:false,hidden:true};
+  if(dist>=k.returnPath.total)return {mode:'wait',x:W.x+T.x*k.offT+E.x*k.offE,
+   z:W.z+T.z*k.offT+E.z*k.offE,heading:Math.atan2(E.x,E.z),moving:false,hidden:false};
+  const p=pathAt(k.returnPath,dist);
+  return {mode:'regroup',x:p.x,z:p.z,heading:p.heading,moving:true,hidden:false};
+ }
  window.__academy={x:schoolC.x,z:schoolC.z,gateX:gateP.x,gateZ:gateP.z,
   zebraX:C.x,zebraZ:C.z,ex:E.x,ez:E.z,tx:T.x,tz:T.z,rotY:rotY,
-  setTime:v=>{kidT=((v%LOOP)+LOOP)%LOOP;}};
+  setTime:v=>{kidT=((v%LOOP)+LOOP)%LOOP;},
+  kidsState:()=>({t:kidT,mode:kidMode,crossing:schoolKidsCrossing,
+   kids:schoolKids.map(k=>({mode:k.stateMode,x:k.x,z:k.z,visible:k.mesh.visible}))})};
  window.__updateSchoolKids=function(dt,t){
   let night=false;try{night=isNight();}catch(e){night=false;} // G not yet defined on first call
   if(night){ /* kids are home at night; reset to morning wait */
-   kidT=0;schoolKidsCrossing=false;
-   for(const k of schoolKids)k.mesh.visible=false;
+   kidT=0;schoolKidsCrossing=false;kidMode='night';
+   for(const k of schoolKids){k.mesh.visible=false;k.stateMode='night';}
    return;
   }
-  /* find current leg */
-  let acc=0,leg=legs[0],lt=0;
-  for(const l of legs){if(kidT<acc+l.dur){leg=l;lt=(kidT-acc)/l.dur;break;}acc+=l.dur;}
-  const ease=lt; // steady little steps, no rushing
-  const cx=lerp(leg.from.x,leg.to.x,ease),cz=lerp(leg.from.z,leg.to.z,ease);
-  let heroNear=false;try{heroNear=Math.hypot(P.x-cx,P.z-cz)<2.1;}catch(e){}
+  const g=groupCentre();kidMode=g.mode;
+  /* hero standing right in the group path: kids wait (idle, not walking
+     in place) until he moves; inside/split phases are never frozen */
+  let heroNear=false;
+  if(g.group&&g.mode!=='inside'){
+   try{heroNear=Math.hypot(P.x-g.x,P.z-g.z)<2.1;}catch(e){}
+  }
   if(!heroNear)kidT=(kidT+dt)%LOOP;
-  const moving=(leg.mode==='cross'||leg.mode==='walk'||leg.mode==='yard')&&!heroNear;
-  const dirx=leg.to.x-leg.from.x,dirz=leg.to.z-leg.from.z;
-  let heading;
-  if(Math.hypot(dirx,dirz)>.1)heading=Math.atan2(dirx,dirz);
-  else heading=leg.mode==='lookW'?Math.atan2(-E.x,-E.z):Math.atan2(E.x,E.z);
-  if(heroNear)heading=Math.atan2(P.x-cx,P.z-cz);
   /* traffic holds from the last look moment until the zebra is clear */
-  const eOff=(cx-C.x)*E.x+(cz-C.z)*E.z;
-  schoolKidsCrossing=(leg.mode==='cross'&&Math.abs(eOff)<5.6)||
-   ((leg.mode==='lookE'||leg.mode==='lookW')&&lt>.62);
-  let low=false,distP=0;try{low=G.quality==='low';distP=Math.hypot(P.x-cx,P.z-cz);}catch(e){}
-  for(const k of schoolKids){
-   k.x=cx+T.x*k.offT+E.x*k.offE;
-   k.z=cz+T.z*k.offT+E.z*k.offE;
-   k.mesh.visible=distP<(low?72:98);
+  const lookTail=(g.mode==='lookE'&&kidT>2.5)||(g.mode==='lookW'&&kidT>152.5);
+  const onZebra=(g.mode==='cross'||g.mode==='crossBack')&&
+   Math.abs((g.x-C.x)*E.x+(g.z-C.z)*E.z)<5.6;
+  schoolKidsCrossing=lookTail||onZebra;
+  let low=false;try{low=G.quality==='low';}catch(e){}
+  schoolKids.forEach((k,i)=>{
+   const st=kidState(k,i);
+   k.stateMode=st.mode;k.x=st.x;k.z=st.z;
+   let distP=0;try{distP=Math.hypot(P.x-k.x,P.z-k.z);}catch(e){}
+   k.mesh.visible=!st.hidden&&distP<(low?72:98);
    k.mesh.position.set(k.x,groundY(k.x,k.z),k.z);
-   k.mesh.rotation.y=heading;
-   if(!k.mesh.visible)continue;
-   if(moving){
+   k.mesh.rotation.y=heroNear?Math.atan2(P.x-k.x,P.z-k.z):st.heading;
+   if(!k.mesh.visible)return;
+   if(st.moving&&!heroNear){
     k.phase+=dt*7.2;
     animateHumanoid(k.mesh,k.phase,.62,{headYaw:Math.sin(t*1.3+k.phase)*.16});
    }else{
-    /* waiting: look left, look right, little bounce */
+    /* waiting: look left, look right, little bounce — no walk cycle */
     animateHumanoid(k.mesh,k.phase+t*.3,0,
      {headYaw:Math.sin(t*1.15+k.phase*2)*.72});
    }
-  }
+  });
  };
  window.__updateSchoolKids(0,0);
 })();
@@ -3332,7 +3415,7 @@ trafficCars.forEach(placeTrafficCar);
  placeModel('power-pole',-70,38,0.3,4.2,{circle:0.35});
  placeModel('highway-sign',29,-103.5,2.9,2.4,{circle:0.4});
  placeModel('road-sign',50,-102,2.75,2.4,{circle:0.3});
- placeModel('bench',45.5,-109.5,3.1,2.4,{circle:0.6});
+ placeModel('bench',42.85,-107.16,3.1,2.4,{circle:0.6}); // v2.1.6: was in the road (1.96m from centreline), now 5.5m shoulder
  placeModel('barrier',24,-116.5,0.4,3.0,{seg:[22.6,-116.5,25.4,-116.5]});
  placeModel('guard-rail',30,-109.6,0,3.2,{seg:[28.4,-109.6,31.6,-109.6]});
  // abandoned village: gravestones, iron fence, the ghost
