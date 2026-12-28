@@ -1,0 +1,19 @@
+# Poly Haven CC0 assets (v2.1.9 realistic-light)
+
+All assets from Poly Haven, licence CC0 1.0 (https://polyhaven.com/license).
+Downloaded 2026-12-28 via api.polyhaven.com / dl.polyhaven.org, then
+simplified (<3,100 triangles each), quantized GLB, textures resized
+(ground/asphalt 1024px, everything else 512px or less).
+
+Textures:
+- forest_ground_04 — https://polyhaven.com/a/forest_ground_04 (ground, 1024)
+- asphalt_02 — https://polyhaven.com/a/asphalt_02 (road, 1024)
+- bark_brown_01 — https://polyhaven.com/a/bark_brown_01 (bark, 512)
+
+Models (diffuse 512, moss alpha 256):
+- rock_07 — https://polyhaven.com/a/rock_07 (14,844 -> 2,226 tris)
+- rock_09 — https://polyhaven.com/a/rock_09 (12,416 -> 2,234 tris)
+- dead_tree_trunk — https://polyhaven.com/a/dead_tree_trunk (101,802 -> 3,054 tris, fallen log)
+- tree_stump_01 — https://polyhaven.com/a/tree_stump_01 (41,046 -> 2,460 tris)
+- fern_02 — https://polyhaven.com/a/fern_02 (6,232 -> 1,869 tris)
+- moss_01 — https://polyhaven.com/a/moss_01 (204 tris)
