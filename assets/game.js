@@ -500,6 +500,7 @@ const M={
 };
 /* instanced detail whose density follows the graphics quality setting */
 const detailMeshes=[];
+const crashOldTrees=[]; /* v2.2.0-preview: cartoon tree meshes replaceable near crash site */
 function registerDetail(mesh){mesh.userData.fullCount=mesh.count;detailMeshes.push(mesh);return mesh;}
 function mergeCrossPlanes(w,h,bend){
  const a=new THREE.PlaneGeometry(w,h,1,3);a.translate(0,h/2,0);
@@ -908,7 +909,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
    crowns.setColorAt(i,col.setHSL(0.34+((i*29)%10)/160,0.42,0.30+((i*41)%10)/36));
   });
   crowns.castShadow=true;g.add(trunks,crowns);
-  registerDetail(trunks);registerDetail(crowns);
+  registerDetail(trunks);registerDetail(crowns);crashOldTrees.push({mesh:trunks,spots:spots},{mesh:crowns,spots:spots});
  })();
 
  // stone retaining walls: deep on the drop (valley) side so the road
@@ -1081,7 +1082,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
    crowns.setColorAt(i,col.setHSL(0.34+rand()*0.04,0.42,0.5+rand()*0.3));
   });
   crowns.castShadow=true;g.add(trunks,crowns);
-  registerDetail(trunks);registerDetail(crowns);
+  registerDetail(trunks);registerDetail(crowns);crashOldTrees.push({mesh:trunks,spots:spots},{mesh:crowns,spots:spots});
  })();
 })();
 
@@ -1198,6 +1199,7 @@ const treeSpots=[];
  trunks.receiveShadow=true;
  scene.add(trunks,branches,can1,can2,can3);
  [trunks,branches,can1,can2,can3].forEach(registerDetail);
+ crashOldTrees.push({mesh:trunks,spots:spots},{mesh:can1,spots:spots},{mesh:can2,spots:spots},{mesh:can3,spots:spots},{mesh:branches,spots:spots.flatMap(sp=>[sp,sp])});
  /* --- coconut palms: curved trunks, feather fronds, coconuts --- */
  const palmCurve=new THREE.QuadraticBezierCurve3(
   new THREE.Vector3(0,0,0),new THREE.Vector3(0.25,3.9,0),new THREE.Vector3(1.25,7.6,0));
@@ -1907,6 +1909,7 @@ const valleyMist=[];
    ' vec3 col=h>0.0?mix(horizonColor,topColor,pow(h,0.58)):mix(horizonColor,bottomColor,pow(-h,0.7));',
    ' float s=max(dot(normalize(vDir),normalize(sunDirection)),0.0);',
    ' col+=sunColor*(pow(s,220.0)*1.15+pow(s,18.0)*0.34+pow(s,4.0)*0.13)*sunStrength;',
+   ' col+=horizonColor*pow(1.0-abs(h),7.0)*0.20;',
    ' gl_FragColor=vec4(col,1.0);',
    '}'
   ].join('\n')
@@ -2281,10 +2284,18 @@ loadModelFull('hero-survivor',gltf=>{
    const lens=sph(0.04,new THREE.MeshBasicMaterial({color:0xffe9bb}),0,0.19,0,tp);lens.castShadow=false;
    tp.visible=false;hero.torchProp=tp;
   }
-  hero.root=root;playerMesh.add(root);
-  playerMesh.children.forEach(c=>{if(c!==root&&c!==playerBeam)c.visible=false;});
-  hero.ready=true;heroPlay('Idle_Loop',0.01,1);
-  try{setWeaponVisual(P.weapon);}catch(e){}
+  hero.old={root:root,mixer:hero.mixer,actions:hero.actions,
+   handR:hero.handR,handL:hero.handL,spine:hero.spine};
+  playerMesh.add(root);
+  if(hero.mx&&effectiveQuality()!=='low'){
+   root.visible=false; /* Mixamo hero already active; old = Low fallback */
+  }else{
+   hero.root=root;hero.mode='old';
+   playerMesh.children.forEach(c=>{if(c!==root&&c!==playerBeam&&(!hero.mx||c!==hero.mx.root))c.visible=false;});
+   hero.ready=true;heroPlay('Idle_Loop',0.01,1);
+   try{setWeaponVisual(P.weapon);}catch(e){}
+  }
+  try{if(window.MX)MX.apply();}catch(e){}
  }catch(e){}
 });
 
@@ -4054,6 +4065,190 @@ const PH=(()=>{
  return {apply:apply,stats:stats,meshes:meshes};
 })();
 
+/* ===== v2.2.0-preview crash-site realistic showcase (Poly Haven CC0) =====
+   ONE area only: around the wreck on hairpin level 1 (LOC.car).
+   Realistic tree (trunk/branches scan + alpha leaf cards), shrub,
+   grass, plus concentrated reuse of the v2.1.9 rocks/log/stump/fern/
+   moss, a high-detail forest-floor ground patch, moonlight/soft
+   shadow/night-fog/sky haze. Cartoon cone/canopy trees inside the
+   showcase ellipse are hidden on Medium/High and restored on Low
+   (battery), which keeps the old look entirely. ?cs=ground|rocks|
+   plants|trees|sky limits groups (staged testing); default all.
+   Character slot: Mixamo needs Ameen's Adobe sign-in (parent browser
+   task, pending) — until then hero/NPCs keep current models and
+   animations; MakeHuman/MPFB is not installed in this VM. */
+const CS=(()=>{
+ const q=(typeof location!=='undefined'&&location.search)||'';
+ const only=(q.match(/[?&]cs=([a-z]+)/)||[])[1]||'all';
+ const on=g=>only==='all'||only===g;
+ window.__CS_SKY=on('sky');
+ window.CHARACTER_SLOT={mixamo:'v2.2.1-preview brian-hero leonard-abbas sophie-meenoli swat-pappu',fallback:'old-characters-on-low'};
+ const meshes=[];let groundPatch=null,hiddenOld=0;
+ function quality(){try{return effectiveQuality();}catch(e){return 'medium';}}
+ let seed2=424242;const rnd=()=>{seed2=(seed2*16807)%2147483647;return (seed2-1)/2147483646;};
+ const r2=(a,b)=>a+rnd()*(b-a);
+ /* deterministic spots around the wreck, clear of asphalt (>=4.8m
+    from any Churam leg), the wreck itself and the viewpoint apron */
+ function spotsAround(count,rMin,rMax,roadD){
+  const out=[];let guard=0;
+  while(out.length<count&&guard++<count*80){
+   const a=rnd()*6.283,d=r2(rMin,rMax);
+   const x=LOC.car.x+Math.cos(a)*d*1.35,z=LOC.car.z+Math.sin(a)*d;
+   if(distToChuram(x,z)<roadD||distToRoad(x,z)<6)continue;
+   if(Math.hypot(x-36,z+119)<9)continue;
+   if(Math.hypot(x-LOC.car.x,z-LOC.car.z)<5.5)continue;
+   out.push({x:x,z:z});
+  }
+  return out;
+ }
+ function scatter(name,source,spots,opts){
+  opts=opts||{};if(!spots.length)return;
+  MODEL_B64['cs-'+name]=source;
+  loadModel('cs-'+name,root=>{
+   const m4=new THREE.Matrix4(),qt=new THREE.Quaternion(),e=new THREE.Euler(),
+         v=new THREE.Vector3(),sc=new THREE.Vector3();
+   modelParts(root).forEach(p=>{
+    const mat=p.mat;mat.color=new THREE.Color(0xffffff);mat.roughness=.95;mat.metalness=0;mat.envMapIntensity=.3;
+    if(opts.alpha){mat.alphaTest=.3;mat.side=THREE.DoubleSide;mat.transparent=false;}
+    const inst=new THREE.InstancedMesh(p.geo,mat,spots.length);
+    spots.forEach((sp,i)=>{
+     e.set(sp.rx||0,sp.r,sp.rz||0);qt.setFromEuler(e);
+     v.set(sp.x,groundY(sp.x,sp.z)+(sp.y!==undefined?sp.y:-0.06),sp.z);
+     sc.set(sp.s,sp.s*(sp.sy||1),sp.s);m4.compose(v,qt,sc);inst.setMatrixAt(i,m4);
+    });
+    inst.castShadow=!!opts.shadow;inst.receiveShadow=true;inst.frustumCulled=false;
+    scene.add(inst);registerDetail(inst);applyModelDensity(inst,spots.length);
+    meshes.push(inst);
+   });
+   spots.forEach(sp=>{if(sp.col)addCollider(sp.x,sp.z,sp.col);});
+   apply();
+  });
+ }
+ if(on('ground')){
+  /* high-detail forest-floor patch conforming to drawn ground */
+  const geo=new THREE.PlaneGeometry(76,22,44,14);
+  geo.rotateX(-Math.PI/2);
+  const pos=geo.attributes.position,uv=geo.attributes.uv,cols=[];
+  const cIn=new THREE.Color(0x5f6b45),cOut=new THREE.Color(0x33543a),ct=new THREE.Color();
+  for(let i=0;i<pos.count;i++){
+   const x=pos.getX(i)+LOC.car.x,z=pos.getZ(i)+LOC.car.z+16;
+   pos.setX(i,x);pos.setZ(i,z);const rd2=distToChuram(x,z);pos.setY(i,groundY(x,z)+(rd2<5.2?-0.55:0.045));
+   uv.setXY(i,x/5.5,z/5.5);
+   const er=Math.hypot((x-LOC.car.x)/38,(z-(LOC.car.z+16))/11);
+   ct.copy(cIn).lerp(cOut,smoothstep(0.45,1.0,er));cols.push(ct.r,ct.g,ct.b);
+  }
+  geo.setAttribute('color',new THREE.Float32BufferAttribute(cols,3));
+  geo.computeVertexNormals();
+  const mat=new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.98,envMapIntensity:.22,
+   polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  groundPatch=new THREE.Mesh(geo,mat);groundPatch.receiveShadow=true;scene.add(groundPatch);
+  if(window.PH_TEX&&window.PH_TEX.ground){
+   const img=new Image();img.onload=()=>{try{
+    const t=new THREE.Texture(img);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+    t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=MAX_ANISO;t.needsUpdate=true;
+    mat.map=t;mat.needsUpdate=true;
+   }catch(e){}};
+   img.src='data:image/jpeg;base64,'+window.PH_TEX.ground;
+  }
+ }
+ if(on('rocks')&&window.PH_MODELS){
+  scatter('rock_07',window.PH_MODELS.rock_07,spotsAround(5,7,26,5.2).map(s=>{s.s=r2(3.5,6);s.sy=r2(.8,1.1);s.r=rnd()*6.28;s.col=s.s>5?0.8:0;return s;}),{shadow:true});
+  scatter('rock_09',window.PH_MODELS.rock_09,spotsAround(4,8,28,5.4).map(s=>{s.s=r2(5,9);s.sy=r2(.8,1.1);s.r=rnd()*6.28;s.col=s.s>7.5?0.8:0;return s;}),{shadow:true});
+  scatter('dead_tree_trunk',window.PH_MODELS.dead_tree_trunk,spotsAround(2,8,22,5.4).map(s=>{s.s=r2(1.0,1.5);s.r=rnd()*6.28;s.col=0.7;return s;}),{shadow:true});
+  scatter('tree_stump_01',window.PH_MODELS.tree_stump_01,spotsAround(3,6,20,5.0).map(s=>{s.s=r2(.9,1.4);s.r=rnd()*6.28;s.col=0.6;return s;}),{shadow:true});
+ }
+ if(on('plants')){
+  if(window.PH_MODELS){
+   scatter('fern_02',window.PH_MODELS.fern_02,spotsAround(12,5.5,27,4.8).map(s=>{s.s=r2(.9,1.7);s.r=rnd()*6.28;return s;}),{alpha:true});
+   scatter('moss_01',window.PH_MODELS.moss_01,spotsAround(12,5.5,24,4.8).map(s=>{s.s=r2(3.5,6);s.r=rnd()*6.28;s.y=0.03;return s;}),{alpha:true});
+  }
+  if(window.CS_MODELS){
+   scatter('shrub_03',window.CS_MODELS.shrub_03,spotsAround(8,6,27,5.0).map(s=>{s.s=r2(2.4,3.8);s.r=rnd()*6.28;return s;}),{alpha:true,shadow:true});
+   scatter('grass_medium_02',window.CS_MODELS.grass_medium_02,spotsAround(10,5.2,26,4.8).map(s=>{s.s=r2(2.0,3.2);s.r=rnd()*6.28;return s;}),{alpha:true});
+  }
+ }
+ const treeSpotsCS=[];
+ if(on('trees')&&window.CS_MODELS){
+  const fixed=[[30,-104],[62,-108],[64,-113],[73,-115],[84,-117],[24,-102],[48,-104],[90,-121],
+               [42,-133],[66,-134],[78,-135],[35,-131],[58,-112],[70,-109]];
+  fixed.forEach((p,i)=>{
+   if(distToChuram(p[0],p[1])<5.6)return;
+   treeSpotsCS.push({x:p[0],z:p[1],s:r2(1.55,2.15),sy:r2(.95,1.15),r:rnd()*6.28,col:0.5});
+  });
+  scatter('tree_small_02',window.CS_MODELS.tree_small_02,treeSpotsCS,{shadow:true});
+  /* alpha leaf cards in each canopy (one instanced draw call) */
+  if(window.CS_TEX&&window.CS_TEX.tree_leaves){
+   const img=new Image();img.onload=()=>{try{
+    const t=new THREE.Texture(img);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=MAX_ANISO;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,1);t.needsUpdate=true;
+    const cardGeo=new THREE.PlaneGeometry(1.15,1.15);
+    const cardMat=new THREE.MeshStandardMaterial({map:t,alphaTest:.32,side:THREE.DoubleSide,roughness:.95,envMapIntensity:.25});
+    const per=48,inst=new THREE.InstancedMesh(cardGeo,cardMat,treeSpotsCS.length*per);
+    const m4=new THREE.Matrix4(),qt=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+    let idx=0;
+    treeSpotsCS.forEach(sp=>{
+     const gy=groundY(sp.x,sp.z),top=gy+4.45*sp.s*sp.sy;
+     for(let k=0;k<per;k++){
+      const a=rnd()*6.283,rr2=r2(.2,1.55)*sp.s,yy=top-r2(.1,1.9)*sp.s;
+      e.set(r2(-.7,.7),rnd()*6.283,r2(-.5,.5));qt.setFromEuler(e);
+      v.set(sp.x+Math.cos(a)*rr2,yy,sp.z+Math.sin(a)*rr2);
+      const cs2=sp.s*r2(.75,1.25);sc.set(cs2,cs2,cs2);
+      m4.compose(v,qt,sc);inst.setMatrixAt(idx++,m4);
+     }
+    });
+    inst.castShadow=true;inst.receiveShadow=true;inst.frustumCulled=false;
+    scene.add(inst);registerDetail(inst);applyModelDensity(inst,idx);
+    meshes.push(inst);apply();
+   }catch(e){}};
+   img.src='data:image/png;base64,'+window.CS_TEX.tree_leaves;
+  }
+ }
+ if(on('sky')){
+  sun.shadow.radius=4;
+  moonLight.shadow.mapSize.set(1024,1024);
+  moonLight.shadow.camera.left=-55;moonLight.shadow.camera.right=55;
+  moonLight.shadow.camera.top=55;moonLight.shadow.camera.bottom=-55;
+  moonLight.shadow.camera.near=10;moonLight.shadow.camera.far=260;
+  moonLight.shadow.bias=-0.0005;moonLight.shadow.normalBias=0.04;
+  if(typeof starMat!=='undefined'&&starMat)starMat.size=2.1;
+  if(typeof moonMesh!=='undefined'&&moonMesh)moonMesh.scale.setScalar(1.22);
+ }
+ function setOldTrees(hidden){
+  hiddenOld=0;
+  for(const entry of crashOldTrees){
+   const mesh=entry.mesh;
+   if(!mesh.userData.csOrig)mesh.userData.csOrig=new Float32Array(mesh.instanceMatrix.array);
+   const orig=mesh.userData.csOrig,arr=mesh.instanceMatrix.array;
+   arr.set(orig);
+   if(hidden){
+    const m4=new THREE.Matrix4(),v=new THREE.Vector3(),qt=new THREE.Quaternion(),sc=new THREE.Vector3();
+    entry.spots.forEach((sp,i)=>{
+     const dx=(sp.x-LOC.car.x)/44,dz=(sp.z-(LOC.car.z+2))/27;
+     if(dx*dx+dz*dz<1){
+      m4.fromArray(orig,i*16);m4.decompose(v,qt,sc);sc.set(0.001,0.001,0.001);
+      m4.compose(v,qt,sc);m4.toArray(arr,i*16);hiddenOld++;
+     }
+    });
+   }
+   mesh.instanceMatrix.needsUpdate=true;
+  }
+ }
+ function apply(){
+  const q=quality(),show=q!=='low';
+  meshes.forEach(m=>{m.visible=show;m.castShadow=show&&q==='high';});
+  if(groundPatch)groundPatch.visible=show;
+  if(on('trees'))setOldTrees(show);
+  window.__CS_SKY=on('sky')&&show;
+ }
+ function stats(){
+  return {only:only,meshes:meshes.length,visible:meshes.filter(m=>m.visible).length,
+   instances:meshes.reduce((a,m)=>a+(m.visible?m.count:0),0),
+   ground:!!(groundPatch&&groundPatch.visible),hiddenOld:hiddenOld,trees:treeSpotsCS.length};
+ }
+ setTimeout(apply,1100);
+ return {apply:apply,stats:stats,meshes:meshes};
+})();
+
+
 /* ===== v2.0 downloaded models: village, tea shop, ghat props ===== */
 (function placeV2Models(){
  // model houses beside the code village (colliders match footprint)
@@ -4127,15 +4322,158 @@ const PH=(()=>{
     if(!idle)return;
     n.actions={};
     gltf.animations.forEach(c=>{n.actions[c.name]=mixer.clipAction(c);});
-    n.currentAction='Idle_Loop';
-    n.actions['Idle_Loop'].play();
-    n.mesh.children.forEach(c=>{if(c!==n.tool&&c.name!=='nameLabel')c.visible=false;});
-    n.mesh.add(root);n.mixer=mixer;
-    if(n.tool){let hand=null;root.traverse(o=>{if(o.name==='hand_r')hand=o;});
-     if(hand){hand.add(n.tool);n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}}
+    n.oldRoot=root;n.oldMixer=mixer;n.oldActions=n.actions;
+    let hand=null;root.traverse(o=>{if(o.name==='hand_r')hand=o;});
+    n.oldHand=hand;
+    n.mesh.add(root);
+    if(n.mx&&effectiveQuality()!=='low'){
+     root.visible=false; /* Mixamo NPC active; old = Low fallback */
+    }else{
+     n.currentAction='Idle_Loop';
+     n.actions['Idle_Loop'].play();
+     n.mesh.children.forEach(c=>{if(c!==root&&c!==n.tool&&c.name!=='nameLabel'&&(!n.mx||c!==n.mx.root))c.visible=false;});
+     n.mixer=mixer;
+     if(n.tool&&hand){hand.add(n.tool);n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}
+    }
+    try{if(window.MX)MX.apply();}catch(e){}
    }catch(e){}
   });
  });
+})();
+
+
+/* ===== v2.2.1-preview Mixamo characters (test build, not pushed) =====
+   Brian = hero, Leonard = Abbas Kai, Sophie = Meenoli, Swat Guy = Pappu
+   (no rifle geometry in his mesh; Brian idle/walk retargeted by bone
+   name instead of the Rifle_Walk pose). Converted in-house from the
+   Mixamo FBX downloads: simplified (hero 14.5k tris, NPCs ~7.8k),
+   quantized + meshopt-compressed GLB, 512px textures, Kerala clothing
+   tints. Medium/High use Mixamo; Low (battery) keeps the old
+   characters entirely. Any load failure leaves the old character. */
+const MX={ready:{}};
+window.MX=MX;
+function mxSetup(gltf,scale){
+ const root=gltf.scene;root.scale.setScalar(scale);
+ root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
+ const mixer=new THREE.AnimationMixer(root);
+ const actions={};
+ gltf.animations.forEach(c=>{actions[c.name]=mixer.clipAction(c);});
+ const alias=(to,from)=>{if(!actions[to]&&actions[from])actions[to]=actions[from];};
+ alias('Jog_Fwd_Loop','Run_Loop');alias('Sprint_Loop','Run_Loop');
+ alias('Jog_Fwd_Loop','Walk_Loop');alias('Sprint_Loop','Walk_Loop');
+ alias('Idle_Torch_Loop','Idle_Loop');alias('Crouch_Idle_Loop','Idle_Loop');
+ alias('Crouch_Fwd_Loop','Walk_Loop');alias('Jump_Start','Run_Loop');
+ alias('Jump_Start','Walk_Loop');alias('Punch_Jab','Walk_Loop');
+ alias('Punch_Cross','Walk_Loop');alias('PickUp_Table','Idle_Loop');
+ alias('Interact','Idle_Loop');alias('Hit_Chest','Idle_Loop');
+ alias('Death01','Idle_Loop');
+ let handR=null,handL=null,spine=null,tris=0;
+ root.traverse(o=>{
+  if(o.name==='mixamorigRightHand')handR=o;
+  if(o.name==='mixamorigLeftHand')handL=o;
+  if(o.name==='mixamorigSpine2')spine=o;
+  if(o.isMesh&&o.geometry){const g=o.geometry;
+   tris+=(g.index?g.index.count:g.attributes.position.count)/3;}
+ });
+ return {root:root,mixer:mixer,actions:actions,handR:handR,handL:handL,
+         spine:spine,tris:Math.round(tris)};
+}
+function mxLoad(name,cb){
+ try{
+  if(!window.MX_B64||!MX_B64[name]||!THREE.GLTFLoader)return;
+  const loader=new THREE.GLTFLoader();
+  if(window.MeshoptDecoder&&loader.setMeshoptDecoder)
+   loader.setMeshoptDecoder(window.MeshoptDecoder);
+  loader.parse(b64ToBuffer(MX_B64[name]),'',g=>{try{cb(g);}catch(e){}},()=>{});
+ }catch(e){}
+}
+function mxHeroApply(){
+ if(!hero.mx&&!hero.old)return;
+ const want=!!hero.mx&&effectiveQuality()!=='low';
+ const mode=want?'mx':(hero.old?'old':null);
+ if(hero.mx)hero.mx.root.visible=want;
+ if(hero.old)hero.old.root.visible=!want;
+ if(!mode)return;
+ const changed=hero.mode!==mode;
+ hero.mode=mode;
+ const cur=want?hero.mx:hero.old;
+ if(!changed&&hero.mixer===cur.mixer)return;
+ hero.mixer=cur.mixer;hero.actions=cur.actions;hero.current='';
+ hero.handR=cur.handR;hero.handL=cur.handL;hero.spine=cur.spine;
+ hero.root=cur.root;hero.ready=true;
+ playerMesh.children.forEach(c=>{
+  if(c!==playerBeam&&(!hero.mx||c!==hero.mx.root)&&(!hero.old||c!==hero.old.root))
+   c.visible=false;});
+ if(hero.torchProp&&hero.handL)hero.handL.add(hero.torchProp);
+ try{setWeaponVisual(P.weapon);}catch(e){}
+ heroPlay('Idle_Loop',0.01,1);
+}
+function mxNPCApply(n){
+ if(!n||!n.mx)return;
+ const want=effectiveQuality()!=='low';
+ n.mx.root.visible=want;
+ if(n.oldRoot)n.oldRoot.visible=!want;
+ /* procedural body parts (and any other old-model children) follow
+    the same rule; tool, name label and guard torch are managed
+    elsewhere and keep their own visibility */
+ n.mesh.children.forEach(c=>{
+  if(c===n.mx.root||c===n.oldRoot||c===n.tool||
+     c.name==='nameLabel'||c.name==='guardTorch')return;
+  c.visible=!want;});
+ const wantMixer=want?n.mx.mixer:(n.oldMixer||null);
+ if(n.mxMode===want&&n.mixer===wantMixer)return;
+ n.mxMode=want;
+ if(want){n.mixer=n.mx.mixer;n.actions=n.mx.actions;}
+ else if(n.oldMixer){n.mixer=n.oldMixer;n.actions=n.oldActions;}
+ else{n.mixer=null;n.actions=null;}
+ n.currentAction='';
+ if(n.tool){
+  if(want&&n.mx.handR){n.mx.handR.add(n.tool);
+   n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}
+  else if(n.oldHand){n.oldHand.add(n.tool);
+   n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}
+  else if(n.toolHome){n.mesh.add(n.tool);
+   n.tool.position.copy(n.toolHome.pos);n.tool.rotation.copy(n.toolHome.rot);
+   n.toolInHand=false;}
+ }
+ if(n.actions&&n.actions['Idle_Loop']){
+  n.actions['Idle_Loop'].reset().play();n.currentAction='Idle_Loop';}
+}
+MX.apply=function(){
+ try{mxHeroApply();}catch(e){}
+ npcs.forEach(n=>{try{mxNPCApply(n);}catch(e){}});
+};
+MX.stats=function(){
+ const out={heroMode:hero.mode||null,quality:effectiveQuality(),chars:{}};
+ if(hero.mx)out.chars.brian={tris:hero.mx.tris,visible:hero.mx.root.visible};
+ npcs.forEach(n=>{if(n.mx)out.chars[n.name]={tris:n.mx.tris,visible:n.mx.root.visible,mxMode:!!n.mxMode};});
+ return out;
+};
+(function loadMixamo(){
+ const jobs=[
+  ['brian',gltf=>{
+    hero.mx=mxSetup(gltf,1.02);
+    /* survivor backpack on the Mixamo spine, same as old hero */
+    if(hero.mx.spine){
+     const pack=new THREE.Group();pack.position.set(0,0.02,-0.27);hero.mx.spine.add(pack);
+     box(0.44,0.58,0.24,M.pack,0,0.02,0,pack);
+     box(0.36,0.26,0.08,M.woodDark,0,-0.08,-0.15,pack);
+     box(0.38,0.14,0.09,M.woodDark,0,0.32,-0.08,pack);
+     const roll=cyl(0.1,0.1,0.46,new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x8a3535,roughness:.9}),0,0.42,0,pack);
+     roll.rotation.z=Math.PI/2;
+    }
+    playerMesh.add(hero.mx.root);MX.ready.brian=true;mxHeroApply();
+  }],
+  ['swat',gltf=>{const n=npcs.find(x=>x.name==='Pappu');if(!n)return;
+    n.mx=mxSetup(gltf,0.97);n.mesh.add(n.mx.root);MX.ready.swat=true;mxNPCApply(n);}],
+  ['leonard',gltf=>{const n=npcs.find(x=>x.name==='Abbas Kai');if(!n)return;
+    n.mx=mxSetup(gltf,0.98);n.mesh.add(n.mx.root);MX.ready.leonard=true;mxNPCApply(n);}],
+  ['sophie',gltf=>{const n=npcs.find(x=>x.name==='Meenoli');if(!n)return;
+    n.procChildren=n.mesh.children.filter(c=>c!==n.tool&&c.name!=='nameLabel');
+    if(n.tool)n.toolHome={pos:n.tool.position.clone(),rot:n.tool.rotation.clone()};
+    n.mx=mxSetup(gltf,0.96);n.mesh.add(n.mx.root);MX.ready.sophie=true;mxNPCApply(n);}]
+ ];
+ jobs.forEach((job,i)=>setTimeout(()=>mxLoad(job[0],job[1]),350*i+150));
 })();
 
 /* ---------- collectible resources ---------- */
@@ -5222,6 +5560,7 @@ function updateDayNight(){
  const rainF=G.weather==='rain'?0.55:1;
  scene.fog.near=lerp(a.near,b.near,f)*rainF;
  scene.fog.far=lerp(a.far,b.far,f)*rainF;
+ if(window.__CS_SKY){const nf=1-daylightFactor();scene.fog.near*=1-nf*0.28;scene.fog.far*=1-nf*0.20;}
  hemi.intensity=lerp(a.hemi,b.hemi,f);
  sun.intensity=lerp(a.sun,b.sun,f);
  const dayF=daylightFactor(),nightF=1-dayF;
@@ -5244,10 +5583,11 @@ function updateDayNight(){
  sun.target.position.set(P.x,0,P.z);
  _c1.setHex(0xff9a4d);_c2.setHex(0xfff2d8);
  sun.color.copy(_c1.lerp(_c2,clamp(Math.sin(sunAng)*1.6,0,1)));
- moonLight.intensity=nightF*0.55;moonLight.visible=nightF>0.03;
+ moonLight.intensity=nightF*(window.__CS_SKY?0.85:0.55);moonLight.visible=nightF>0.03;
+ if(window.__CS_SKY&&moonLight.castShadow!==undefined){const wantShadow=nightF>0.25&&effectiveQuality()==='high';if(moonLight.castShadow!==wantShadow){moonLight.castShadow=wantShadow;renderer.shadowMap.needsUpdate=true;}}
  moonLight.position.set(P.x-70,110,P.z-60);moonLight.target.position.set(P.x,0,P.z);
  starMat.opacity=nightF*0.95;
- moonMesh.visible=nightF>0.2;if(moonMesh.userData.glow){moonMesh.userData.glow.visible=moonMesh.visible;moonMesh.userData.glow.material.opacity=nightF*0.5;}
+ moonMesh.visible=nightF>0.2;if(moonMesh.userData.glow){moonMesh.userData.glow.visible=moonMesh.visible;moonMesh.userData.glow.material.opacity=nightF*(window.__CS_SKY?0.72:0.5);}
  fireflies.material.opacity=nightF*0.9;
  const lampsOn=dayF<0.42;
  if(lampsOn!==updateDayNight._lamps){updateDayNight._lamps=lampsOn;
@@ -6984,6 +7324,8 @@ function applyQuality(){
   rainPts.geometry.setDrawRange(0,q==='high'?1100:q==='medium'?650:350);
  const grain=$('grain');if(grain)grain.style.display=(q==='low'||IS_ANDROID)?'none':'block';
  try{if(typeof PH!=='undefined')PH.apply();}catch(e){}
+ try{if(typeof CS!=='undefined')CS.apply();}catch(e){}
+ try{if(typeof MX!=='undefined')MX.apply();}catch(e){}
  onResize();
 }
 $('setQuality').addEventListener('change',function(){
