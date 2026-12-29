@@ -17,3 +17,10 @@ Models (diffuse 512, moss alpha 256):
 - tree_stump_01 — https://polyhaven.com/a/tree_stump_01 (41,046 -> 2,460 tris)
 - fern_02 — https://polyhaven.com/a/fern_02 (6,232 -> 1,869 tris)
 - moss_01 — https://polyhaven.com/a/moss_01 (204 tris)
+
+## v2.2.0-preview crash-site showcase (2026-12-28)
+- tree_small_02 — https://polyhaven.com/a/tree_small_02 (trunk+branches 123,107 -> 2,168 tris; leaves as 512px alpha cards)
+- shrub_03 — https://polyhaven.com/a/shrub_03 (8,287 -> 2,899 tris, diffuse+alpha 512)
+- grass_medium_02 — https://polyhaven.com/a/grass_medium_02 (7,842 -> 2,352 tris, diffuse+alpha 512)
+Plus concentrated reuse of rock_07/rock_09/dead_tree_trunk/tree_stump_01/
+fern_02/moss_01 and forest_ground_04 above. All CC0 1.0.
