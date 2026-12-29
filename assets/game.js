@@ -1419,9 +1419,9 @@ makeHouse(-96,34,0.9,{wall:M.wall,roof:M.roofDark});
 makeHouse(-80,36,-0.5,{wall:M.wallBlue});
 makeHouse(-58,58,0.1,{w:13,d:7,h:4,wall:M.wallPink,porch:true}); // school
 makeHouse(-66,74,0.6,{wall:M.wall});
-makeHouse(66,92,-0.4,{wall:M.wall,porch:true});   // Malappuram homes
-makeHouse(84,118,0.5,{wall:M.wallBlue,porch:true});
-makeHouse(52,126,-0.2,{wall:M.wallPink});
+makeHouse(58,94,-0.4,{wall:M.wall,porch:true});   // Malappuram homes v2.2.3: beside crop squares, not inside
+makeHouse(112,114,0.5,{wall:M.wallBlue,porch:true}); // v2.2.3: east of fields, clear of crops
+makeHouse(44,128,-0.2,{wall:M.wallPink}); // v2.2.3: south-west of fields, clear of crops
 makeHouse(-34,-38,0.7,{wall:M.wallGrey,roof:M.roofDark,abandoned:true}); // abandoned house
 /* abandoned village */
 makeHouse(-112,-8,0.3,{wall:M.wallGrey,roof:M.roofDark,abandoned:true});
@@ -2240,8 +2240,19 @@ function updateHero(dt,ctx){
  }else if(ctx.reach){heroPlay('Interact',0.3,0.55,false);}
  else if(ctx.hurt){heroPlay('Hit_Chest',0.06,1.4,true);}
  else if(ctx.airborne){
-   if(hero.mode==='mx')heroPlay('Idle_Loop',0.1,0.6);
+   /* v2.2.3 real Mixamo clips: Jump rising, Falling_Idle falling,
+      Landing on touchdown (below). Physics owns height (hips Y was
+      capped in conversion), clips own the pose. */
+   if(hero.mode==='mx'&&hero.actions['Jump_Start']){
+     if(!hero.wasAirborne){hero.current='';heroPlay('Jump_Start',0.08,2.6,true);
+       hero.oneShot=0;hero.actions['Jump_Start'].time=1.25;}
+     else if((ctx.vy||0)<=-1.2&&hero.actions['Falling_Loop'])
+       heroPlay('Falling_Loop',0.15,1,false);
+   }
    else if(hero.current!=='Jump_Start')heroPlay('Jump_Start',0.12,1.9,true);
+ }
+ else if(hero.mode==='mx'&&hero.landT>0&&hero.actions['Landing']&&ctx.mode==='game'){
+   if(hero.current!=='Landing'){heroPlay('Landing',0.06,3.4,true);hero.oneShot=0;}
  }
  else if(ctx.mode==='cine'){
   if(ctx.walk)heroPlay('Walk_Loop',0.25,1.15);
@@ -2256,13 +2267,12 @@ function updateHero(dt,ctx){
  hero.lastAttackT=atk===undefined?9:atk;
  hero.lastCollectT=col===undefined?9:col;
  hero.mixer.update(dt);
- /* v2.2.2 procedural jump/land pose for Mixamo hero (no Mixamo jump
-    clip downloaded yet): legs tucked rising, reaching falling,
-    crouch on land — never running legs in air. */
- if(hero.mode==='mx'&&hero.mx&&hero.mx.bones){
-  if(ctx.airborne)hero.landT=0.28;
-  else if(hero.landT>0)hero.landT-=dt;
-  if(ctx.airborne||hero.landT>0)mxJumpPose(hero.mx.bones,ctx,dt);
+ /* v2.2.3: real Mixamo Jump/Falling/Landing clips replace the
+    v2.2.2 procedural jump pose. Track touchdown for Landing. */
+ if(ctx.mode==='game'){
+   if(!ctx.airborne&&hero.wasAirborne)hero.landT=0.38;
+   else if(hero.landT>0)hero.landT-=dt;
+   hero.wasAirborne=!!ctx.airborne;
  }
 }
 const _jq=new THREE.Quaternion(),_jx=new THREE.Vector3(1,0,0),_jz=new THREE.Vector3(0,0,1);
@@ -4352,8 +4362,8 @@ const CS=(()=>{
  // model houses beside the code village (colliders match footprint)
  placeModel('house-a',-104,64,0.5,4.6,{collider:[4.4,3.6]});
  placeModel('house-small',-72,66,-0.4,4.2,{collider:[3.4,3.0]});
- placeModel('house-wide',74,104,0.3,4.6,{collider:[5.2,3.6]});
- placeModel('house-small',58,112,-0.7,4.0,{collider:[3.2,2.8]});
+ placeModel('house-wide',112,104,0.3,4.6,{collider:[5.2,3.6]}); // v2.2.3: was centre of farming square, now east beside fields
+ placeModel('house-small',44,96,-0.7,4.0,{collider:[3.2,2.8]}); // v2.2.3: was inside crop square, now west beside fields
  placeModel('shop-tea',LOC.tea.x-9,LOC.tea.z-4,0.85,4.4,{collider:[4.6,3.4]});
  placeModel('awning',LOC.tea.x+3.2,LOC.tea.z+5.4,2.6,3.4,{});
  placeModel('tea-table',LOC.tea.x+5.2,LOC.tea.z+6.4,0.4,2.6,{circle:0.7});
@@ -4466,8 +4476,8 @@ function mxSetup(gltf,scale){
  alias('Idle_Torch_Loop','Idle_Loop');alias('Crouch_Idle_Loop','Idle_Loop');
  alias('Crouch_Fwd_Loop','Walk_Loop');
  /* v2.2.2: Jump_Start must NOT alias Run (legs ran mid-air).
-    Mixamo hero uses procedural jump pose over Idle; old hero has
-    a real Jump_Start clip. */
+    Brian has real Mixamo Jump/Falling/Landing clips; alias is
+    only a fallback if a character GLB lacks them. */
  alias('Jump_Start','Idle_Loop');alias('Punch_Jab','Walk_Loop');
  alias('Punch_Cross','Walk_Loop');alias('PickUp_Table','Idle_Loop');
  alias('Interact','Idle_Loop');alias('Hit_Chest','Idle_Loop');
