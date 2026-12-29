@@ -2239,7 +2239,10 @@ function updateHero(dt,ctx){
   heroPlay('PickUp_Table',0.12,1.25,true);
  }else if(ctx.reach){heroPlay('Interact',0.3,0.55,false);}
  else if(ctx.hurt){heroPlay('Hit_Chest',0.06,1.4,true);}
- else if(ctx.airborne){if(hero.current!=='Jump_Start')heroPlay('Jump_Start',0.12,1.9,true);}
+ else if(ctx.airborne){
+   if(hero.mode==='mx')heroPlay('Idle_Loop',0.1,0.6);
+   else if(hero.current!=='Jump_Start')heroPlay('Jump_Start',0.12,1.9,true);
+ }
  else if(ctx.mode==='cine'){
   if(ctx.walk)heroPlay('Walk_Loop',0.25,1.15);
   else heroPlay('Idle_Torch_Loop',0.3,1);
@@ -2253,6 +2256,35 @@ function updateHero(dt,ctx){
  hero.lastAttackT=atk===undefined?9:atk;
  hero.lastCollectT=col===undefined?9:col;
  hero.mixer.update(dt);
+ /* v2.2.2 procedural jump/land pose for Mixamo hero (no Mixamo jump
+    clip downloaded yet): legs tucked rising, reaching falling,
+    crouch on land — never running legs in air. */
+ if(hero.mode==='mx'&&hero.mx&&hero.mx.bones){
+  if(ctx.airborne)hero.landT=0.28;
+  else if(hero.landT>0)hero.landT-=dt;
+  if(ctx.airborne||hero.landT>0)mxJumpPose(hero.mx.bones,ctx,dt);
+ }
+}
+const _jq=new THREE.Quaternion(),_jx=new THREE.Vector3(1,0,0),_jz=new THREE.Vector3(0,0,1);
+function _boneRot(bones,name,axis,ang){const b=bones[name];if(!b)return;
+ _jq.setFromAxisAngle(axis,ang);b.quaternion.multiply(_jq);}
+function mxJumpPose(bones,ctx,dt){
+ const vy=ctx.vy||0;
+ let thigh,shin,arm,lean;
+ if(!ctx.airborne){const k=Math.max(0,(hero.landT||0)/0.28); // land crouch, easing out
+  thigh=0.85*k;shin=1.25*k;arm=-0.5*k;lean=0.35*k;}
+ else if(vy>1.2){thigh=0.95;shin=1.55;arm=-1.15;lean=0.18;}      // rising: knees tucked up
+ else if(vy>-1.6){thigh=0.55;shin=0.95;arm=-0.55;lean=0.1;}      // apex
+ else{thigh=0.28;shin=0.45;arm=-0.25;lean=0.16;}                 // falling: legs reach for ground
+ _boneRot(bones,'mixamorigLeftUpLeg',_jx,thigh);
+ _boneRot(bones,'mixamorigRightUpLeg',_jx,thigh*0.82);
+ _boneRot(bones,'mixamorigLeftLeg',_jx,shin);
+ _boneRot(bones,'mixamorigRightLeg',_jx,shin*0.85);
+ _boneRot(bones,'mixamorigLeftFoot',_jx,-0.35);
+ _boneRot(bones,'mixamorigRightFoot',_jx,-0.35);
+ _boneRot(bones,'mixamorigLeftArm',_jz,arm);
+ _boneRot(bones,'mixamorigRightArm',_jz,-arm);
+ _boneRot(bones,'mixamorigSpine',_jx,lean);
 }
 loadModelFull('hero-survivor',gltf=>{
  try{
@@ -2335,21 +2367,87 @@ function makeDisguised(){
  g.userData.dress=dress;
  return g;
 }
+/* v2.2.2 scarier ghost (The Shadow): tall dark tattered figure, pale
+   face, glowing eyes, long claw arms, mist trail, head tilt/twitch,
+   intentional hover over a soft shadow + mist ring (not floating by
+   accident). All procedural, ~45 cheap meshes + 10 sprites, no assets. */
+let _mistTex=null;
+function mistTexture(){
+ if(_mistTex)return _mistTex;
+ const c=document.createElement('canvas');c.width=c.height=128;
+ const x=c.getContext('2d');const gr=x.createRadialGradient(64,64,4,64,64,62);
+ gr.addColorStop(0,'rgba(200,215,230,0.55)');gr.addColorStop(0.55,'rgba(160,180,205,0.22)');
+ gr.addColorStop(1,'rgba(140,165,195,0)');x.fillStyle=gr;x.fillRect(0,0,128,128);
+ _mistTex=new THREE.CanvasTexture(c);return _mistTex;
+}
 function makeShadow(){
  const g=new THREE.Group();
- const body=cyl(0.34,0.78,2.3,M.shadow,0,1.15,0,g,16);
- const shroud=cyl(0.5,1.02,1.7,new THREE.MeshStandardMaterial({color:0x0a0c14,roughness:1,transparent:true,opacity:.45,depthWrite:false}),0,0.85,0,g,16);
- shroud.castShadow=false;
- const head=sph(0.27,M.shadow,0,2.55,0,g);head.scale.set(0.88,1.24,0.94);
- const hood=cyl(0.05,0.42,0.85,M.shadow,0,2.62,-0.08,g,14);hood.rotation.x=0.22;
+ const robe=new THREE.MeshStandardMaterial({color:0x07080e,roughness:1});
+ const robeT=new THREE.MeshStandardMaterial({color:0x0a0c16,roughness:1,transparent:true,opacity:.5,depthWrite:false,side:THREE.DoubleSide});
+ // tall tapered body, no legs: tattered robe to the mist
+ const body=cyl(0.30,0.62,2.15,robe,0,1.55,0,g,14);body.scale.z=0.82;
+ const chest=capsule(0.34,0.55,robe,0,2.45,0,g);chest.scale.set(1.15,1,0.8);
+ // tattered strips hanging from hem + shoulders (sway in update)
+ const strips=[];
+ for(let i=0;i<11;i++){
+  const a=i/11*Math.PI*2,len=rr(0.55,1.05);
+  const st=box(0.13,len,0.025,robeT,Math.sin(a)*0.5,1.05-len/2+0.55,Math.cos(a)*0.42,g);
+  st.rotation.y=a;st.castShadow=false;st.userData.ph=rand()*6;strips.push(st);
+ }
+ for(let i=0;i<6;i++){
+  const side=i<3?-1:1,len=rr(0.5,0.85);
+  const st=box(0.1,len,0.02,robeT,side*rr(0.3,0.48),2.55-len/2,rr(-0.14,0.14),g);
+  st.castShadow=false;st.userData.ph=rand()*6;strips.push(st);
+ }
+ // head group: pale elongated face in dark hood, tilt/twitch in update
+ const headG=new THREE.Group();headG.position.y=3.02;g.add(headG);
+ const hood=cyl(0.06,0.44,0.95,robe,0,0.08,-0.1,headG,14);hood.rotation.x=0.18;
+ const face=sph(0.21,new THREE.MeshStandardMaterial({color:0xd9d4c4,roughness:.65}),0,-0.02,0.1,headG);
+ face.scale.set(0.78,1.3,0.82);
+ const jaw=sph(0.11,new THREE.MeshStandardMaterial({color:0xcac3ae,roughness:.7}),0,-0.3,0.13,headG);
+ jaw.scale.set(0.75,1.15,0.8);
+ // black eye sockets, glowing eyes inside, dark open mouth
+ const sockMat=new THREE.MeshBasicMaterial({color:0x050405});
+ [0.075,-0.075].forEach(ex=>{const sk=sph(0.052,sockMat,ex,0.06,0.25,headG);
+  sk.scale.set(1,1.35,0.5);sk.castShadow=false;});
  const eyeMat=new THREE.MeshBasicMaterial({color:0xffd23c});
- const e1=sph(0.045,eyeMat,0.1,2.6,0.22,g),e2=sph(0.045,eyeMat,-0.1,2.6,0.22,g);
+ const e1=sph(0.028,eyeMat,0.075,0.06,0.28,headG),e2=sph(0.028,eyeMat,-0.075,0.06,0.28,headG);
  e1.castShadow=e2.castShadow=false;g.userData.eyes=[e1,e2];
- function arm(side){const sh=new THREE.Group();sh.position.set(0.4*side,2.15,0);g.add(sh);
-  capsule(0.08,0.85,M.shadow,0,-0.55,0,sh);
-  for(let f=0;f<3;f++)cyl(0.01,0.028,0.34,M.shadow,(f-1)*0.06,-1.25,0.02,sh,5);
+ const mouth=sph(0.05,sockMat,0,-0.24,0.24,headG);mouth.scale.set(0.8,1.7,0.45);mouth.castShadow=false;
+ // hair strands over face sides
+ for(let hs=0;hs<6;hs++){
+  const strand=box(0.04,rr(0.55,0.9),0.025,M.hair,-0.16+hs*0.064,-0.18,0.2,headG);
+  strand.rotation.z=rr(-0.1,0.1);strand.castShadow=false;
+ }
+ // eye glow sprites
+ const glowMat=new THREE.SpriteMaterial({map:mistTexture(),color:0xffc93c,transparent:true,opacity:.5,depthWrite:false});
+ [0.075,-0.075].forEach(ex=>{const sp=new THREE.Sprite(glowMat);
+  sp.scale.set(0.3,0.3,1);sp.position.set(ex,0.06,0.3);headG.add(sp);});
+ // very long arms, pale claw hands
+ function arm(side){const sh=new THREE.Group();sh.position.set(0.42*side,2.68,0);g.add(sh);
+  capsule(0.075,0.95,robe,0,-0.62,0,sh);
+  const hand=sph(0.085,new THREE.MeshStandardMaterial({color:0xd9d4c4,roughness:.7}),0,-1.28,0.02,sh);
+  hand.scale.set(0.8,1.5,0.8);
+  for(let f=0;f<4;f++){
+   const claw=cyl(0.004,0.02,0.42,M.bone,(f-1.5)*0.045,-1.62,0.05,sh,5);
+   claw.rotation.x=0.35;claw.rotation.z=(f-1.5)*0.16;
+  }
   return sh;}
- g.userData.armL=arm(-1);g.userData.armR=arm(1);g.userData.body=body;
+ g.userData.armL=arm(-1);g.userData.armR=arm(1);
+ g.userData.body=body;g.userData.head=headG;g.userData.strips=strips;
+ // mist ring + soft blob shadow under hover (intentional hover read)
+ const mistMat=new THREE.SpriteMaterial({map:mistTexture(),color:0xaec4d8,transparent:true,opacity:.4,depthWrite:false});
+ const mist=[];
+ for(let i=0;i<10;i++){
+  const sp=new THREE.Sprite(mistMat.clone());
+  sp.scale.set(rr(1.1,1.9),rr(0.5,0.8),1);
+  sp.userData.ph=rand()*6;sp.position.y=0.22;g.add(sp);mist.push(sp);
+ }
+ g.userData.mist=mist;
+ const blob=new THREE.Mesh(new THREE.CircleGeometry(0.85,20),
+  new THREE.MeshBasicMaterial({color:0x000000,transparent:true,opacity:.42,depthWrite:false}));
+ blob.rotation.x=-Math.PI/2;blob.position.y=0.03;blob.renderOrder=2;g.add(blob);
+ g.userData.blob=blob;
  return g;
 }
 function makeBeast(){
@@ -2643,7 +2741,7 @@ function npcPlayAction(n,name){
  if(!n.actions||!n.actions[name]||n.currentAction===name)return;
  const next=n.actions[name],prev=n.actions[n.currentAction];
  next.reset();next.enabled=true;next.setEffectiveWeight(1);
- next.timeScale=name==='Walk_Loop'?1.05:1;
+ next.timeScale=name==='Walk_Loop'?clamp((n.speed||1.2)/1.35,0.7,1.3):1; // stride matched to route speed
  if(prev&&prev!==next){prev.fadeOut(.28);next.fadeIn(.28);}
  next.play();n.currentAction=name;
 }
@@ -4320,9 +4418,13 @@ const CS=(()=>{
     const mixer=new THREE.AnimationMixer(root);
     const idle=gltf.animations.find(c=>c.name==='Idle_Loop')||gltf.animations[0];
     if(!idle)return;
-    n.actions={};
-    gltf.animations.forEach(c=>{n.actions[c.name]=mixer.clipAction(c);});
-    n.oldRoot=root;n.oldMixer=mixer;n.oldActions=n.actions;
+    const oldActions={};
+    gltf.animations.forEach(c=>{oldActions[c.name]=mixer.clipAction(c);});
+    n.oldRoot=root;n.oldMixer=mixer;n.oldActions=oldActions;
+    /* v2.2.2 fix: never overwrite n.actions here — if Mixamo already
+       loaded, clobbering actions made Walk play on the invisible old
+       rig while the visible Mixamo body idled (Pappu ghost-glide). */
+    if(!(n.mx&&effectiveQuality()!=='low'))n.actions=oldActions;
     let hand=null;root.traverse(o=>{if(o.name==='hand_r')hand=o;});
     n.oldHand=hand;
     n.mesh.add(root);
@@ -4330,7 +4432,7 @@ const CS=(()=>{
      root.visible=false; /* Mixamo NPC active; old = Low fallback */
     }else{
      n.currentAction='Idle_Loop';
-     n.actions['Idle_Loop'].play();
+     oldActions['Idle_Loop'].play();
      n.mesh.children.forEach(c=>{if(c!==root&&c!==n.tool&&c.name!=='nameLabel'&&(!n.mx||c!==n.mx.root))c.visible=false;});
      n.mixer=mixer;
      if(n.tool&&hand){hand.add(n.tool);n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}
@@ -4362,20 +4464,24 @@ function mxSetup(gltf,scale){
  alias('Jog_Fwd_Loop','Run_Loop');alias('Sprint_Loop','Run_Loop');
  alias('Jog_Fwd_Loop','Walk_Loop');alias('Sprint_Loop','Walk_Loop');
  alias('Idle_Torch_Loop','Idle_Loop');alias('Crouch_Idle_Loop','Idle_Loop');
- alias('Crouch_Fwd_Loop','Walk_Loop');alias('Jump_Start','Run_Loop');
- alias('Jump_Start','Walk_Loop');alias('Punch_Jab','Walk_Loop');
+ alias('Crouch_Fwd_Loop','Walk_Loop');
+ /* v2.2.2: Jump_Start must NOT alias Run (legs ran mid-air).
+    Mixamo hero uses procedural jump pose over Idle; old hero has
+    a real Jump_Start clip. */
+ alias('Jump_Start','Idle_Loop');alias('Punch_Jab','Walk_Loop');
  alias('Punch_Cross','Walk_Loop');alias('PickUp_Table','Idle_Loop');
  alias('Interact','Idle_Loop');alias('Hit_Chest','Idle_Loop');
  alias('Death01','Idle_Loop');
- let handR=null,handL=null,spine=null,tris=0;
+ let handR=null,handL=null,spine=null,tris=0;const bones={};
  root.traverse(o=>{
+  if(o.isBone)bones[o.name]=o;
   if(o.name==='mixamorigRightHand')handR=o;
   if(o.name==='mixamorigLeftHand')handL=o;
   if(o.name==='mixamorigSpine2')spine=o;
   if(o.isMesh&&o.geometry){const g=o.geometry;
    tris+=(g.index?g.index.count:g.attributes.position.count)/3;}
  });
- return {root:root,mixer:mixer,actions:actions,handR:handR,handL:handL,
+ return {root:root,mixer:mixer,actions:actions,bones:bones,handR:handR,handL:handL,
          spine:spine,tris:Math.round(tris)};
 }
 function mxLoad(name,cb){
@@ -4421,7 +4527,7 @@ function mxNPCApply(n){
      c.name==='nameLabel'||c.name==='guardTorch')return;
   c.visible=!want;});
  const wantMixer=want?n.mx.mixer:(n.oldMixer||null);
- if(n.mxMode===want&&n.mixer===wantMixer)return;
+ if(n.mxMode===want&&n.mixer===wantMixer&&n.actions===(want?n.mx.actions:n.oldActions))return;
  n.mxMode=want;
  if(want){n.mixer=n.mx.mixer;n.actions=n.mx.actions;}
  else if(n.oldMixer){n.mixer=n.oldMixer;n.actions=n.oldActions;}
@@ -4465,7 +4571,8 @@ MX.stats=function(){
     playerMesh.add(hero.mx.root);MX.ready.brian=true;mxHeroApply();
   }],
   ['swat',gltf=>{const n=npcs.find(x=>x.name==='Pappu');if(!n)return;
-    n.mx=mxSetup(gltf,0.97);n.mesh.add(n.mx.root);MX.ready.swat=true;mxNPCApply(n);}],
+    n.mx=mxSetup(gltf,0.97);n.mx.root.position.y=-0.06; /* Brian hips track sits higher than Swat legs: feet grounded, no hover */
+    n.mesh.add(n.mx.root);MX.ready.swat=true;mxNPCApply(n);}],
   ['leonard',gltf=>{const n=npcs.find(x=>x.name==='Abbas Kai');if(!n)return;
     n.mx=mxSetup(gltf,0.98);n.mesh.add(n.mx.root);MX.ready.leonard=true;mxNPCApply(n);}],
   ['sophie',gltf=>{const n=npcs.find(x=>x.name==='Meenoli');if(!n)return;
@@ -5741,7 +5848,7 @@ function updatePlayer(dt){
  if(P.dead&&!hero.ready){playerMesh.rotation.x=lerp(playerMesh.rotation.x,-Math.PI/2+0.15,dt*3);}
  else playerMesh.rotation.x=0;
  if(hero.ready)updateHero(dt,{mode:'game',dead:P.dead,crouch:P.crouch,
-  speedNorm:P.speedNorm,airborne:P.y>groundY(P.x,P.z)+0.35&&P.vy>0.5,
+  speedNorm:P.speedNorm,airborne:P.y>groundY(P.x,P.z)+0.16,vy:P.vy,
   attackT:P.attackT<1?P.attackT:undefined,
   collectT:P.collectT<1?P.collectT:undefined,hurt:P.hurtT>0.32});
  else animateHumanoid(playerMesh,P.phase,P.speedNorm,{
@@ -5845,7 +5952,7 @@ function updateEnemies(dt){
   e.hurtT=Math.max(0,e.hurtT-dt);
   e.phase+=dt*(movingNow?spd*1.7:1.2);
   e.y=groundY(e.x,e.z);
-  e.mesh.position.set(e.x,e.y+(e.type==='shadow'?0.25+Math.sin(e.phase*0.7)*0.14:0),e.z);
+  e.mesh.position.set(e.x,e.y+(e.type==='shadow'?0.32+Math.sin(e.phase*0.7)*0.13:0),e.z); // ghost hover over mist/shadow
   e.mesh.rotation.y=e.heading;
   // per-type animation
   const u=e.mesh.userData,t=performance.now()*0.001;
@@ -5861,13 +5968,39 @@ function updateEnemies(dt){
    u.armL.sh.rotation.x=atk*0.6-Math.sin(e.phase)*0.25;
    u.armR.el.rotation.x=-0.3;u.armL.el.rotation.x=-0.3;
    if(u.core)u.core.scale.setScalar(1+Math.sin(t*5)*0.16);
-  }else{ // disguised / shadow
-   const reach=e.state==='chase'?-1.25:-0.25;
-   u.armL.rotation.x=lerp(u.armL.rotation.x,reach+Math.sin(e.phase)*0.3,dt*5);
-   u.armR.rotation.x=lerp(u.armR.rotation.x,reach-Math.sin(e.phase)*0.3,dt*5);
-   u.armL.rotation.z=0.22;u.armR.rotation.z=-0.22;
-   e.mesh.rotation.z=Math.sin(t*1.7+e.phase)*0.045; // unnatural sway
+  }else{ // disguised / shadow (ghost)
+   const reach=e.state==='chase'?-1.35:-0.3;
+   u.armL.rotation.x=lerp(u.armL.rotation.x,reach+Math.sin(e.phase)*0.34,dt*5);
+   u.armR.rotation.x=lerp(u.armR.rotation.x,reach-Math.sin(e.phase)*0.34,dt*5);
+   u.armL.rotation.z=0.3+Math.sin(t*1.3+e.phase)*0.08;
+   u.armR.rotation.z=-0.3-Math.sin(t*1.3+e.phase)*0.08;
+   e.mesh.rotation.z=Math.sin(t*1.7+e.phase)*0.05; // unnatural sway
    if(u.eyes)u.eyes.forEach(eye=>eye.visible=e.revealed||e.type==='shadow');
+   if(e.type==='shadow'){
+    // head: slow wrong tilt + sudden twitch every few seconds
+    e.twitchT=(e.twitchT||rr(2,5))-dt;
+    if(e.twitchT<=0){e.twitchT=rr(2.2,5);e.twitch=0.16;}
+    e.twitch=Math.max(0,(e.twitch||0)-dt);
+    if(u.head){
+     u.head.rotation.z=0.34+Math.sin(t*0.6+e.phase)*0.14+(e.twitch>0?Math.sin(t*90)*0.22:0);
+     u.head.rotation.x=0.22+Math.sin(t*0.9+e.phase)*0.07;
+     u.head.rotation.y=Math.sin(t*0.45+e.phase)*0.3+(e.twitch>0?0.5:0);
+    }
+    if(u.strips)u.strips.forEach(st=>{
+     st.rotation.x=Math.sin(t*2.1+st.userData.ph)*(movingNow?0.34:0.16)-(movingNow?0.22:0);});
+    if(u.mist)u.mist.forEach((sp,i)=>{
+     const a=t*0.55+sp.userData.ph;
+     sp.position.x=Math.sin(a)*0.62;sp.position.z=Math.cos(a)*0.55-(movingNow?0.35:0);
+     sp.position.y=0.2+Math.sin(t*1.4+sp.userData.ph)*0.1;
+     sp.material.opacity=0.26+0.16*Math.sin(t*1.1+sp.userData.ph*2);});
+    if(u.blob){const bs=1+Math.sin(e.phase*0.7)*0.1;u.blob.scale.set(bs,bs,1);}
+    // whisper proximity: nearer ghost = more frequent soft whispers
+    e.whisperT=(e.whisperT||rr(3,7))-dt;
+    if(dist<20&&e.whisperT<=0&&G.state==='playing'){
+     e.whisperT=clamp(dist*0.45,2.2,9)+rr(0,2);
+     try{AudioSys.whisper();}catch(err){}
+    }
+   }
   }
  }
 }
