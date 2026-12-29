@@ -5,7 +5,7 @@
    and first load is as fast as the connection allows. After one
    full online load everything is cached and the game opens offline.
    Bump CACHE_VERSION when shell files change. */
-const CACHE_VERSION = 'churam-v2.2.1-preview-mixamo-2026-12-29';
+const CACHE_VERSION = 'churam-v2.2.2-preview-charfix-ghost-2026-12-29';
 
 const CORE = [
   './',
