@@ -14,3 +14,9 @@ FBX (48–115 MB each, 4K textures) -> simplified quantized
 meshopt-compressed GLB (hero 14,483 tris; NPCs ~7.8k tris),
 512px textures (256px hair), Kerala clothing tints.
 Meshopt decoder: meshoptimizer by Arseny Kapoulkine (MIT).
+
+Update v2.2.5-preview (2026-12-29): Brian also uses Mixamo
+Jump / Falling Idle / Landing / Punching / Cross Punch /
+Standing Melee Attack Horizontal / Running Jump, converted
+animation-only into the same hero GLB (attack clips upper-body
+only, root translation stripped; game physics owns position).

@@ -2156,9 +2156,30 @@ function animateHumanoid(g,phase,speedNorm,opts){
  u.legL.knee.rotation.x=Math.max(0,-Math.cos(phase))*speedNorm*0.9+crouch*1.5;
  u.legR.knee.rotation.x=Math.max(0,Math.cos(phase))*speedNorm*0.9+crouch*1.15;
  if(opts.attackT!==undefined&&opts.attackT<1){
-  const t=opts.attackT,wind=t<0.35?-t/0.35*0.9:lerp(-0.9,1.5,(t-0.35)/0.65);
-  u.armR.sh.rotation.x=wind;u.armR.el.rotation.x=t<0.35?-1.6:-0.25;
-  u.armL.sh.rotation.x=-swing*0.6;u.armL.el.rotation.x=-0.4;
+  /* v2.2.5 code-hero attack: jab (left) / cross (right) punches and
+     one-hand weapon swings, torso twist + guard hand. Keyframes:
+     windup -> strike -> hold -> recover. */
+  const t=opts.attackT,kind=opts.attackKind||'jab';
+  const seg=(a,b)=>{const k=clamp((t-a)/(b-a),0,1);return k*k*(3-2*k);};
+  const wind=seg(0,0.28)*(1-seg(0.28,0.52));
+  const strike=seg(0.28,0.52)*(1-seg(0.62,1));
+  const side=(kind==='jab')?-1:1; /* jab=left, cross/swing=right */
+  const atkArm=side<0?u.armL:u.armR, grdArm=side<0?u.armR:u.armL;
+  const weapon=(kind==='swing'||kind==='swing2');
+  const dir=(kind==='swing2')?-1:1;
+  if(weapon){
+   atkArm.sh.rotation.x=wind*0.85-strike*1.55;
+   atkArm.sh.rotation.z=side*(wind*-0.55*dir+strike*0.75*dir);
+   atkArm.el.rotation.x=-0.55*wind-0.12*strike;
+  }else{
+   atkArm.sh.rotation.x=wind*0.5-strike*1.52;
+   atkArm.sh.rotation.z=side*(0.12-strike*0.18);
+   atkArm.el.rotation.x=-1.45*wind-0.06*strike-0.25*(1-wind-strike);
+  }
+  grdArm.sh.rotation.x=-0.72*(wind+strike)-swing*0.3*(1-wind-strike);
+  grdArm.el.rotation.x=-1.35*(wind+strike)-0.4*(1-wind-strike);
+  u.hips.rotation.y=side*dir*(-0.34*wind+0.42*strike);
+  u.hips.rotation.x+=0.14*strike;
  }else if(opts.collectT!==undefined&&opts.collectT<1){
   const bend=Math.sin(opts.collectT*Math.PI);
   u.hips.rotation.x+=bend*0.75;u.armR.sh.rotation.x=-bend*1.15;u.armL.sh.rotation.x=-bend*0.7;
@@ -2167,7 +2188,8 @@ function animateHumanoid(g,phase,speedNorm,opts){
   u.armL.sh.rotation.x=-swing*0.85;u.armR.sh.rotation.x=swing*0.85;
   u.armL.el.rotation.x=-0.35-speedNorm*0.5;u.armR.el.rotation.x=-0.35-speedNorm*0.5;
  }
- u.armL.sh.rotation.z=0.1;u.armR.sh.rotation.z=-0.1;
+ if(!(opts.attackT!==undefined&&opts.attackT<1)){
+  u.armL.sh.rotation.z=0.1;u.armR.sh.rotation.z=-0.1;u.hips.rotation.y=0;}
  u.head.rotation.y=opts.headYaw||0;
  /* v2.2.4 jump pose (code hero / Low fallback): crouch, tuck/split,
     reach, never running legs */
@@ -2176,9 +2198,15 @@ function animateHumanoid(g,phase,speedNorm,opts){
   u.legL.hip.rotation.x=-0.95;u.legR.hip.rotation.x=-0.7;
   u.legL.knee.rotation.x=1.45;u.legR.knee.rotation.x=1.2;
   u.armL.sh.rotation.x=0.75;u.armR.sh.rotation.x=0.75;
+ }else if(opts.landT>0){
+  const k=clamp(opts.landT/0.2,0,1);
+  u.hips.position.y-=0.2*k;u.hips.rotation.x+=0.34*k;
+  u.legL.hip.rotation.x=-0.8*k;u.legR.hip.rotation.x=-0.55*k;
+  u.legL.knee.rotation.x=1.25*k;u.legR.knee.rotation.x=0.95*k;
+  u.armL.sh.rotation.x=-0.7*k;u.armR.sh.rotation.x=-0.45*k;
  }else if(opts.airborne){
   const vy=opts.vy||0;
-  const tuck=vy>1.4?1:vy>-1.8?0.62:0.3;
+  const tuck=clamp(0.58+vy*0.085,0.28,1);
   u.hips.rotation.x+=0.16;
   u.legL.hip.rotation.x=-1.05*tuck;u.legR.hip.rotation.x=0.38*tuck-0.12;
   u.legL.knee.rotation.x=1.6*tuck;u.legR.knee.rotation.x=0.55*tuck+0.15;
@@ -2197,7 +2225,8 @@ function setWeaponVisual(kind){
  const heroHand=(typeof hero!=='undefined'&&hero.ready)?hero.handR:null;
  const hand=heroHand||playerMesh.userData.armR.el;
  weaponMesh=new THREE.Group();
- if(heroHand){weaponMesh.position.set(0,0.06,0.02);weaponMesh.rotation.x=0;}
+ if(heroHand){weaponMesh.position.set(0,0.05,0.03);
+  weaponMesh.rotation.set(hero.mode==='mx'?1.35:0,0,hero.mode==='mx'?0.15:0);}
  else{weaponMesh.position.set(0,-0.46,0.05);weaponMesh.rotation.x=1.25;}
  if(kind==='stick'){const s=cyl(0.035,0.05,0.95,M.wood,0,0.4,0,weaponMesh);s.rotation.z=0.08;}
  else if(kind==='pipe'){cyl(0.04,0.04,0.85,M.metal,0,0.36,0,weaponMesh);}
@@ -2226,52 +2255,137 @@ playerBeam.visible=false;playerMesh.add(playerBeam);
    The model rides inside playerMesh, so position/heading/visibility
    (menu, cinematic, gameplay, death) are inherited unchanged. */
 const hero={ready:false,mixer:null,actions:{},current:'',root:null,
- handR:null,handL:null,torchProp:null,lastAttackT:9,lastCollectT:9,oneShot:0};
+ handR:null,handL:null,torchProp:null,lastAttackT:9,lastCollectT:9,oneShot:0,
+ lastAttackSeq:0,lastLandSeq:0,landT:0,overlay:null,overlayT:0,attackBlend:0};
 function heroPlay(name,fade,timeScale,once){
  if(!hero.ready||!hero.actions[name])return;
  const a=hero.actions[name];
- if(hero.current===name&&!once){a.timeScale=timeScale||1;return;}
+ if(hero.current===name&&!once){a.timeScale=timeScale||1;
+  a.setEffectiveWeight(hero.overlay?0.3:1);hero.baseAction=a;return;}
  const prev=hero.actions[hero.current];
  a.reset();a.timeScale=timeScale||1;
  a.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);
- a.clampWhenFinished=!!once;a.enabled=true;a.setEffectiveWeight(1);
+ a.clampWhenFinished=!!once;a.enabled=true;
+ a.setEffectiveWeight(hero.overlay?0.3:1);
  a.fadeIn(fade===undefined?0.22:fade);a.play();
- if(prev&&prev!==a)prev.fadeOut(fade===undefined?0.22:fade);
- hero.current=name;
- if(once)hero.oneShot=a.getClip().duration/(timeScale||1);
+ if(prev&&prev!==a&&prev!==hero.overlay)prev.fadeOut(fade===undefined?0.22:fade);
+ hero.current=name;hero.baseAction=a;
+ if(once)hero.oneShot=Math.min(0.9,a.getClip().duration/(timeScale||1));
 }
+/* v2.2.5 attack/jump animation.
+   Root cause of "no attack animation" + "jump still unsatisfying":
+   the old-hero loader wrote its Quaternius clips into hero.actions,
+   which by then WAS hero.mx.actions (load race), so Brian's
+   Idle/Walk/Jump were replaced by actions bound to the old mixer
+   (never updated: frozen/sliding Brian) and Punch_Jab played on the
+   invisible old rig. Loader is isolated below; Brian has no punch
+   clip, so fists/weapon use a procedural upper-body overlay on top
+   of locomotion (never a Walk alias). Named clip slots Punch_Jab /
+   Punch_Cross / Melee_Swing / Running_Jump are used automatically
+   if a future Brian GLB contains them. */
+function heroRealClip(name){
+ const a=hero.actions[name];
+ return (a&&hero.mixer&&a.getMixer()===hero.mixer)?a:null;
+}
+function heroOverlay(name,timeScale,startT,endT){
+ const a=heroRealClip(name);if(!a)return false;
+ if(hero.overlay&&hero.overlay!==a)hero.overlay.fadeOut(0.06);
+ a.reset();a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true;
+ if(startT)a.time=startT;
+ a.enabled=true;a.setEffectiveWeight(2.6);a.timeScale=timeScale||1;
+ if(hero.baseAction&&hero.baseAction!==a)hero.baseAction.setEffectiveWeight(0.3);
+ a.fadeIn(0.05);a.play();
+ hero.overlay=a;
+ hero.overlayT=((endT||a.getClip().duration)-(startT||0))/(timeScale||1);
+ return true;
+}
+const JUMP_CLIP_MX={crouch:0.54,takeoff:0.72,apex:1.02}; /* measured scrub */
+const JUMP_CLIP_OLD={crouch:0.38,takeoff:0.52,apex:0.78,land:1.08};
 function updateHero(dt,ctx){
  if(!hero.ready)return;
  ctx=ctx||{};
  if(hero.torchProp)hero.torchProp.visible=!!P.flashlight;
- if(hero.oneShot>0){hero.oneShot-=dt;hero.mixer.update(dt);
-  hero.lastAttackT=ctx.attackT===undefined?9:ctx.attackT;
-  hero.lastCollectT=ctx.collectT===undefined?9:ctx.collectT;return;}
- const atk=ctx.attackT, col=ctx.collectT;
+ const atkActive=ctx.attackT!==undefined&&ctx.attackT<1;
+ const newAttack=ctx.attackSeq!==undefined&&ctx.attackSeq!==hero.lastAttackSeq;
+ if(newAttack)hero.lastAttackSeq=ctx.attackSeq;
+ if(ctx.landSeq!==undefined&&ctx.landSeq!==hero.lastLandSeq){
+  hero.lastLandSeq=ctx.landSeq;
+  hero.landT=(ctx.speedNorm>0.85)?0.24:0.42;
+  if(hero.mode==='mx'&&heroRealClip('Landing')&&ctx.mode==='game'){
+   hero.current='';heroPlay('Landing',0.05,1.7,true);
+   hero.oneShot=0;hero.actions['Landing'].time=0.28;
+  }
+ }else if(hero.landT>0)hero.landT-=dt;
+ /* attack: real clip as a blended overlay when one exists (old/Low
+    hero Punch_Jab/Punch_Cross, or a future Brian clip); otherwise
+    the procedural pose below. Locomotion/jump base keeps playing,
+    so attacking while moving or airborne never freezes the legs. */
+ if(newAttack&&ctx.mode==='game'&&!ctx.dead){
+  const kind=ctx.attackKind||'jab';
+  const slot=kind==='jab'?'Punch_Jab':kind==='cross'?'Punch_Cross':
+   (heroRealClip('Melee_Swing')?'Melee_Swing':'Punch_Cross');
+  const a=heroRealClip(slot);
+  const aliased=a&&(a===hero.actions['Walk_Loop']||a===hero.actions['Idle_Loop']);
+  if(a&&!aliased){
+   const dur=ctx.attackDur||0.36;
+   /* measured strike peaks (scrub): jab clip t0.60, cross t1.10,
+      melee contact t0.90. Start offsets + speeds put the peak at
+      the hit moment (~150-170ms), tails trimmed. */
+   const tune=hero.mode==='mx'?{
+    Punch_Jab:{start:0.22,ts:2.4,end:1.03},
+    Punch_Cross:{start:0.62,ts:3.0,end:1.72},
+    Melee_Swing:{start:0.38,ts:3.0,end:1.75}}[slot]:null;
+   if(tune)heroOverlay(slot,tune.ts,tune.start,tune.end);
+   else heroOverlay(slot,clamp(a.getClip().duration/(dur*1.35),1.2,3.4));
+  }
+ }
+ if(hero.overlayT>0){hero.overlayT-=dt;
+  if(hero.overlayT<=0&&hero.overlay){hero.overlay.fadeOut(0.14);hero.overlay=null;
+   if(hero.baseAction)hero.baseAction.setEffectiveWeight(1);}}
+ if(hero.oneShot>0)hero.oneShot-=dt;
+ const col=ctx.collectT;
+ const keepOneShot=hero.oneShot>0&&!atkActive&&!ctx.airborne&&!ctx.dead&&!ctx.jumpWind;
  if(ctx.dead){if(hero.current!=='Death01')heroPlay('Death01',0.35,1,true);}
- else if(atk!==undefined&&atk<0.25&&hero.lastAttackT>=0.25){
-  heroPlay(P.weapon&&P.weapon!=='fists'?'Punch_Cross':'Punch_Jab',0.07,2.1,true);
- }else if(col!==undefined&&col<0.25&&hero.lastCollectT>=0.25){
+ else if(keepOneShot){/* collect/hurt clip finishing */}
+ else if(col!==undefined&&col<0.25&&hero.lastCollectT>=0.25){
   heroPlay('PickUp_Table',0.12,1.25,true);
  }else if(ctx.reach){heroPlay('Interact',0.3,0.55,false);}
- else if(ctx.hurt){heroPlay('Hit_Chest',0.06,1.4,true);}
- else if(ctx.airborne){
-   /* v2.2.3 real Mixamo clips: Jump rising, Falling_Idle falling,
-      Landing on touchdown (below). Physics owns height (hips Y was
-      capped in conversion), clips own the pose. */
-   if(hero.mode==='mx'&&hero.actions['Jump_Start']){
-     /* v2.2.4 retimed: start at the clip's crouch/takeoff (0.55s),
-        play fast so it matches the 0.64s physics arc, then Falling */
-     if(!hero.wasAirborne){hero.current='';heroPlay('Jump_Start',0.05,2.9,true);
-       hero.oneShot=0;hero.actions['Jump_Start'].time=0.55;}
-     else if((ctx.vy||0)<=-1.4&&hero.actions['Falling_Loop'])
-       heroPlay('Falling_Loop',0.12,1.35,false);
-   }
-   else if(hero.current!=='Jump_Start')heroPlay('Jump_Start',0.1,2.4,true);
+ else if(ctx.hurt&&hero.mode==='old'){heroPlay('Hit_Chest',0.06,1.4,true);}
+ else if(ctx.airborne||ctx.jumpWind){
+  /* Jump pose is SCRUBBED from the real clip mapped to physics
+     phase (crouch -> takeoff -> apex), then Falling_Loop for the
+     descent. No fast-forwarded clip, no leg overlay fighting it. */
+  const jc=hero.mode==='mx'?JUMP_CLIP_MX:JUMP_CLIP_OLD;
+  const runJump=hero.mode==='mx'&&heroRealClip('Running_Jump')&&(ctx.takeoffSpeed||0)>5.5;
+  if(ctx.jumpWind){
+   if(hero.current!=='Jump_Start'){hero.current='';heroPlay('Jump_Start',0.05,0,true);hero.oneShot=0;}
+   const a=hero.actions['Jump_Start'];
+   if(a)a.time=lerp(0.34,jc.crouch,clamp(ctx.jumpWindP||0,0,1));
+  }else if((ctx.vy||0)>-0.8){
+   const name=runJump?'Running_Jump':'Jump_Start';
+   if(hero.current!==name){hero.current='';heroPlay(name,0.06,0,true);hero.oneShot=0;}
+   const a=hero.actions[name];
+   if(a){const vy0=Math.max(2,ctx.jumpVy0||6.3);
+    const p=clamp(1-Math.max(0,ctx.vy||0)/vy0,0,1);
+    const dur=a.getClip().duration;
+    a.time=runJump?lerp(0.05,0.40,p*p*(3-2*p))
+                  :lerp(jc.takeoff,jc.apex,p*p*(3-2*p));}
+  }else if(runJump){
+   if(hero.current!=='Running_Jump'){hero.current='';heroPlay('Running_Jump',0.06,0,true);hero.oneShot=0;}
+   const a=hero.actions['Running_Jump'];
+   if(a)a.time=lerp(0.40,0.68,clamp((-ctx.vy-0.8)/6.5,0,1));
+  }else if(hero.mode==='mx'&&heroRealClip('Falling_Loop')){
+   heroPlay('Falling_Loop',0.14,1,false);
+  }else{
+   if(hero.current!=='Jump_Start'){hero.current='';heroPlay('Jump_Start',0.06,0,true);hero.oneShot=0;}
+   const a=hero.actions['Jump_Start'];
+   if(a){const p=clamp((-ctx.vy-0.8)/6.5,0,1);
+    a.time=lerp(jc.apex,jc.land||jc.apex+0.35,p);}
+  }
  }
- else if(hero.mode==='mx'&&hero.landT>0&&hero.actions['Landing']&&ctx.mode==='game'){
-   if(hero.current!=='Landing'){heroPlay('Landing',0.05,4.4,true);
-     hero.oneShot=0;hero.actions['Landing'].time=0.16;}
+ else if(hero.landT>0&&ctx.mode==='game'&&hero.mode==='mx'&&heroRealClip('Landing')){
+  if(hero.current!=='Landing'){hero.current='';heroPlay('Landing',0.05,1.7,true);
+   hero.oneShot=0;hero.actions['Landing'].time=0.28;}
  }
  else if(ctx.mode==='cine'){
   if(ctx.walk)heroPlay('Walk_Loop',0.25,1.15);
@@ -2283,80 +2397,118 @@ function updateHero(dt,ctx){
  }else if(ctx.speedNorm>1.35){heroPlay('Sprint_Loop',0.18,clamp(ctx.speedNorm*4.6/6.4,0.9,1.5));}
  else if(ctx.speedNorm>0.22){heroPlay('Jog_Fwd_Loop',0.2,clamp(ctx.speedNorm*4.6/3.2,0.75,1.55));}
  else heroPlay(P.flashlight?'Idle_Torch_Loop':'Idle_Loop',0.3,1);
- hero.lastAttackT=atk===undefined?9:atk;
+ hero.lastAttackT=ctx.attackT===undefined?9:ctx.attackT;
  hero.lastCollectT=col===undefined?9:col;
  hero.mixer.update(dt);
- /* v2.2.4 procedural jump overlay on the Mixamo rig: crouch windup,
-    knee tuck + leg split + arm swing airborne, land crouch. Blended
-    in/out so there is no pose pop; base clips keep the body motion. */
+ /* procedural overlays (Mixamo rig): attack pose when no real clip
+    is playing, plus a whisper of jump lean/balance. */
  if(hero.mode==='mx'&&hero.mx&&hero.mx.bones&&ctx.mode==='game'){
-  const want=(ctx.airborne||ctx.jumpWind||hero.landT>0)?1:0;
-  hero.jumpBlend=lerp(hero.jumpBlend||0,want,Math.min(1,dt*16));
+  const wantAtk=(atkActive&&!hero.overlay)?1:0;
+  hero.attackBlend=lerp(hero.attackBlend||0,wantAtk,Math.min(1,dt*(wantAtk?26:11)));
+  if(hero.attackBlend>0.02)
+   mxAttackPose(hero.mx.bones,ctx.attackKind||'jab',clamp(ctx.attackT||0,0,1),hero.attackBlend);
+  if(ctx.crouch&&!ctx.airborne){ /* Brian has no crouch clip: pose it */
+   const B=hero.mx.bones;
+   _boneRot(B,'mixamorigLeftUpLeg',_jx,0.85);_boneRot(B,'mixamorigRightUpLeg',_jx,0.7);
+   _boneRot(B,'mixamorigLeftLeg',_jx,1.25);_boneRot(B,'mixamorigRightLeg',_jx,1.05);
+   _boneRot(B,'mixamorigSpine',_jx,0.38);
+   if(B['mixamorigHips'])B['mixamorigHips'].position.y-=0.34;
+  }
+  const wantJump=(ctx.airborne||ctx.jumpWind)?1:0;
+  hero.jumpBlend=lerp(hero.jumpBlend||0,wantJump,Math.min(1,dt*10));
   if(hero.jumpBlend>0.02)mxJumpPose(hero.mx.bones,ctx,dt,hero.jumpBlend);
  }
- /* v2.2.3: real Mixamo Jump/Falling/Landing clips replace the
-    v2.2.2 procedural jump pose. Track touchdown for Landing. */
- if(ctx.mode==='game'){
-   if(!ctx.airborne&&hero.wasAirborne)hero.landT=0.32;
-   else if(hero.landT>0)hero.landT-=dt;
-   hero.wasAirborne=!!ctx.airborne;
- }
+ hero.wasAirborne=!!ctx.airborne;
 }
-const _jq=new THREE.Quaternion(),_jx=new THREE.Vector3(1,0,0),_jz=new THREE.Vector3(0,0,1);
+const _jq=new THREE.Quaternion(),_jx=new THREE.Vector3(1,0,0),
+ _jy=new THREE.Vector3(0,1,0),_jz=new THREE.Vector3(0,0,1);
 function _boneRot(bones,name,axis,ang){const b=bones[name];if(!b)return;
  _jq.setFromAxisAngle(axis,ang);b.quaternion.multiply(_jq);}
+/* Procedural punch / weapon swing on the Mixamo rig. Bone signs were
+   measured on Brian: right arm forward = -Z, elbow bend = -Z,
+   arm out/up = -X, spine twist bringing right shoulder forward =
+   +Y (all mirrored for the left side). Keyframes windup -> strike
+   -> hold -> recover, interpolated with easing. */
+function mxAttackPose(bones,kind,t,blend){
+ const side=(kind==='jab')?-1:1;
+ const weapon=(kind==='swing'||kind==='swing2');
+ const dir=(kind==='swing2')?-1:1;
+ const K=weapon?[
+  {t:0,   fwd:0,   bend:0.25,out:0,   twist:0,    lean:0,   guard:0},
+  {t:0.30,fwd:-0.55*dir,bend:0.85,out:1.05,twist:-0.42*dir,lean:-0.04,guard:0.7},
+  {t:0.54,fwd:1.42*dir,bend:0.10,out:0.30,twist:0.58*dir,lean:0.20,guard:1},
+  {t:0.64,fwd:1.30*dir,bend:0.18,out:0.42,twist:0.50*dir,lean:0.17,guard:1},
+  {t:1,   fwd:0,   bend:0.25,out:0,   twist:0,    lean:0,   guard:0}
+ ]:[
+  {t:0,   fwd:0,   bend:0.25,out:0,   twist:0,    lean:0,   guard:0},
+  {t:0.28,fwd:-0.32,bend:1.32,out:0.10,twist:-0.36,lean:0.02,guard:0.85},
+  {t:0.52,fwd:1.66,bend:0.06,out:-0.06,twist:kind==='cross'?0.46:0.28,lean:0.17,guard:1},
+  {t:0.62,fwd:1.58,bend:0.12,out:-0.04,twist:kind==='cross'?0.40:0.24,lean:0.15,guard:1},
+  {t:1,   fwd:0,   bend:0.25,out:0,   twist:0,    lean:0,   guard:0}
+ ];
+ let a=K[0],b=K[K.length-1];
+ for(let i=0;i<K.length-1;i++)if(t>=K[i].t&&t<=K[i+1].t){a=K[i];b=K[i+1];break;}
+ let k=(t-a.t)/Math.max(0.0001,b.t-a.t);k=clamp(k,0,1);
+ k=(b.t-a.t<0.3&&a.t>0.2&&a.t<0.4)?1-Math.pow(1-k,3):k*k*(3-2*k); /* strike snaps */
+ const P2={};for(const f of['fwd','bend','out','twist','lean','guard'])
+  P2[f]=lerp(a[f],b[f],k)*blend;
+ if(kind==='swing2')P2.fwd*=0.62; /* backhand ends across, not behind */
+ const sN=side<0?'Left':'Right', gN=side<0?'Right':'Left';
+ _boneRot(bones,'mixamorig'+sN+'Arm',_jz,-side*P2.fwd);
+ _boneRot(bones,'mixamorig'+sN+'Arm',_jx,-side*P2.out);
+ _boneRot(bones,'mixamorig'+sN+'ForeArm',_jz,-side*P2.bend);
+ _boneRot(bones,'mixamorig'+sN+'Hand',_jz,-side*0.25*blend);
+ _boneRot(bones,'mixamorig'+sN+'Shoulder',_jy,side*P2.twist*0.35);
+ /* guard hand up by the chin */
+ _boneRot(bones,'mixamorig'+gN+'Arm',_jz,side*0.62*P2.guard);
+ _boneRot(bones,'mixamorig'+gN+'ForeArm',_jz,side*1.30*P2.guard);
+ /* torso + hips twist into the strike, slight forward lean */
+ _boneRot(bones,'mixamorigSpine2',_jy,side*P2.twist*0.72);
+ _boneRot(bones,'mixamorigSpine',_jy,side*P2.twist*0.38);
+ _boneRot(bones,'mixamorigHips',_jy,side*P2.twist*0.30);
+ _boneRot(bones,'mixamorigSpine',_jx,P2.lean);
+ _boneRot(bones,'mixamorigHead',_jy,-side*P2.twist*0.30);
+}
+/* Jump overlay is now only balance/lean on top of the scrubbed clip:
+   the clip owns crouch, legs and arms (v2.2.4's leg overlay fought
+   the clip and read robotic). */
 function mxJumpPose(bones,ctx,dt,blend){
- const vy=ctx.vy||0,b=blend===undefined?1:blend;
- let thighL,thighR,shinL,shinR,arm,lean,elbow,hipDrop=0;
- if(ctx.jumpWind){ /* quick crouch, arms swing back, hips drop */
-  thighL=0.55;thighR=0.45;shinL=0.92;shinR=0.8;arm=0.5;lean=0.3;elbow=0.3;hipDrop=0.2;
- }else if(!ctx.airborne){const k=Math.max(0,(hero.landT||0)/0.32); /* land crouch */
-  thighL=0.5*k;thighR=0.36*k;shinL=0.82*k;shinR=0.62*k;
-  arm=-0.4*k;lean=0.26*k;elbow=0.4*k;hipDrop=0.16*k;
- }else if(vy>1.6){ /* rising: front knee tucked, back leg trailing, arms up */
-  thighL=0.62;thighR=-0.18;shinL=0.98;shinR=0.36;arm=-0.88;lean=0.14;elbow=0.5;
- }else if(vy>-2.0){ /* apex: split eases, arms float out */
-  thighL=0.42;thighR=-0.02;shinL=0.66;shinR=0.3;arm=-0.52;lean=0.08;elbow=0.38;
- }else{ /* falling: legs reach for the ground, arms balance */
-  thighL=0.2;thighR=0.1;shinL=0.32;shinR=0.24;arm=-0.26;lean=0.15;elbow=0.3;
+ const vy=ctx.vy||0,b=blend;
+ if(ctx.jumpWind){ /* arms swing back a touch with the crouch */
+  _boneRot(bones,'mixamorigLeftArm',_jz,-0.30*b);
+  _boneRot(bones,'mixamorigRightArm',_jz,0.30*b);
+  _boneRot(bones,'mixamorigSpine',_jx,0.10*b);
+ }else if(vy<-1.6){ /* falling: arms out for balance */
+  _boneRot(bones,'mixamorigLeftArm',_jz,0.38*b);
+  _boneRot(bones,'mixamorigRightArm',_jz,-0.38*b);
+  _boneRot(bones,'mixamorigSpine',_jx,0.07*b);
+ }else{ /* rising/apex: slight forward lean with momentum */
+  const lean=clamp((ctx.takeoffSpeed||0)*0.016,0,0.14);
+  _boneRot(bones,'mixamorigSpine',_jx,(0.05+lean)*b);
  }
- /* smooth the pose targets so phase changes never snap */
- const J=hero._jumpPose||(hero._jumpPose={thighL:0,thighR:0,shinL:0,shinR:0,arm:0,lean:0,elbow:0});
- const f=Math.min(1,(dt||0.016)*15);
- J.thighL=lerp(J.thighL,thighL,f);J.thighR=lerp(J.thighR,thighR,f);
- J.shinL=lerp(J.shinL,shinL,f);J.shinR=lerp(J.shinR,shinR,f);
- J.arm=lerp(J.arm,arm,f);J.lean=lerp(J.lean,lean,f);J.elbow=lerp(J.elbow,elbow,f);
- _boneRot(bones,'mixamorigLeftUpLeg',_jx,J.thighL*b);
- _boneRot(bones,'mixamorigRightUpLeg',_jx,J.thighR*b);
- _boneRot(bones,'mixamorigLeftLeg',_jx,J.shinL*b);
- _boneRot(bones,'mixamorigRightLeg',_jx,J.shinR*b);
- _boneRot(bones,'mixamorigLeftFoot',_jx,-0.32*b);
- _boneRot(bones,'mixamorigRightFoot',_jx,-0.32*b);
- _boneRot(bones,'mixamorigLeftArm',_jz,J.arm*b);
- _boneRot(bones,'mixamorigRightArm',_jz,-J.arm*0.82*b);
- _boneRot(bones,'mixamorigLeftForeArm',_jx,-J.elbow*b);
- _boneRot(bones,'mixamorigRightForeArm',_jx,-J.elbow*1.25*b);
- _boneRot(bones,'mixamorigSpine',_jx,J.lean*b);
- /* hips drop for crouch/land (mixer rewrites hips pos each frame,
-    so offsetting after it never accumulates) */
- const hips=bones['mixamorigHips'];
- if(hips&&hipDrop)hips.position.y-=hipDrop*b;
 }
 loadModelFull('hero-survivor',gltf=>{
  try{
   const root=gltf.scene;root.scale.setScalar(1.08);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;}});
-  hero.mixer=new THREE.AnimationMixer(root);
-  gltf.animations.forEach(clip=>{hero.actions[clip.name]=hero.mixer.clipAction(clip);});
-  if(!hero.actions['Idle_Loop']||!hero.actions['Walk_Loop'])return; /* keep code hero */
+  /* v2.2.5 RACE FIX: old-hero clips go in their OWN actions object.
+     Writing them into hero.actions overwrote Brian's Mixamo actions
+     (same object once mxHeroApply ran) with actions bound to this
+     mixer, freezing Brian and hiding the punch on the old rig. */
+  const oldMixer=new THREE.AnimationMixer(root),oldActions={};
+  gltf.animations.forEach(clip=>{oldActions[clip.name]=oldMixer.clipAction(clip);});
+  if(!oldActions['Idle_Loop']||!oldActions['Walk_Loop'])return; /* keep code hero */
+  /* locals only: writing hero.handR here stole Brian's hand pointer
+     (weapon ended up gripped by the invisible old rig) */
+  let oldHandR=null,oldHandL=null,oldSpine=null;
   root.traverse(o=>{
-   if(o.name==='hand_r')hero.handR=o;
-   if(o.name==='hand_l')hero.handL=o;
-   if(o.name==='spine_02')hero.spine=o;
+   if(o.name==='hand_r')oldHandR=o;
+   if(o.name==='hand_l')oldHandL=o;
+   if(o.name==='spine_02')oldSpine=o;
   });
   /* backpack + straps on the spine bone (survivor look) */
-  if(hero.spine){
-   const pack=new THREE.Group();pack.position.set(0,0.02,-0.27);hero.spine.add(pack);
+  if(oldSpine){
+   const pack=new THREE.Group();pack.position.set(0,0.02,-0.27);oldSpine.add(pack);
    box(0.44,0.58,0.24,M.pack,0,0.02,0,pack);
    box(0.36,0.26,0.08,M.woodDark,0,-0.08,-0.15,pack);
    box(0.38,0.14,0.09,M.woodDark,0,0.32,-0.08,pack);
@@ -2366,19 +2518,20 @@ loadModelFull('hero-survivor',gltf=>{
    [-0.16,0.16].forEach(sx=>{box(0.08,0.52,0.03,M.pack,sx,0.05,0.42,pack);});
   }
   /* torch prop in the left hand while the flashlight is on */
-  if(hero.handL){
-   const tp=new THREE.Group();tp.position.set(0,0.05,0.02);hero.handL.add(tp);
+  if(oldHandL){
+   const tp=new THREE.Group();tp.position.set(0,0.05,0.02);oldHandL.add(tp);
    cyl(0.028,0.034,0.2,M.woodDark,0,0.08,0,tp,10);
    const lens=sph(0.04,new THREE.MeshBasicMaterial({color:0xffe9bb}),0,0.19,0,tp);lens.castShadow=false;
    tp.visible=false;hero.torchProp=tp;
   }
-  hero.old={root:root,mixer:hero.mixer,actions:hero.actions,
-   handR:hero.handR,handL:hero.handL,spine:hero.spine};
+  hero.old={root:root,mixer:oldMixer,actions:oldActions,
+   handR:oldHandR,handL:oldHandL,spine:oldSpine};
   playerMesh.add(root);
   if(hero.mx&&effectiveQuality()!=='low'){
    root.visible=false; /* Mixamo hero already active; old = Low fallback */
   }else{
-   hero.root=root;hero.mode='old';
+   hero.root=root;hero.mode='old';hero.mixer=oldMixer;hero.actions=oldActions;
+   hero.handR=oldHandR;hero.handL=oldHandL;hero.spine=oldSpine;
    playerMesh.children.forEach(c=>{if(c!==root&&c!==playerBeam&&(!hero.mx||c!==hero.mx.root))c.visible=false;});
    hero.ready=true;heroPlay('Idle_Loop',0.01,1);
    try{setWeaponVisual(P.weapon);}catch(e){}
@@ -4630,8 +4783,11 @@ function mxSetup(gltf,scale){
  /* v2.2.2: Jump_Start must NOT alias Run (legs ran mid-air).
     Brian has real Mixamo Jump/Falling/Landing clips; alias is
     only a fallback if a character GLB lacks them. */
- alias('Jump_Start','Idle_Loop');alias('Punch_Jab','Walk_Loop');
- alias('Punch_Cross','Walk_Loop');alias('PickUp_Table','Idle_Loop');
+ alias('Jump_Start','Idle_Loop');
+ /* v2.2.5: Punch_Jab/Punch_Cross/Melee_Swing/Running_Jump are real
+    clip SLOTS only. Never alias attack to Walk_Loop (that was the
+    "no attack animation" bug); missing slot = procedural pose. */
+ alias('PickUp_Table','Idle_Loop');
  alias('Interact','Idle_Loop');alias('Hit_Chest','Idle_Loop');
  alias('Death01','Idle_Loop');
  let handR=null,handL=null,spine=null,tris=0;const bones={};
@@ -5247,6 +5403,11 @@ const P={
  hp:100,maxHp:100,hunger:100,thirst:100,battery:100,
  crouch:false,sprinting:false,flashlight:false,weapon:'fists',owned:{fists:true},
  attackCd:0,attackT:9,collectT:9,hurtT:0,dead:false,
+ /* v2.2.5 attack combo + jump skills state (not saved) */
+ combo:0,comboT:0,attackKind:'jab',attackDur:0.36,attackSeq:0,attackBuf:0,
+ hitDelay:-1,hitWeapon:'fists',lungeT:0,
+ coyoteT:0,jumpBufT:0,jumpHeld:false,jumpCutDone:false,jumpWindDur:0.07,
+ jumpVy0:6.3,airVx:0,airVz:0,takeoffSpeed:0,landT:0,landSeq:0,wasAir:false,
  inv:{wood:0,stone:0,food:1,water:1,medicine:0,cloth:0,metal:0,battery:0,rope:0,nails:0}
 };
 P.y=groundY(P.x,P.z);
@@ -5701,8 +5862,8 @@ addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='Enter')finishCinematic();
   else if(e.code==='Space')advanceCinematic();
  }else if(G.state==='playing'){
-  if(e.code==='Space')doJump();
-  if(e.code==='KeyF')doAttack();
+  if(e.code==='Space'&&!e.repeat)doJump();
+  if(e.code==='KeyF'&&!e.repeat)doAttack();
   if(e.code==='KeyE')doInteract();
   if(e.code==='KeyC')toggleCrouch();
   if(e.code==='KeyL')toggleTorch();
@@ -5713,7 +5874,8 @@ addEventListener('keydown',e=>{
   document.querySelectorAll('.overlay:not(.hidden)').forEach(o=>o.classList.add('hidden'));G.state='playing';
  }
 });
-addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keyup',e=>{keys[e.code]=false;
+ if(e.code==='Space')doJumpRelease();});
 const joyBase=$('joyBase'),joyKnob=$('joyKnob');
 function joyMove(e){
  const r=joyBase.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
@@ -5750,7 +5912,12 @@ renderer.domElement.addEventListener('pointerup',e=>{
 renderer.domElement.addEventListener('wheel',e=>{G.camDist=clamp(G.camDist+e.deltaY*0.01,4.5,13);},{passive:true});
 addEventListener('contextmenu',e=>e.preventDefault());
 function bindBtn(id,fn){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();AudioSys.init();fn();});}
-bindBtn('btnAtk',doAttack);bindBtn('btnJump',doJump);bindBtn('btnUse',doInteract);
+bindBtn('btnAtk',doAttack);bindBtn('btnUse',doInteract);
+(function(){const b=$('btnJump');
+ b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();AudioSys.init();doJump();});
+ const rel=e=>{e.preventDefault();doJumpRelease();};
+ b.addEventListener('pointerup',rel);b.addEventListener('pointercancel',rel);
+ b.addEventListener('pointerleave',rel);})();
 bindBtn('btnRun',toggleRun);bindBtn('btnCrouch',toggleCrouch);bindBtn('btnTorch',toggleTorch);
 $('btnMap').addEventListener('click',()=>{AudioSys.init();openMap();});
 $('btnInv').addEventListener('click',()=>{AudioSys.init();openInventory();});
@@ -5767,28 +5934,63 @@ function syncToggles(){
  $('btnCrouch').classList.toggle('on',P.crouch);
  $('btnTorch').classList.toggle('on',P.flashlight);
 }
+/* v2.2.5 jump skills: input buffering + coyote time + variable
+   height (tap = short hop, hold = full jump). doJump only records
+   intent; updatePlayer consumes it when grounded/coyote. */
 function doJump(){
  if(G.state!=='playing'||P.dead)return;
- const gy=groundY(P.x,P.z);
- /* v2.2.4: 90ms crouch windup, then a snappier launch (was a floaty
-    instant hop with a slow clip). No stamina, as before. */
- if(P.y<=gy+0.05&&P.jumpWind<=0){P.jumpWind=0.09;AudioSys.noise(0.1,0.06,340);}
+ P.jumpBufT=0.15;P.jumpHeld=true;
 }
+function doJumpRelease(){
+ P.jumpHeld=false;
+ /* jump cut: releasing early while rising shortens the jump */
+ if(G.state==='playing'&&!P.dead&&P.vy>2.4&&!P.jumpCutDone&&
+    P.y>groundY(P.x,P.z)+0.1){P.vy*=0.45;P.jumpCutDone=true;}
+}
+/* v2.2.5 attack: alternating jab/cross combo (fists) or alternating
+   weapon swings, hit lands at the strike moment (~140-170ms in),
+   small forward lunge, soft aim assist, input buffering so combo
+   taps are never eaten. */
 function doAttack(){
- if(G.state!=='playing'||P.dead||P.attackCd>0)return;
- P.attackCd=0.46;P.attackT=0;AudioSys.swing();
- const w=WEAPONS[P.weapon],fx=Math.sin(P.heading),fz=Math.cos(P.heading);
+ if(G.state!=='playing'||P.dead)return;
+ if(P.attackCd>0){P.attackBuf=0.20;return;}
+ startAttack();
+}
+function startAttack(){
+ const weapon=P.weapon,isWeapon=weapon&&weapon!=='fists';
+ if(P.comboT<=0)P.combo=0;
+ P.attackKind=isWeapon?(P.combo?'swing2':'swing'):(P.combo?'cross':'jab');
+ P.combo=1-P.combo;P.comboT=0.85;
+ P.attackDur=isWeapon?0.44:0.36;
+ P.attackCd=isWeapon?0.40:0.32;
+ P.attackT=0;P.attackSeq++;
+ P.hitDelay=isWeapon?0.17:(P.attackKind==='cross'?0.16:0.15);P.hitWeapon=weapon;
+ const gy=groundY(P.x,P.z);
+ P.lungeT=(P.y<=gy+0.1)?0.14:0;
+ /* soft aim assist: turn toward a close enemy in front arc */
+ let best=null,bestD=3.4;
+ for(const e of enemies){if(e.dead)continue;
+  const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
+  if(d<bestD){let dh=Math.atan2(dx,dz)-P.heading;
+   while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
+   if(Math.abs(dh)<1.25){best=dh;bestD=d;}}}
+ if(best!==null)P.heading+=best*0.7;
+ AudioSys.swing();
+}
+function resolveAttackHit(){
+ const w=WEAPONS[P.hitWeapon]||WEAPONS.fists;
+ const fx=Math.sin(P.heading),fz=Math.cos(P.heading);
  let hitAny=false;
  for(const e of enemies){
   if(e.dead)continue;
   const dx=e.x-P.x,dz=e.z-P.z,d=Math.hypot(dx,dz);
   const reach=w.range+(e.type==='guardian'?0.9:e.type==='beast'?0.5:0);
   if(d<reach&&(dx*fx+dz*fz)/(d||1)>0.25){
-   damageEnemy(e,w.dmg*(P.weapon==='torch'&&e.type==='shadow'?1.8:1),Math.atan2(dx,dz));
+   damageEnemy(e,w.dmg*(P.hitWeapon==='torch'&&e.type==='shadow'?1.8:1),Math.atan2(dx,dz));
    hitAny=true;
   }
  }
- if(!hitAny&&P.weapon==='torch')AudioSys.noise(0.2,0.06,900);
+ if(!hitAny&&P.hitWeapon==='torch')AudioSys.noise(0.2,0.06,900);
 }
 let currentInteract=null;
 function doInteract(){
@@ -6036,19 +6238,64 @@ function updatePlayer(dt){
  const moving=il>0.12;
  let speed=P.crouch?2.1:(sprintHeld?8.6:4.6); // v2.1.5: run forever, no stamina
  if(P.hunger<=0||P.thirst<=0)speed*=0.72;
- if(moving&&G.state==='playing'){
+ if(P.landT>0)speed*=0.62; /* short landing recovery, never a freeze */
+ const gy0=groundY(P.x,P.z);
+ const grounded=P.y<=gy0+0.06&&P.vy<=0.01;
+ const airborneNow=!grounded&&P.y>gy0+0.10;
+ /* --- v2.2.5 timers: coyote, buffers, combo, hit, lunge --- */
+ if(grounded)P.coyoteT=0.12;else P.coyoteT=Math.max(0,P.coyoteT-dt);
+ P.jumpBufT=Math.max(0,P.jumpBufT-dt);
+ P.comboT=Math.max(0,P.comboT-dt);
+ P.landT=Math.max(0,P.landT-dt);
+ if(P.attackBuf>0){P.attackBuf-=dt;
+  if(P.attackBuf>0&&P.attackCd<=0&&G.state==='playing'&&!P.dead){
+   P.attackBuf=0;startAttack();}}
+ if(P.hitDelay>=0){P.hitDelay-=dt;
+  if(P.hitDelay<0)resolveAttackHit();}
+ /* jump intent -> crouch windup (shorter at speed: running jump) */
+ if(P.jumpBufT>0&&(grounded||P.coyoteT>0)&&P.jumpWind<=0&&
+    G.state==='playing'&&!P.dead){
+  P.jumpBufT=0;P.coyoteT=0;P.landT=0;
+  const hs=Math.hypot(P.vx,P.vz);
+  P.jumpWindDur=hs>5.5?0.03:hs>2?0.05:0.07;
+  P.jumpWind=P.jumpWindDur;
+  AudioSys.noise(0.08,0.05,340);
+ }
+ /* --- horizontal movement --- */
+ let mx=0,mz=0;
+ if(moving){
   const fx=-Math.sin(G.camYaw),fz=-Math.cos(G.camYaw);
   const rx=-fz,rz=fx;
-  let mx=fx*(-iy)+rx*ix,mz=fz*(-iy)+rz*ix;
+  mx=fx*(-iy)+rx*ix;mz=fz*(-iy)+rz*ix;
   const ml=Math.hypot(mx,mz)||1;mx/=ml;mz/=ml;
+ }
+ if(airborneNow||P.vy>0.01){
+  /* Air control with momentum: takeoff velocity is kept (sprint
+     jump flies far), steering bends it toward input direction,
+     releasing the stick keeps gliding instead of stopping dead. */
+  if(moving){
+   const desX=mx*speed*Math.min(1,il+0.25),desZ=mz*speed*Math.min(1,il+0.25);
+   const k=Math.min(1,dt*3.4);
+   P.airVx=lerp(P.airVx,desX,k);P.airVz=lerp(P.airVz,desZ,k);
+   const targetHeading=Math.atan2(mx,mz);
+   let dh=targetHeading-P.heading;
+   while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
+   P.heading+=dh*Math.min(1,dt*7);
+  }else{
+   const drag=Math.max(0,1-dt*0.22);
+   P.airVx*=drag;P.airVz*=drag;
+  }
+  const np=moveActor(P.x,P.z,P.airVx*dt,P.airVz*dt,0.45,false,false,'player');
+  P.x=np.x;P.z=np.z;P.vx=P.airVx;P.vz=P.airVz;
+  P.speedNorm=lerp(P.speedNorm,Math.min(1.9,Math.hypot(P.airVx,P.airVz)/4.6),dt*8);
+ }else if(moving&&G.state==='playing'){
   const targetHeading=Math.atan2(mx,mz);
   let dh=targetHeading-P.heading;
   while(dh>Math.PI)dh-=Math.PI*2;while(dh<-Math.PI)dh+=Math.PI*2;
   P.heading+=dh*Math.min(1,dt*11);
   const step=speed*dt*Math.min(1,il+0.25);
-  const airborne=P.y>groundY(P.x,P.z)+0.35;
-  const np=moveActor(P.x,P.z,mx*step,mz*step,0.45,false,!airborne,'player');
-  P.vx=dt>0?(np.x-P.x)/dt:0;P.vz=dt>0?(np.z-P.z)/dt:0; // v2.2.4 real velocity (ball kicks)
+  const np=moveActor(P.x,P.z,mx*step,mz*step,0.45,false,true,'player');
+  P.vx=dt>0?(np.x-P.x)/dt:0;P.vz=dt>0?(np.z-P.z)/dt:0; // real velocity (ball kicks)
   P.x=np.x;P.z=np.z;
   P.speedNorm=lerp(P.speedNorm,speed/4.6,dt*8);
   P.phase+=dt*speed*1.85;
@@ -6058,30 +6305,66 @@ function updatePlayer(dt){
   P.speedNorm=lerp(P.speedNorm,0,dt*8);
   P.vx=lerp(P.vx,0,dt*10);P.vz=lerp(P.vz,0,dt*10);
  }
- // gravity / jump (v2.2.4 snappier: vy 6.1, g 19 -> ~0.64s air, ~0.98m)
+ /* attack lunge: a short step into the strike (grounded only) */
+ if(P.lungeT>0){
+  P.lungeT-=dt;
+  if(grounded&&P.speedNorm<1.25){
+   const lp=(P.hitWeapon==='fists'?2.3:2.9)*dt;
+   const np=moveActor(P.x,P.z,Math.sin(P.heading)*lp,Math.cos(P.heading)*lp,
+    0.45,false,true,'player');
+   P.x=np.x;P.z=np.z;
+  }
+ }
+ /* --- vertical: v2.2.5 jump physics ---
+    Before: vy 6.1, g 19 both ways, ~0.64s air, ~0.98m, 90ms windup.
+    Now: vy 6.3, rise g 17.5, fall g 23, apex hang, ~0.71s air,
+    ~1.13m held / ~0.55m tap, windup 30-70ms by speed. */
  const gy=groundY(P.x,P.z);
+ const wasAir=P.wasAir;
  if(P.jumpWind>0){
   P.jumpWind-=dt;
-  if(P.jumpWind<=0&&P.y<=gy+0.12){P.vy=6.1;AudioSys.noise(0.1,0.07,520);}
+  if(P.jumpWind<=0&&P.y<=gy+0.14){
+   P.jumpVy0=P.jumpHeld?6.3:4.6; /* tapped during windup = short hop */
+   P.vy=P.jumpVy0;P.jumpCutDone=!P.jumpHeld;
+   P.airVx=P.vx;P.airVz=P.vz;
+   P.takeoffSpeed=Math.hypot(P.vx,P.vz);
+   AudioSys.noise(0.1,0.07,520);
+  }
  }
- P.vy-=19*dt;P.y+=P.vy*dt;
- if(P.y<gy){P.y=gy;P.vy=0;}
+ const fallSpeed=-P.vy;
+ let g=P.vy>0?17.5:23;
+ if(Math.abs(P.vy)<1.3&&P.y>gy+0.1)g*=0.55; /* apex hang */
+ P.vy-=g*dt;P.y+=P.vy*dt;
+ if(P.y<gy){
+  P.y=gy;
+  if(wasAir&&fallSpeed>1.2){
+   P.landT=0.18;P.landSeq++;
+   if(fallSpeed>4.5){AudioSys.noise(0.12,0.09,240);
+    if(typeof puff==='function')puff(P.x,P.z,4,0.5);}
+  }
+  P.vy=0;
+ }
+ P.wasAir=P.y>gy+0.12;
  P.attackCd=Math.max(0,P.attackCd-dt);
- P.attackT+=dt/0.42;P.collectT+=dt/0.7;P.hurtT=Math.max(0,P.hurtT-dt);
+ P.attackT+=dt/P.attackDur;P.collectT+=dt/0.7;P.hurtT=Math.max(0,P.hurtT-dt);
  playerMesh.position.set(P.x,P.y,P.z);
  playerMesh.rotation.y=P.heading;
- if(P.dead&&!hero.ready){playerMesh.rotation.x=lerp(playerMesh.rotation.x,-Math.PI/2+0.15,dt*3);}
+ if(P.dead&&(!hero.ready||hero.mode==='mx')){playerMesh.rotation.x=lerp(playerMesh.rotation.x,-Math.PI/2+0.15,dt*3);}
  else playerMesh.rotation.x=0;
- if(hero.ready)updateHero(dt,{mode:'game',dead:P.dead,crouch:P.crouch,
-  speedNorm:P.speedNorm,airborne:P.y>groundY(P.x,P.z)+0.16,vy:P.vy,
+ const heroCtx={mode:'game',dead:P.dead,crouch:P.crouch,
+  speedNorm:P.speedNorm,airborne:P.y>groundY(P.x,P.z)+0.12,vy:P.vy,
   jumpWind:P.jumpWind>0,
-  attackT:P.attackT<1?P.attackT:undefined,
-  collectT:P.collectT<1?P.collectT:undefined,hurt:P.hurtT>0.32});
+  jumpWindP:P.jumpWind>0?1-P.jumpWind/Math.max(0.01,P.jumpWindDur):0,
+  jumpVy0:P.jumpVy0,takeoffSpeed:P.takeoffSpeed,landSeq:P.landSeq,
+  attackT:P.attackT<1?P.attackT:undefined,attackKind:P.attackKind,
+  attackSeq:P.attackSeq,attackDur:P.attackDur,
+  collectT:P.collectT<1?P.collectT:undefined,hurt:P.hurtT>0.32};
+ if(hero.ready)updateHero(dt,heroCtx);
  else animateHumanoid(playerMesh,P.phase,P.speedNorm,{
-  crouch:P.crouch,airborne:P.y>groundY(P.x,P.z)+0.16,vy:P.vy,
-  jumpWind:P.jumpWind>0,
-  attackT:P.attackT<1?P.attackT:undefined,
-  collectT:P.collectT<1?P.collectT:undefined,
+  crouch:P.crouch,airborne:heroCtx.airborne,vy:P.vy,
+  jumpWind:P.jumpWind>0,landT:P.landT,
+  attackT:heroCtx.attackT,attackKind:P.attackKind,
+  collectT:heroCtx.collectT,
   lean:P.hurtT>0?-0.22:0
  });
  // flashlight follows facing
