@@ -2169,6 +2169,22 @@ function animateHumanoid(g,phase,speedNorm,opts){
  }
  u.armL.sh.rotation.z=0.1;u.armR.sh.rotation.z=-0.1;
  u.head.rotation.y=opts.headYaw||0;
+ /* v2.2.4 jump pose (code hero / Low fallback): crouch, tuck/split,
+    reach, never running legs */
+ if(opts.jumpWind){
+  u.hips.position.y-=0.22;u.hips.rotation.x+=0.42;
+  u.legL.hip.rotation.x=-0.95;u.legR.hip.rotation.x=-0.7;
+  u.legL.knee.rotation.x=1.45;u.legR.knee.rotation.x=1.2;
+  u.armL.sh.rotation.x=0.75;u.armR.sh.rotation.x=0.75;
+ }else if(opts.airborne){
+  const vy=opts.vy||0;
+  const tuck=vy>1.4?1:vy>-1.8?0.62:0.3;
+  u.hips.rotation.x+=0.16;
+  u.legL.hip.rotation.x=-1.05*tuck;u.legR.hip.rotation.x=0.38*tuck-0.12;
+  u.legL.knee.rotation.x=1.6*tuck;u.legR.knee.rotation.x=0.55*tuck+0.15;
+  u.armL.sh.rotation.x=-2.3*tuck-0.3;u.armR.sh.rotation.x=-1.5*tuck+0.25;
+  u.armL.el.rotation.x=-0.5;u.armR.el.rotation.x=-0.9;
+ }
 }
 
 /* player */
@@ -2244,15 +2260,18 @@ function updateHero(dt,ctx){
       Landing on touchdown (below). Physics owns height (hips Y was
       capped in conversion), clips own the pose. */
    if(hero.mode==='mx'&&hero.actions['Jump_Start']){
-     if(!hero.wasAirborne){hero.current='';heroPlay('Jump_Start',0.08,2.6,true);
-       hero.oneShot=0;hero.actions['Jump_Start'].time=1.25;}
-     else if((ctx.vy||0)<=-1.2&&hero.actions['Falling_Loop'])
-       heroPlay('Falling_Loop',0.15,1,false);
+     /* v2.2.4 retimed: start at the clip's crouch/takeoff (0.55s),
+        play fast so it matches the 0.64s physics arc, then Falling */
+     if(!hero.wasAirborne){hero.current='';heroPlay('Jump_Start',0.05,2.9,true);
+       hero.oneShot=0;hero.actions['Jump_Start'].time=0.55;}
+     else if((ctx.vy||0)<=-1.4&&hero.actions['Falling_Loop'])
+       heroPlay('Falling_Loop',0.12,1.35,false);
    }
-   else if(hero.current!=='Jump_Start')heroPlay('Jump_Start',0.12,1.9,true);
+   else if(hero.current!=='Jump_Start')heroPlay('Jump_Start',0.1,2.4,true);
  }
  else if(hero.mode==='mx'&&hero.landT>0&&hero.actions['Landing']&&ctx.mode==='game'){
-   if(hero.current!=='Landing'){heroPlay('Landing',0.06,3.4,true);hero.oneShot=0;}
+   if(hero.current!=='Landing'){heroPlay('Landing',0.05,4.4,true);
+     hero.oneShot=0;hero.actions['Landing'].time=0.16;}
  }
  else if(ctx.mode==='cine'){
   if(ctx.walk)heroPlay('Walk_Loop',0.25,1.15);
@@ -2267,10 +2286,18 @@ function updateHero(dt,ctx){
  hero.lastAttackT=atk===undefined?9:atk;
  hero.lastCollectT=col===undefined?9:col;
  hero.mixer.update(dt);
+ /* v2.2.4 procedural jump overlay on the Mixamo rig: crouch windup,
+    knee tuck + leg split + arm swing airborne, land crouch. Blended
+    in/out so there is no pose pop; base clips keep the body motion. */
+ if(hero.mode==='mx'&&hero.mx&&hero.mx.bones&&ctx.mode==='game'){
+  const want=(ctx.airborne||ctx.jumpWind||hero.landT>0)?1:0;
+  hero.jumpBlend=lerp(hero.jumpBlend||0,want,Math.min(1,dt*16));
+  if(hero.jumpBlend>0.02)mxJumpPose(hero.mx.bones,ctx,dt,hero.jumpBlend);
+ }
  /* v2.2.3: real Mixamo Jump/Falling/Landing clips replace the
     v2.2.2 procedural jump pose. Track touchdown for Landing. */
  if(ctx.mode==='game'){
-   if(!ctx.airborne&&hero.wasAirborne)hero.landT=0.38;
+   if(!ctx.airborne&&hero.wasAirborne)hero.landT=0.32;
    else if(hero.landT>0)hero.landT-=dt;
    hero.wasAirborne=!!ctx.airborne;
  }
@@ -2278,23 +2305,42 @@ function updateHero(dt,ctx){
 const _jq=new THREE.Quaternion(),_jx=new THREE.Vector3(1,0,0),_jz=new THREE.Vector3(0,0,1);
 function _boneRot(bones,name,axis,ang){const b=bones[name];if(!b)return;
  _jq.setFromAxisAngle(axis,ang);b.quaternion.multiply(_jq);}
-function mxJumpPose(bones,ctx,dt){
- const vy=ctx.vy||0;
- let thigh,shin,arm,lean;
- if(!ctx.airborne){const k=Math.max(0,(hero.landT||0)/0.28); // land crouch, easing out
-  thigh=0.85*k;shin=1.25*k;arm=-0.5*k;lean=0.35*k;}
- else if(vy>1.2){thigh=0.95;shin=1.55;arm=-1.15;lean=0.18;}      // rising: knees tucked up
- else if(vy>-1.6){thigh=0.55;shin=0.95;arm=-0.55;lean=0.1;}      // apex
- else{thigh=0.28;shin=0.45;arm=-0.25;lean=0.16;}                 // falling: legs reach for ground
- _boneRot(bones,'mixamorigLeftUpLeg',_jx,thigh);
- _boneRot(bones,'mixamorigRightUpLeg',_jx,thigh*0.82);
- _boneRot(bones,'mixamorigLeftLeg',_jx,shin);
- _boneRot(bones,'mixamorigRightLeg',_jx,shin*0.85);
- _boneRot(bones,'mixamorigLeftFoot',_jx,-0.35);
- _boneRot(bones,'mixamorigRightFoot',_jx,-0.35);
- _boneRot(bones,'mixamorigLeftArm',_jz,arm);
- _boneRot(bones,'mixamorigRightArm',_jz,-arm);
- _boneRot(bones,'mixamorigSpine',_jx,lean);
+function mxJumpPose(bones,ctx,dt,blend){
+ const vy=ctx.vy||0,b=blend===undefined?1:blend;
+ let thighL,thighR,shinL,shinR,arm,lean,elbow,hipDrop=0;
+ if(ctx.jumpWind){ /* quick crouch, arms swing back, hips drop */
+  thighL=0.55;thighR=0.45;shinL=0.92;shinR=0.8;arm=0.5;lean=0.3;elbow=0.3;hipDrop=0.2;
+ }else if(!ctx.airborne){const k=Math.max(0,(hero.landT||0)/0.32); /* land crouch */
+  thighL=0.5*k;thighR=0.36*k;shinL=0.82*k;shinR=0.62*k;
+  arm=-0.4*k;lean=0.26*k;elbow=0.4*k;hipDrop=0.16*k;
+ }else if(vy>1.6){ /* rising: front knee tucked, back leg trailing, arms up */
+  thighL=0.62;thighR=-0.18;shinL=0.98;shinR=0.36;arm=-0.88;lean=0.14;elbow=0.5;
+ }else if(vy>-2.0){ /* apex: split eases, arms float out */
+  thighL=0.42;thighR=-0.02;shinL=0.66;shinR=0.3;arm=-0.52;lean=0.08;elbow=0.38;
+ }else{ /* falling: legs reach for the ground, arms balance */
+  thighL=0.2;thighR=0.1;shinL=0.32;shinR=0.24;arm=-0.26;lean=0.15;elbow=0.3;
+ }
+ /* smooth the pose targets so phase changes never snap */
+ const J=hero._jumpPose||(hero._jumpPose={thighL:0,thighR:0,shinL:0,shinR:0,arm:0,lean:0,elbow:0});
+ const f=Math.min(1,(dt||0.016)*15);
+ J.thighL=lerp(J.thighL,thighL,f);J.thighR=lerp(J.thighR,thighR,f);
+ J.shinL=lerp(J.shinL,shinL,f);J.shinR=lerp(J.shinR,shinR,f);
+ J.arm=lerp(J.arm,arm,f);J.lean=lerp(J.lean,lean,f);J.elbow=lerp(J.elbow,elbow,f);
+ _boneRot(bones,'mixamorigLeftUpLeg',_jx,J.thighL*b);
+ _boneRot(bones,'mixamorigRightUpLeg',_jx,J.thighR*b);
+ _boneRot(bones,'mixamorigLeftLeg',_jx,J.shinL*b);
+ _boneRot(bones,'mixamorigRightLeg',_jx,J.shinR*b);
+ _boneRot(bones,'mixamorigLeftFoot',_jx,-0.32*b);
+ _boneRot(bones,'mixamorigRightFoot',_jx,-0.32*b);
+ _boneRot(bones,'mixamorigLeftArm',_jz,J.arm*b);
+ _boneRot(bones,'mixamorigRightArm',_jz,-J.arm*0.82*b);
+ _boneRot(bones,'mixamorigLeftForeArm',_jx,-J.elbow*b);
+ _boneRot(bones,'mixamorigRightForeArm',_jx,-J.elbow*1.25*b);
+ _boneRot(bones,'mixamorigSpine',_jx,J.lean*b);
+ /* hips drop for crouch/land (mixer rewrites hips pos each frame,
+    so offsetting after it never accumulates) */
+ const hips=bones['mixamorigHips'];
+ if(hips&&hipDrop)hips.position.y-=hipDrop*b;
 }
 loadModelFull('hero-survivor',gltf=>{
  try{
@@ -2865,7 +2911,7 @@ function updateLivingNPCs(dt,t){
      const ox=n.x+mx-o.x,oz=n.z+mz-o.z,od2=ox*ox+oz*oz;
      if(od2<.72&&od2>.0001){const od=Math.sqrt(od2);mx+=ox/od*step*.55;mz+=oz/od*step*.55;}
     }
-    const np=moveActor(n.x,n.z,mx,mz,.34,false,true);
+    const np=moveActor(n.x,n.z,mx,mz,.34,false,true,n);
     const moved=Math.hypot(np.x-n.x,np.z-n.z);
     n.x=np.x;n.z=np.z;n.moving=moved>step*.12;
     n.phase+=step*speed*3.6;
@@ -3138,6 +3184,25 @@ function updateTrafficCars(dt){
    else{car.s=clamp(car.s,car.len/2,car.route.len-car.len/2);car.speed=0;}
   }
   placeTrafficCar(car);
+  /* v2.2.4: a moving vehicle gently pushes hero/NPCs out of its
+     footprint instead of clipping through them (it also brakes). */
+  if(car.mesh.visible||car.speed>0){
+   const pushOut=(o,r)=>{
+    const np=_pushBox(o.x,o.z,r,car.x,car.z,vehicleHalfW(car),car.len/2,
+     car.fz,-car.fx,car.fx,car.fz);
+    if(!np)return false;
+    const res=collide(np.x,np.z,r,false,o===P?'player':o);
+    o.x=res.x;o.z=res.z;return true;
+   };
+   if(Math.abs(P.x-car.x)<9&&Math.abs(P.z-car.z)<9&&pushOut(P,0.45))
+    playerMesh.position.set(P.x,P.y,P.z);
+   for(const n of npcs){
+    if(!n.mesh.visible)continue;
+    if(Math.abs(n.x-car.x)<9&&Math.abs(n.z-car.z)<9&&pushOut(n,0.34)){
+     n.mesh.position.x=n.x;n.mesh.position.z=n.z;
+    }
+   }
+  }
   const distP=Math.hypot(P.x-car.x,P.z-car.z);
   const low=(typeof G!=='undefined'&&G.quality==='low');
   car.mesh.visible=distP<(low?92:135);
@@ -3446,6 +3511,12 @@ trafficCars.forEach(placeTrafficCar);
   schoolKids.forEach((k,i)=>{
    const st=kidState(k,i);
    k.stateMode=st.mode;k.x=st.x;k.z=st.z;
+   /* v2.2.4: kid steps around the hero instead of through him */
+   if(!st.hidden){try{
+    const dx=k.x-P.x,dz=k.z-P.z,d2=dx*dx+dz*dz;
+    if(d2<0.55&&d2>0.0001){const d=Math.sqrt(d2);
+     k.x=P.x+dx/d*0.74;k.z=P.z+dz/d*0.74;}
+   }catch(e){}}
    let distP=0;try{distP=Math.hypot(P.x-k.x,P.z-k.z);}catch(e){}
    k.mesh.visible=!st.hidden&&distP<(low?72:98);
    k.mesh.position.set(k.x,groundY(k.x,k.z),k.z);
@@ -3553,7 +3624,9 @@ let _footballNight=false;
    const stay=cyl(.045,.055,1.65,woodDark,side*.48,.72,dz,g,8);
    stay.rotation.z=side*.72;
    box(.34,.16,.34,M.rock,side*.88,.08,dz,g);
-   addCollider(gx,C.z+dz,.2);
+   addCollider(gx,C.z+dz,.27); // v2.2.4 post solid, no squeezing through
+   /* side net: post -> back corner is solid too */
+   addSegCollider(gx,C.z+dz,gx+side*.92,C.z+dz,.16);
   });
   const bar=cyl(.07,.07,GOAL_W+.25,woodMat,0,GOAL_H,0,g,10);
   bar.rotation.x=Math.PI/2;
@@ -3563,6 +3636,8 @@ let _footballNight=false;
    lash.position.set(0,GOAL_H-.04,dz);lash.rotation.x=Math.PI/2;
    lash.castShadow=true;g.add(lash);
   });
+  /* back net solid: hero can enter the goal mouth, not pass the net */
+  addSegCollider(gx+side*.92,C.z-GOAL_W/2,gx+side*.92,C.z+GOAL_W/2,.18);
   const back=new THREE.Mesh(new THREE.PlaneGeometry(GOAL_W,GOAL_H),netMat);
   back.position.set(side*.92,GOAL_H/2,0);back.rotation.y=Math.PI/2;g.add(back);
   const top=new THREE.Mesh(new THREE.PlaneGeometry(.92,GOAL_W),netMat);
@@ -3578,6 +3653,7 @@ let _footballNight=false;
   const flag=new THREE.Mesh(new THREE.PlaneGeometry(.52,.34),
    new THREE.MeshStandardMaterial({color:f[2],side:THREE.DoubleSide,roughness:.85}));
   flag.position.set(.27,1.08,0);flag.castShadow=true;g.add(flag);
+  addCollider(x,z,.16); // corner flag stick solid
   group.add(g);
  });
  registerCull(group,C.x,C.z,165);
@@ -3677,6 +3753,45 @@ let _footballNight=false;
  }
 
  const score=[0,0];
+ let heroKickCd=0,heroKicks=0;
+ /* v2.2.4: hero leg/body touch kicks the ball. Direction blends
+    hero->ball with hero run direction; power grows with run speed.
+    A fast shot into the hero deflects off him instead of passing
+    through. Kids then chase the loose ball (existing kidTarget). */
+ function heroBallTouch(){
+  if(mode!=='play'||heroKickCd>0)return false;
+  try{void P.x;}catch(e){return false;} // P not built yet on first call
+  let dx=ball.x-P.x,dz=ball.z-P.z;
+  const d2=dx*dx+dz*dz;
+  if(d2>0.72*0.72)return false;
+  if(ball.y>P.y+1.15)return false; // ball flew over his head
+  const d=Math.sqrt(d2)||0.01;dx/=d;dz/=d;
+  const heroSpeed=Math.hypot(P.vx||0,P.vz||0);
+  const ballSpeed=Math.hypot(ball.vx,ball.vz);
+  const incoming=ball.vx*dx+ball.vz*dz; // <0: ball coming at hero
+  ball.x=P.x+dx*0.74;ball.z=P.z+dz*0.74;
+  if(incoming<-3.2&&heroSpeed<2){
+   /* deflect: reflect off hero, keep some pace */
+   ball.vx=(ball.vx-1.55*incoming*dx)*0.72;
+   ball.vz=(ball.vz-1.55*incoming*dz)*0.72;
+   ball.vy=Math.max(ball.vy,1.15);
+  }else{
+   let kx=dx*0.72,kz=dz*0.72;
+   if(heroSpeed>0.6){kx+=P.vx/heroSpeed*0.62;kz+=P.vz/heroSpeed*0.62;}
+   const kl=Math.hypot(kx,kz)||1;kx/=kl;kz/=kl;
+   const power=clamp(2.3+heroSpeed*1.18,2.3,11.6);
+   ball.vx=kx*power;ball.vz=kz*power;
+   ball.vy=heroSpeed>6?1.7:heroSpeed>3?1.0:0.45;
+  }
+  const wasOwner=ball.owner;
+  ball.owner=null;ball.lastTeam=-1;ball.lastKicker=null;ball.touchCd=0.3;
+  heroKickCd=0.38;heroKicks++;
+  puff(ball.x,ball.z,4,.5);
+  /* kids react at once: nearest of each team + the robbed owner */
+  footballKids.forEach(k=>{k.decideT=Math.min(k.decideT,0.15);});
+  if(wasOwner)showShout(7,wasOwner);
+  return true;
+ }
  let mode='play',modeT=0,goalCount=0,lastGoalTeam=-1,farT=0,fbFrame=0;
  const clampPitch=(v,half,pad)=>clamp(v,-half+pad,half-pad);
  function resetKickoff(team){
@@ -3706,6 +3821,8 @@ let _footballNight=false;
  }
  function updateBall(dt){
   if(ball.touchCd>0)ball.touchCd-=dt;
+  if(heroKickCd>0)heroKickCd-=dt;
+  heroBallTouch();
   if(ball.owner){
    const k=ball.owner;
    const ahead=.52;
@@ -3743,6 +3860,34 @@ let _footballNight=false;
      }
     });
    });
+   /* v2.2.4 net + crossbar bounce (ball cannot pass through) */
+   [-1,1].forEach(side=>{
+    const gx=C.x+side*HX,backX=gx+side*.92;
+    if(Math.abs(ball.z-C.z)<GOAL_W/2&&ball.y<groundY(gx,C.z)+GOAL_H){
+     if(side>0&&ball.x>backX-.24&&ball.x<backX+.6){ball.x=backX-.24;ball.vx=-Math.abs(ball.vx)*.38;}
+     if(side<0&&ball.x<backX+.24&&ball.x>backX-.6){ball.x=backX+.24;ball.vx=Math.abs(ball.vx)*.38;}
+     /* side nets inside the goal box */
+     if((ball.x-gx)*side>0&&(ball.x-gx)*side<.95){
+      if(ball.z>C.z+GOAL_W/2-.24){ball.z=C.z+GOAL_W/2-.24;ball.vz=-Math.abs(ball.vz)*.4;}
+      if(ball.z<C.z-GOAL_W/2+.24){ball.z=C.z-GOAL_W/2+.24;ball.vz=Math.abs(ball.vz)*.4;}
+     }
+    }
+    /* crossbar */
+    const barY=groundY(gx,C.z)+GOAL_H;
+    if(Math.abs(ball.z-C.z)<GOAL_W/2+.1){
+     const bx=ball.x-gx,by=ball.y-barY,bd2=bx*bx+by*by;
+     if(bd2<.3*.3&&bd2>0.0001){
+      const bd=Math.sqrt(bd2),nx=bx/bd,ny=by/bd;
+      const dot=ball.vx*nx+ball.vy*ny;
+      if(dot<0){ball.vx-=1.6*dot*nx;ball.vy-=1.6*dot*ny;puff(ball.x,ball.z,2,.3);}
+      ball.x=gx+nx*.31;ball.y=barY+ny*.31;
+     }
+    }
+   });
+   /* safety: ball somehow far away -> kickoff reset, never lost */
+   if(Math.abs(ball.x-C.x)>HX+7||Math.abs(ball.z-C.z)>HZ+7){
+    resetKickoff(lastGoalTeam===0?1:0);return;
+   }
    /* goal? crosses a goal line inside the wooden posts, under the bar */
    if(mode==='play'){
     const relX=ball.x-C.x,relZ=Math.abs(ball.z-C.z);
@@ -3879,6 +4024,12 @@ let _footballNight=false;
      }else k.decideT=.8;
     }else k.decideT=1.5+Math.random();
    }
+   /* v2.2.4: kid cannot run through the hero; he sidesteps out */
+   try{const dx=k.x-P.x,dz=k.z-P.z,d2=dx*dx+dz*dz;
+    if(d2<0.62&&d2>0.0001){const d=Math.sqrt(d2);
+     k.x=P.x+dx/d*0.79;k.z=P.z+dz/d*0.79;
+     k.x=C.x+clampPitch(k.x-C.x,HX,.45);
+     k.z=C.z+clampPitch(k.z-C.z,HZ,.45);}}catch(e){}
    /* place + animate */
    const gy=groundY(k.x,k.z);
    let jump=0;
@@ -3931,11 +4082,12 @@ let _footballNight=false;
     owner:ball.owner?footballKids.indexOf(ball.owner):-1},
    kids:footballKids.map(k=>({team:k.team,role:k.role,x:k.x,z:k.z,
     visible:k.mesh.visible,fallT:k.fallT,moving:k.moving})),
-   shout:shoutIdx,roadDistCentre:distToRoad(C.x,C.z),
+   shout:shoutIdx,heroKicks:heroKicks,roadDistCentre:distToRoad(C.x,C.z),
    roadDistNearestEdge:Math.min(
     distToRoad(C.x-HX,C.z-HZ),distToRoad(C.x-HX,C.z),distToRoad(C.x-HX,C.z+HZ),
     distToRoad(C.x,C.z-HZ),distToRoad(C.x,C.z+HZ),
     distToRoad(C.x+HX,C.z-HZ),distToRoad(C.x+HX,C.z),distToRoad(C.x+HX,C.z+HZ))}),
+  ballObj:ball,heroTouch:()=>heroBallTouch(),
   forceShot:team=>{
    const k=footballKids[team?4:1];
    ball.owner=k;k.x=C.x+(team?-6.5:6.5);k.z=C.z;
@@ -5091,7 +5243,7 @@ const G={
  spawnTimer:8, ambientTimer:3, thunderTimer:20, stepTimer:0, menuAngle:0
 };
 const P={
- x:42,z:-112,y:0,vy:0,heading:2.75,speedNorm:0,phase:0,
+ x:42,z:-112,y:0,vy:0,vx:0,vz:0,jumpWind:0,heading:2.75,speedNorm:0,phase:0,
  hp:100,maxHp:100,hunger:100,thirst:100,battery:100,
  crouch:false,sprinting:false,flashlight:false,weapon:'fists',owned:{fists:true},
  attackCd:0,attackT:9,collectT:9,hurtT:0,dead:false,
@@ -5618,7 +5770,9 @@ function syncToggles(){
 function doJump(){
  if(G.state!=='playing'||P.dead)return;
  const gy=groundY(P.x,P.z);
- if(P.y<=gy+0.05){P.vy=5.6;AudioSys.noise(0.12,0.08,400);} // v2.1.5: no stamina
+ /* v2.2.4: 90ms crouch windup, then a snappier launch (was a floaty
+    instant hop with a slow clip). No stamina, as before. */
+ if(P.y<=gy+0.05&&P.jumpWind<=0){P.jumpWind=0.09;AudioSys.noise(0.1,0.06,340);}
 }
 function doAttack(){
  if(G.state!=='playing'||P.dead||P.attackCd>0)return;
@@ -5748,7 +5902,31 @@ function colliderGrid(){
  }
  _colGrid=grid;_colGridN=colliders.length;return grid;
 }
-function collide(x,z,r,enemy){
+/* v2.2.4 dynamic solids: moving vehicles, football/school kids and
+   NPCs are solid for the hero (and NPCs), not ghosts to walk through.
+   dynSelf = 'player' for the hero, the NPC object for an NPC (excluded
+   from its own test), undefined for enemies (ghost may pass). */
+function _pushCircle(x,z,r,cx,cz,cr){
+ const dx=x-cx,dz=z-cz,rr=cr+r,d2=dx*dx+dz*dz;
+ if(d2>=rr*rr)return null;
+ if(d2>0.0001){const d=Math.sqrt(d2);return {x:cx+dx/d*rr,z:cz+dz/d*rr};}
+ return {x:cx+rr,z:cz};
+}
+function _pushBox(x,z,r,cx,cz,hw,hd,ax,az,bx,bz){
+ /* a = local +x axis (unit), b = local +z/forward axis (unit) */
+ const dx=x-cx,dz=z-cz;
+ if(dx>hw+hd+r||dx<-(hw+hd+r)||dz>hw+hd+r||dz<-(hw+hd+r))return null;
+ let lx=dx*ax+dz*az,lz=dx*bx+dz*bz;
+ const qx=clamp(lx,-hw,hw),qz=clamp(lz,-hd,hd);
+ const ddx=lx-qx,ddz=lz-qz,d2=ddx*ddx+ddz*ddz;
+ if(d2>r*r)return null;
+ if(d2>0.000001){const d=Math.sqrt(d2);lx=qx+ddx/d*r;lz=qz+ddz/d*r;}
+ else{const px=hw-Math.abs(lx),pz=hd-Math.abs(lz);
+  if(px<pz)lx=(lx>=0?1:-1)*(hw+r);else lz=(lz>=0?1:-1)*(hd+r);}
+ return {x:cx+lx*ax+lz*bx,z:cz+lx*az+lz*bz};
+}
+function vehicleHalfW(car){return car.kind==='bus'?1.18:car.kind==='auto'?0.72:0.88;}
+function collide(x,z,r,enemy,dynSelf){
  x=clamp(x,-HALF+4,HALF-4);z=clamp(z,-HALF+4,HALF-4);
  const near=colliderGrid().get(Math.floor(x/8)*4096+Math.floor(z/8))||[];
  for(let pass=0;pass<2;pass++){
@@ -5790,15 +5968,46 @@ function collide(x,z,r,enemy){
     else{x=px+rr2;z=pz;}
    }
   }
+  if(dynSelf!==undefined&&!enemy){
+   /* vehicles: footprint box matched to body (bus/auto/car) */
+   if(typeof trafficCars!=='undefined'&&!_trafficNight)for(const car of trafficCars){
+    if(car.fx===undefined)continue;
+    const np=_pushBox(x,z,r,car.x,car.z,vehicleHalfW(car),car.len/2,
+     car.fz,-car.fx,car.fx,car.fz);
+    if(np){x=np.x;z=np.z;}
+   }
+   /* football + school kids */
+   if(typeof footballKids!=='undefined')for(const k of footballKids){
+    if(!k.mesh.visible)continue;
+    const np=_pushCircle(x,z,r,k.x,k.z,k.fallT>0?0.44:0.34);
+    if(np){x=np.x;z=np.z;}
+   }
+   if(typeof schoolKids!=='undefined')for(const k of schoolKids){
+    if(!k.mesh.visible)continue;
+    const np=_pushCircle(x,z,r,k.x,k.z,0.32);
+    if(np){x=np.x;z=np.z;}
+   }
+   /* NPCs (visible ones; night-hidden villagers are inside houses) */
+   if(typeof npcs!=='undefined')for(const n of npcs){
+    if(n===dynSelf||!n.mesh||!n.mesh.visible)continue;
+    const np=_pushCircle(x,z,r,n.x,n.z,0.36);
+    if(np){x=np.x;z=np.z;}
+   }
+   /* hero is solid for NPCs too */
+   if(dynSelf!=='player'&&typeof P!=='undefined'){
+    const np=_pushCircle(x,z,r,P.x,P.z,0.42);
+    if(np){x=np.x;z=np.z;}
+   }
+  }
  }
  return {x:x,z:z};
 }
 /* Stepped movement: substeps prevent tunnelling at sprint speed, and a
    slope limit stops climbing retaining walls/cliffs while ramps and
    hillsides stay walkable. Axis-separated fallback gives wall sliding. */
-function moveActor(x,z,dx,dz,r,enemy,slopeLimit){
+function moveActor(x,z,dx,dz,r,enemy,slopeLimit,dynSelf){
  const dist=Math.hypot(dx,dz);
- const steps=Math.max(1,Math.ceil(dist/0.22));
+ const steps=Math.max(1,Math.ceil(dist/0.17)); // v2.2.4 finer: no sprint tunnelling past posts/vehicles
  let cx=x,cz=z;
  for(let i=0;i<steps;i++){
   const sx=dx/steps,sz=dz/steps;
@@ -5806,7 +6015,7 @@ function moveActor(x,z,dx,dz,r,enemy,slopeLimit){
   let moved=false;
   for(let ti=0;ti<3;ti++){
    const tx=ti===2?cx:cx+sx,tz=ti===1?cz:cz+sz;
-   const np=collide(tx,tz,r,enemy);
+   const np=collide(tx,tz,r,enemy,dynSelf);
    if(slopeLimit&&groundY(np.x,np.z)-gy0>0.42)continue;
    if(Math.abs(np.x-cx)>0.0001||Math.abs(np.z-cz)>0.0001||ti===2){
     cx=np.x;cz=np.z;moved=true;break;
@@ -5838,7 +6047,8 @@ function updatePlayer(dt){
   P.heading+=dh*Math.min(1,dt*11);
   const step=speed*dt*Math.min(1,il+0.25);
   const airborne=P.y>groundY(P.x,P.z)+0.35;
-  const np=moveActor(P.x,P.z,mx*step,mz*step,0.45,false,!airborne);
+  const np=moveActor(P.x,P.z,mx*step,mz*step,0.45,false,!airborne,'player');
+  P.vx=dt>0?(np.x-P.x)/dt:0;P.vz=dt>0?(np.z-P.z)/dt:0; // v2.2.4 real velocity (ball kicks)
   P.x=np.x;P.z=np.z;
   P.speedNorm=lerp(P.speedNorm,speed/4.6,dt*8);
   P.phase+=dt*speed*1.85;
@@ -5846,10 +6056,15 @@ function updatePlayer(dt){
   if(G.stepTimer<=0){G.stepTimer=3.1;if(P.y<=groundY(P.x,P.z)+0.1)AudioSys.step(sprintHeld);}
  }else{
   P.speedNorm=lerp(P.speedNorm,0,dt*8);
+  P.vx=lerp(P.vx,0,dt*10);P.vz=lerp(P.vz,0,dt*10);
  }
- // gravity / jump
+ // gravity / jump (v2.2.4 snappier: vy 6.1, g 19 -> ~0.64s air, ~0.98m)
  const gy=groundY(P.x,P.z);
- P.vy-=15.5*dt;P.y+=P.vy*dt;
+ if(P.jumpWind>0){
+  P.jumpWind-=dt;
+  if(P.jumpWind<=0&&P.y<=gy+0.12){P.vy=6.1;AudioSys.noise(0.1,0.07,520);}
+ }
+ P.vy-=19*dt;P.y+=P.vy*dt;
  if(P.y<gy){P.y=gy;P.vy=0;}
  P.attackCd=Math.max(0,P.attackCd-dt);
  P.attackT+=dt/0.42;P.collectT+=dt/0.7;P.hurtT=Math.max(0,P.hurtT-dt);
@@ -5859,10 +6074,12 @@ function updatePlayer(dt){
  else playerMesh.rotation.x=0;
  if(hero.ready)updateHero(dt,{mode:'game',dead:P.dead,crouch:P.crouch,
   speedNorm:P.speedNorm,airborne:P.y>groundY(P.x,P.z)+0.16,vy:P.vy,
+  jumpWind:P.jumpWind>0,
   attackT:P.attackT<1?P.attackT:undefined,
   collectT:P.collectT<1?P.collectT:undefined,hurt:P.hurtT>0.32});
  else animateHumanoid(playerMesh,P.phase,P.speedNorm,{
-  crouch:P.crouch,
+  crouch:P.crouch,airborne:P.y>groundY(P.x,P.z)+0.16,vy:P.vy,
+  jumpWind:P.jumpWind>0,
   attackT:P.attackT<1?P.attackT:undefined,
   collectT:P.collectT<1?P.collectT:undefined,
   lean:P.hurtT>0?-0.22:0
