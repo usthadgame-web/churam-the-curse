@@ -1,32 +1,21 @@
-/* CHURAM offline service worker (GitHub Pages copy).
-   v2.0.1 loading fix: precache ONLY the small shell. The big model/
-   texture/game files are cached at runtime as the loading screen
-   downloads them, so the phone never downloads 8 MB twice at once
-   and first load is as fast as the connection allows. After one
-   full online load everything is cached and the game opens offline.
-   Bump CACHE_VERSION when shell files change. */
-const CACHE_VERSION = 'churam-v2.3.3-preview-transition-2026-12-30';
+/* CHURAM root service worker — Coming Soon lock.
+   Friends' link shows only the Coming Soon page. On activate this
+   deletes the old cached game (every churam-* cache except its own
+   and the private preview caches) and claims clients, so anyone
+   who opens the link online updates from the cached game to
+   Coming Soon. Requests for the private preview path are bypassed
+   entirely: never intercepted, never cached here. */
+const CACHE_VERSION = 'churam-coming-soon-2026-12-30';
 
 const CORE = [
   './',
-  './index.html',
-  './manifest.webmanifest'
-];
-
-/* Real icon PNGs are not in the repo yet (only .b64 copies), so
-   these may 404. Never let a missing icon fail the install. */
-const OPTIONAL = [
-  './apple-touch-icon.png',
-  './icon-192.png',
-  './icon-512.png',
-  './favicon-32.png'
+  './index.html'
 ];
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE_VERSION);
     await cache.addAll(CORE);
-    await Promise.allSettled(OPTIONAL.map((url) => cache.add(url)));
     await self.skipWaiting();
   })());
 });
@@ -36,12 +25,23 @@ self.addEventListener('activate', (event) => {
     const names = await caches.keys();
     await Promise.all(
       names
-        .filter((name) => name !== CACHE_VERSION)
+        .filter((name) =>
+          name.startsWith('churam-') &&
+          name !== CACHE_VERSION &&
+          !name.startsWith('churam-preview-'))
         .map((name) => caches.delete(name))
     );
     await self.clients.claim();
   })());
 });
+
+function isPreviewRequest(request, url) {
+  if (/\/preview-[a-z0-9]+\//.test(url.pathname)) return true;
+  try {
+    if (request.referrer && /\/preview-[a-z0-9]+\//.test(new URL(request.referrer).pathname)) return true;
+  } catch (err) { /* ignore malformed referrer */ }
+  return false;
+}
 
 function isPageRequest(request, url) {
   return request.mode === 'navigate' ||
@@ -54,13 +54,15 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  /* Cross-origin (e.g. Google Fonts) goes straight to the network.
-     Offline it simply fails and the game falls back to system fonts. */
   if (url.origin !== self.location.origin) return;
 
+  /* Private preview: hands off completely. */
+  if (isPreviewRequest(request, url)) return;
+
   if (isPageRequest(request, url)) {
-    /* Page: network-first so updates arrive whenever Ameen is
-       online, cache fallback so the game still opens offline. */
+    /* Page: network-first so the lock (and later the reopening)
+       arrives whenever online; cache fallback shows Coming Soon
+       offline instead of any old cached game. */
     event.respondWith((async () => {
       const cache = await caches.open(CACHE_VERSION);
       try {
@@ -71,8 +73,7 @@ self.addEventListener('fetch', (event) => {
         }
         return fresh;
       } catch (err) {
-        const cached = (await cache.match(request, { ignoreSearch: true })) ||
-          (await cache.match('./index.html')) ||
+        const cached = (await cache.match('./index.html')) ||
           (await cache.match('./'));
         if (cached) return cached;
         throw err;
@@ -81,17 +82,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  /* Assets (three.min.js, models-*.js, textures.js, game.js):
-     cache-first once downloaded, stored at runtime on first fetch.
-     ignoreSearch so the ?v= cache-buster still hits the cache. */
-  event.respondWith((async () => {
-    const cache = await caches.open(CACHE_VERSION);
-    const cached = await cache.match(request, { ignoreSearch: true });
-    if (cached) return cached;
-    const fresh = await fetch(request);
-    if (fresh && fresh.ok) {
-      event.waitUntil(cache.put(request, fresh.clone()));
-    }
-    return fresh;
-  })());
+  /* Anything else same-origin (old game asset requests from a
+     stale page): network only, never cached here, so the lock
+     does not keep the game alive in this cache. */
+  event.respondWith(fetch(request));
 });

@@ -2,566 +2,67 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05070d">
 <link rel="icon" href="data:,">
-<title>CHURAM: THE CURSE OF DARKNESS</title>
-<script>
-addEventListener('DOMContentLoaded',function(){
- var l=document.createElement('link');l.rel='stylesheet';
- l.href='https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700;900&family=Manrope:wght@500;600;700;800&display=swap';
- document.head.appendChild(l);
-});
-</script>
+<title>CHURAM: THE CURSE OF DARKNESS — Coming Soon</title>
+<meta name="description" content="CHURAM: THE CURSE OF DARKNESS — under construction. Coming soon.">
 <script>
 (function(){try{
  if(!window.isSecureContext||!('serviceWorker' in navigator)||!location.hostname.endsWith('.github.io'))return;
- var register=function(){navigator.serviceWorker.register('sw.js').catch(function(){});};
+ var register=function(){navigator.serviceWorker.register('sw.js').then(function(r){if(r&&r.update)r.update();}).catch(function(){});};
  if(document.readyState==='complete')register();else addEventListener('load',register,{once:true});
 }catch(e){}})();
 </script>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;overflow:hidden;background:#060a08;color:#f2ead8;font-family:Manrope,system-ui,-apple-system,sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
-#game{position:fixed;inset:0}
-#stage{position:fixed;left:0;top:0;width:100%;height:100%;overflow:hidden;background:#060a08;container-type:size;transform-origin:center center}
-body.forced-landscape #stage{left:50%;top:50%;transform:translate(-50%,-50%) rotate(90deg)}
-#turnHint{position:fixed;left:50%;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%) translateY(8px);z-index:60;display:flex;align-items:center;gap:9px;max-width:92cqw;padding:11px 18px;background:rgba(8,12,9,.94);border:1px solid #d8a94e;border-radius:999px;font-size:13px;font-weight:800;text-align:center;box-shadow:0 12px 34px rgba(0,0,0,.6);opacity:0;pointer-events:none;transition:opacity .5s,transform .5s}
-#turnHint .arr{font-size:22px;line-height:1;color:#d8a94e}
-body.forced-landscape:not(.turn-hint-done) #turnHint{opacity:1;transform:translateX(-50%) translateY(0)}
-/* ---------- Story cinematic ---------- */
-#cine{position:fixed;inset:0;z-index:17;pointer-events:auto;cursor:pointer}
-.cineBar{position:absolute;left:0;right:0;height:11cqh;background:#000;transition:transform .9s cubic-bezier(.22,.8,.3,1);z-index:2}
-.cineBar.top{top:0;transform:translateY(-101%)}
-.cineBar.bottom{bottom:0;transform:translateY(101%)}
-#cine.show .cineBar{transform:translateY(0)}
-#cineTitle{position:absolute;top:3.2cqh;left:22px;z-index:3;font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:15px;font-weight:900;letter-spacing:.34em;color:#f2ead8;opacity:0;transition:opacity 1s .4s}
-#cineTitle span{display:block;font-family:Manrope,system-ui,sans-serif;font-size:11px;font-weight:700;letter-spacing:.08em;color:#d8a94e;margin-top:3px}
-#cine.show #cineTitle{opacity:1}
-#btnSkipCine{position:absolute;top:calc(11cqh + 12px);right:16px;z-index:4;min-height:46px;padding:10px 20px;border-radius:999px;border:1px solid rgba(216,169,78,.75);background:rgba(8,12,9,.78);color:#f2ead8;font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:14px;font-weight:700;letter-spacing:.18em;backdrop-filter:blur(5px)}
-#btnSkipCine:active{background:rgba(216,169,78,.45)}
-#cineSub{position:absolute;left:50%;bottom:calc(11cqh + 18px);transform:translateX(-50%);z-index:3;width:min(780px,92cqw);text-align:center;padding:12px 22px;background:linear-gradient(180deg,rgba(0,0,0,0),rgba(0,0,0,.72) 32%,rgba(0,0,0,.78));border-radius:14px;pointer-events:none}
-#cineSub.swap{animation:cineSubIn .7s ease both}
-@keyframes cineSubIn{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
-#cineMal{font-size:clamp(17px,2.7cqw,25px);font-weight:800;line-height:1.45;color:#fff;text-shadow:0 2px 14px #000}
-#cineEn{font-size:clamp(13px,1.8cqw,17px);font-weight:700;line-height:1.45;color:#e3d5ae;margin-top:5px;text-shadow:0 2px 10px #000}
-#cineWhisper{font-size:clamp(14px,2.1cqw,19px);font-weight:800;font-style:italic;color:#ff8a7a;margin-top:7px;text-shadow:0 2px 12px #000,0 0 18px rgba(216,35,26,.55)}
-#cineWhisper:empty{display:none}
-#cineTap{position:absolute;right:20px;bottom:3.6cqh;z-index:3;font-size:12px;font-weight:800;letter-spacing:.12em;color:rgba(242,234,216,.72);pointer-events:none}
-#cineProgress{position:absolute;left:0;right:0;bottom:0;height:3px;background:rgba(242,234,216,.16);z-index:4}
-#cineProgressFill{height:100%;background:#d8a94e;transform-origin:left center;transform:scaleX(0)}
-canvas{display:block}
-button{font-family:inherit;cursor:pointer}
-.hidden{display:none!important}
-/* ---------- HUD ---------- */
-#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
-#vitals{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:12px;width:196px;padding:10px 12px;background:linear-gradient(160deg,rgba(8,12,9,.78),rgba(8,12,9,.45));border:1px solid rgba(216,169,78,.28);border-radius:10px;}
-.vrow{display:flex;align-items:center;gap:7px;margin:5px 0;font-size:10px;font-weight:800;letter-spacing:.08em}
-.vrow span{width:56px;flex:none;white-space:nowrap;color:#cfc4a8}
-.vbar{flex:1;height:7px;background:rgba(255,255,255,.14);border-radius:4px;overflow:hidden}
-.vfill{height:100%;border-radius:4px;transition:width .25s}
-#hpFill{background:linear-gradient(90deg,#8e2620,#d84a3c)}
-#stFill{background:linear-gradient(90deg,#2e7d4f,#57c785)}
-#huFill{background:linear-gradient(90deg,#b06a1e,#e09a3e)}
-#thFill{background:linear-gradient(90deg,#256b8e,#4db3dd)}
-#weaponLine{margin-top:7px;font-size:11px;color:#e8dcc0;font-weight:700}
-#weaponLine b{color:#d8a94e}
-#missionBox{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);max-width:min(480px,44cqw);text-align:center;padding:8px 16px;background:linear-gradient(180deg,rgba(8,12,9,.72),rgba(8,12,9,.35));border:1px solid rgba(216,169,78,.25);border-radius:10px;}
-#missionTitle{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:13px;font-weight:700;letter-spacing:.14em;color:#d8a94e;text-transform:uppercase}
-#missionText{font-size:13px;font-weight:700;line-height:1.3;margin-top:2px}
-#missionDist{font-size:11px;color:#b9ac8d;font-weight:700;margin-top:1px}
-#topRight{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none}
-#clockBox{padding:7px 13px;background:rgba(8,12,9,.72);border:1px solid rgba(216,169,78,.28);border-radius:10px;text-align:right;}
-#clockTime{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
-#clockPhase{font-size:10px;font-weight:800;letter-spacing:.14em;color:#d8a94e;text-transform:uppercase;margin-top:3px}
-#topBtns{display:flex;gap:8px;pointer-events:auto}
-.iconBtn{width:46px;height:46px;border-radius:12px;border:1px solid rgba(216,169,78,.4);background:rgba(10,14,11,.78);color:#f2ead8;font-size:19px;display:flex;align-items:center;justify-content:center;}
-.iconBtn:active{background:rgba(216,169,78,.35)}
-#compass{position:absolute;top:calc(104px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:12px;font-weight:700;letter-spacing:.35em;color:rgba(242,234,216,.85);text-shadow:0 1px 6px #000}
-#prompt{position:absolute;z-index:4;left:50%;bottom:calc(150px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);padding:9px 18px;background:rgba(8,12,9,.85);border:1px solid #d8a94e;border-radius:999px;font-size:14px;font-weight:800;white-space:nowrap;max-width:92cqw;overflow:hidden;text-overflow:ellipsis}
-#prompt b{color:#d8a94e}
-#toast{position:absolute;left:50%;top:22%;transform:translate(-50%,-8px);padding:11px 22px;background:rgba(8,12,9,.88);border:1px solid rgba(216,169,78,.55);border-radius:10px;font-size:15px;font-weight:800;text-align:center;opacity:0;transition:opacity .3s,transform .3s;max-width:90cqw;pointer-events:none}
-#toast.show{opacity:1;transform:translate(-50%,0)}
-#toast small{display:block;font-size:12px;color:#cbbd97;font-weight:700;margin-top:2px}
-#grade{position:fixed;inset:0;pointer-events:none;z-index:18;background:radial-gradient(ellipse at 50% 42%,transparent 46%,rgba(2,6,4,.42) 100%),linear-gradient(180deg,rgba(255,190,110,.07),transparent 34%,transparent 72%,rgba(4,18,14,.20))}
-#grain{position:fixed;inset:-40px;pointer-events:none;z-index:19;opacity:.045;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");}
-@keyframes grainShift{0%{transform:translate(0,0)}25%{transform:translate(-14px,9px)}50%{transform:translate(11px,-13px)}75%{transform:translate(-8px,-7px)}100%{transform:translate(0,0)}}
-@media (prefers-reduced-motion:reduce){#grain{animation:none}}
-#menuSoundHint{position:absolute;right:18px;bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));z-index:3;min-height:48px;padding:12px 20px;border-radius:999px;border:1px solid rgba(216,169,78,.85);background:rgba(20,14,6,.9);color:#ffe9b8;font-size:14px;font-weight:800;letter-spacing:.04em;backdrop-filter:blur(5px);transition:opacity .8s;animation:soundPulse 1.6s ease-in-out infinite}
-@keyframes soundPulse{0%,100%{box-shadow:0 0 0 0 rgba(216,169,78,.55)}50%{box-shadow:0 0 0 12px rgba(216,169,78,0)}}
-@media (prefers-reduced-motion:reduce){#menuSoundHint{animation:none}}
-#menuSoundHint.playing{color:#d8a94e;animation:none;border-color:rgba(216,169,78,.5);background:rgba(8,12,9,.78);font-size:12px;min-height:40px;padding:9px 15px}
-#menuSoundHint.faded{opacity:0;pointer-events:none}
-#cineVoiceNote{position:absolute;left:18px;top:calc(11cqh + 12px);z-index:3;max-width:min(430px,70cqw);padding:8px 13px;border-radius:999px;border:1px solid rgba(216,169,78,.55);background:rgba(8,12,9,.82);color:#e8dcc0;font-size:12px;font-weight:800;pointer-events:none}
-body.forced-landscape #cineVoiceNote{left:calc(18px + env(safe-area-inset-top,0px))}
-body.forced-landscape #menuSoundHint{right:calc(18px + var(--shell-bottom));bottom:16px}
-#damageVignette{position:fixed;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at center,transparent 52%,rgba(160,20,14,.55) 100%);opacity:0;transition:opacity .15s}
-#fadeBlack{position:fixed;inset:0;background:#000;pointer-events:none;z-index:40;opacity:0;transition:opacity .8s}
-/* v2.3.3 story-to-game transition: HUD + controls hint fade in */
-#hud{transition:opacity 1.1s ease}
-#hud.hudFade{opacity:0}
-#hud.hudFade *{pointer-events:none!important}
-#controlsHint{position:absolute;left:50%;bottom:calc(118px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);z-index:6;padding:9px 18px;background:rgba(8,12,9,.82);border:1px solid rgba(216,169,78,.55);border-radius:999px;font-size:13px;font-weight:800;color:#f2ead8;white-space:nowrap;max-width:94cqw;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .9s ease;pointer-events:none}
-#controlsHint.show{opacity:1}
-#controlsHint b{color:#d8a94e}
-body.forced-landscape #controlsHint{bottom:104px;left:calc(50% - var(--shell-bottom) / 2)}
-#chapterCard{transition:opacity 1s ease}
-#chapterMal{font-size:17px;color:#cfd8cf;font-weight:700;margin-top:10px}
-/* ---------- Touch controls ---------- */
-#joyBase{position:absolute;left:22px;bottom:calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:128px;height:128px;border-radius:50%;border:2px solid rgba(242,234,216,.35);background:radial-gradient(circle,rgba(10,14,11,.25),rgba(10,14,11,.55));pointer-events:auto;touch-action:none}
-#joyKnob{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;background:radial-gradient(circle at 35% 30%,rgba(242,234,216,.9),rgba(160,148,118,.85));transform:translate(-50%,-50%);box-shadow:0 4px 14px rgba(0,0,0,.5)}
-#actionBtns{position:absolute;right:18px;bottom:calc(22px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));width:196px;height:196px;pointer-events:none}
-.actBtn{position:absolute;width:62px;height:62px;border-radius:50%;border:2px solid rgba(242,234,216,.4);background:rgba(10,14,11,.62);color:#f2ead8;font-size:10px;font-weight:800;letter-spacing:.06em;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;pointer-events:auto;touch-action:none;}
-.actBtn .ic{font-size:20px;line-height:1}
-.actBtn.on{background:rgba(216,169,78,.55);border-color:#d8a94e;color:#14100a}
-.actBtn:active{transform:scale(.93)}
-#btnAtk{right:0;bottom:64px;width:74px;height:74px;border-color:rgba(216,74,60,.75);background:rgba(90,18,14,.6)}
-#btnUse{right:82px;bottom:118px;border-color:rgba(216,169,78,.8)}
-#btnJump{right:84px;bottom:8px}
-#btnRun{right:8px;bottom:150px;width:54px;height:54px}
-#btnCrouch{right:150px;bottom:52px;width:54px;height:54px}
-#btnTorch{right:146px;bottom:128px;width:54px;height:54px}
-/* ---------- Menu: premium cinematic horror ---------- */
-#menu{position:fixed;inset:0;z-index:20;display:flex;align-items:center;overflow:hidden;
- background:
-  radial-gradient(ellipse 62% 46% at 78% 30%,rgba(255,176,102,.20),transparent 62%),
-  radial-gradient(ellipse 90% 60% at 50% 112%,rgba(6,14,10,.88),transparent 66%),
-  linear-gradient(90deg,rgba(3,6,5,.92) 0%,rgba(3,6,5,.68) 42%,rgba(3,6,5,.12) 72%,rgba(3,6,5,.28) 100%),
-  linear-gradient(0deg,rgba(2,5,4,.78),transparent 34%,transparent 78%,rgba(2,5,4,.5))}
-#menuMoon{position:absolute;top:7%;right:9%;width:74px;height:74px;border-radius:50%;pointer-events:none;
- background:radial-gradient(circle at 38% 34%,#fdf6e3,#e6d9b8 55%,#c9b98f);
- box-shadow:0 0 44px 14px rgba(246,231,196,.34),0 0 130px 52px rgba(246,231,196,.14);opacity:.92}
-.menuMist{position:absolute;left:-30%;width:160%;height:22%;pointer-events:none;
- background:linear-gradient(90deg,transparent,rgba(226,238,230,.10) 30%,rgba(226,238,230,.17) 55%,rgba(226,238,230,.08) 78%,transparent);
- -webkit-mask-image:linear-gradient(180deg,transparent,#000 38%,#000 62%,transparent);
- mask-image:linear-gradient(180deg,transparent,#000 38%,#000 62%,transparent);
- animation:mistDrift 26s ease-in-out infinite alternate}
-.menuMist.m1{bottom:16%}
-.menuMist.m2{bottom:4%;height:27%;animation-duration:38s;animation-delay:-14s;opacity:.85}
-.menuMist.m3{top:20%;height:14%;animation-duration:46s;animation-delay:-8s;opacity:.5}
-@keyframes mistDrift{from{transform:translateX(-4.5%)}to{transform:translateX(4.5%)}}
-@media (prefers-reduced-motion:reduce){.menuMist{animation:none}}
-#menuInner{position:relative;padding:28px clamp(20px,6cqw,84px);max-width:740px;z-index:2}
-#menuKicker{display:flex;align-items:center;gap:14px;font-size:12px;font-weight:800;letter-spacing:.44em;color:#d8a94e;text-transform:uppercase}
-#menuKicker::before,#menuKicker::after{content:"";height:1px;width:44px;background:linear-gradient(90deg,transparent,#d8a94e)}
-#menuKicker::after{background:linear-gradient(90deg,#d8a94e,transparent)}
-#gameTitle{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:clamp(54px,8.2cqw,108px);font-weight:900;line-height:.94;margin:10px 0 0;letter-spacing:.045em;white-space:nowrap;
- background:linear-gradient(178deg,#fff8e8 8%,#f0dfba 42%,#c9a45c 74%,#8a6a34 100%);
- -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#f0dfba;
- filter:drop-shadow(0 5px 22px rgba(0,0,0,.85)) drop-shadow(0 1px 2px rgba(0,0,0,.9))}
-#titleRule{display:flex;align-items:center;gap:12px;margin:14px 0 12px;max-width:520px}
-#titleRule .line{flex:1;height:1px;background:linear-gradient(90deg,#a82c22,rgba(216,169,78,.75),transparent)}
-#titleRule .diamond{width:9px;height:9px;background:#c0392b;transform:rotate(45deg);box-shadow:0 0 12px rgba(216,74,60,.9);flex:none}
-#gameSub{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:clamp(14px,2.2cqw,25px);font-weight:700;letter-spacing:.34em;white-space:nowrap;color:#e0564a;text-shadow:0 2px 16px #000,0 0 26px rgba(168,44,34,.45)}
-#gameMal{font-size:clamp(18px,3cqw,26px);font-weight:700;color:#f0dfba;margin-top:9px;text-shadow:0 2px 14px #000;letter-spacing:.02em}
-#menuStory{margin:15px 0 24px;font-size:15px;line-height:1.6;color:#e6dcc4;max-width:470px;text-shadow:0 1px 10px #000}
-.menuBtn{position:relative;display:flex;align-items:center;gap:15px;width:min(372px,86cqw);min-height:58px;margin:10px 0;padding:10px 22px 10px 16px;overflow:hidden;
- background:linear-gradient(90deg,rgba(16,22,17,.92),rgba(16,22,17,.58) 78%,rgba(16,22,17,.3));
- border:1px solid rgba(216,169,78,.42);border-left:4px solid #d8a94e;border-radius:4px;
- clip-path:polygon(0 0,100% 0,calc(100% - 16px) 100%,0 100%);
- color:#f2ead8;font-family:Cinzel,Georgia,'Times New Roman',serif;text-align:left;
- transition:transform .18s ease,background .18s ease,border-color .18s ease}
-.menuBtn::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 32%,rgba(255,240,200,.16) 50%,transparent 68%);
- transform:translateX(-120%);transition:transform .55s ease;pointer-events:none}
-.menuBtn:hover::after,.menuBtn:active::after{transform:translateX(120%)}
-.menuBtn:hover,.menuBtn:active{transform:translateX(5px);border-color:rgba(216,169,78,.9);
- background:linear-gradient(90deg,rgba(74,56,24,.92),rgba(24,30,22,.66) 80%,rgba(24,30,22,.34))}
-.menuBtn .ic{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex:none;border-radius:50%;
- border:1px solid rgba(216,169,78,.65);color:#e8c87a;font-size:16px;background:rgba(0,0,0,.34)}
-.menuBtn .lbl{display:flex;flex-direction:column;gap:1px;font-size:16px;font-weight:700;letter-spacing:.17em}
-.menuBtn .lbl small{font-family:Manrope,system-ui,sans-serif;font-size:11px;letter-spacing:.06em;color:#cbbd97;font-weight:700;text-transform:none}
-.menuBtn .chev{margin-left:auto;color:#d8a94e;font-size:19px;padding-right:8px}
-.menuBtn.primary{min-height:66px;background:linear-gradient(90deg,#6e1712,#a82c22 58%,rgba(110,23,18,.55));
- border-color:rgba(255,140,120,.75);border-left-color:#ffb3a6;box-shadow:0 12px 36px rgba(110,23,18,.5)}
-.menuBtn.primary .ic{background:rgba(255,240,220,.94);color:#7e1d17;border-color:#fff3d6;font-size:15px}
-.menuBtn.primary .lbl{font-size:19px}
-.menuBtn.primary .lbl small{color:#f3c9b8}
-.menuBtn.primary:hover{background:linear-gradient(90deg,#8a2018,#c0392b 58%,rgba(138,32,24,.6))}
-#menuFoot{margin-top:20px;font-size:12px;color:#b3a582;font-weight:700;line-height:1.65;text-shadow:0 1px 8px #000}
-#menuChapter{position:absolute;top:calc(16px + env(safe-area-inset-top,0px));right:20px;z-index:2;text-align:right;
- font-size:11px;font-weight:800;letter-spacing:.3em;color:rgba(240,223,186,.85);text-transform:uppercase;text-shadow:0 1px 10px #000;line-height:1.9}
-#menuChapter b{color:#e0564a}
-/* ---------- Panels / overlays ---------- */
-.overlay{position:fixed;inset:0;z-index:30;background:rgba(3,5,4,.72);display:flex;align-items:center;justify-content:center;padding:16px;}
-.panel{width:min(680px,96cqw);max-height:calc(100cqh - 40px);overflow-y:auto;background:linear-gradient(165deg,#131a14,#0a0f0b);border:1px solid rgba(216,169,78,.45);border-radius:16px;padding:22px 24px;box-shadow:0 24px 70px rgba(0,0,0,.7)}
-.panel h2{font-family:Cinzel,Georgia,'Times New Roman',serif;margin:0 0 4px;font-size:24px;letter-spacing:.1em;color:#f2ead8}
-.panel h3{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:14px;letter-spacing:.18em;color:#d8a94e;margin:20px 0 8px;text-transform:uppercase}
-.panel p{font-size:14px;line-height:1.6;color:#ddd2b8}
-.panel .sub{font-size:12px;color:#a99b7c;font-weight:700}
-.closeRow{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
-.bigBtn{flex:1;min-height:50px;padding:12px 18px;border-radius:9px;border:1px solid rgba(216,169,78,.55);background:rgba(216,169,78,.14);color:#f2ead8;font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:15px;font-weight:700;letter-spacing:.12em}
-.bigBtn.primary{background:linear-gradient(90deg,#7e1d17,#a82c22);border-color:#d84a3c}
-.bigBtn:disabled{opacity:.4;cursor:default}
-#mapCanvas{width:100%;height:auto;border-radius:10px;border:1px solid rgba(216,169,78,.35);background:#0d150e}
-#mapLegend{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:10px;font-size:12px;font-weight:700;color:#cbbd97}
-.invGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}
-.invItem{background:rgba(255,255,255,.045);border:1px solid rgba(242,234,216,.14);border-radius:11px;padding:11px;text-align:center}
-.invItem .ic{font-size:26px;line-height:1.15}
-.invItem .nm{font-size:12px;font-weight:800;margin-top:3px}
-.invItem .ct{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:17px;font-weight:700;color:#d8a94e}
-.invItem button{margin-top:7px;width:100%;min-height:38px;border-radius:8px;border:1px solid rgba(216,169,78,.55);background:rgba(216,169,78,.16);color:#f2ead8;font-weight:800;font-size:12px}
-.invItem button:disabled{opacity:.35}
-.craftRow{display:flex;align-items:center;gap:12px;padding:11px 12px;margin:8px 0;background:rgba(255,255,255,.045);border:1px solid rgba(242,234,216,.13);border-radius:11px}
-.craftRow .ic{font-size:24px}
-.craftRow .info{flex:1}
-.craftRow .info b{font-size:14px}
-.craftRow .info div{font-size:12px;color:#b9ac8d;font-weight:700}
-.craftRow button{min-height:44px;padding:8px 16px;border-radius:8px;border:1px solid rgba(216,169,78,.6);background:rgba(216,169,78,.18);color:#f2ead8;font-weight:800}
-.craftRow button:disabled{opacity:.35}
-.setRow{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid rgba(242,234,216,.1);font-size:14px;font-weight:700}
-.setRow input[type=range]{width:150px;accent-color:#d8a94e;height:36px}
-.setRow select{min-height:42px;background:#1a221b;color:#f2ead8;border:1px solid rgba(216,169,78,.5);border-radius:8px;padding:6px 10px;font-weight:700}
-.toggleBtn{min-width:76px;min-height:42px;border-radius:8px;border:1px solid rgba(216,169,78,.55);background:rgba(216,169,78,.16);color:#f2ead8;font-weight:800}
-.ctrlTable{display:grid;grid-template-columns:1fr 1fr;gap:7px 20px;font-size:13px;font-weight:700;color:#ddd2b8}
-.ctrlTable b{color:#d8a94e}
-/* dialogue */
-#dialogue{position:fixed;left:50%;bottom:calc(24px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)));transform:translateX(-50%);z-index:25;width:min(620px,94cqw);background:linear-gradient(165deg,rgba(14,19,15,.96),rgba(8,11,9,.96));border:1px solid rgba(216,169,78,.55);border-radius:14px;padding:16px 20px 14px;box-shadow:0 18px 50px rgba(0,0,0,.65)}
-#dlgName{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:13px;font-weight:700;letter-spacing:.22em;color:#d8a94e;text-transform:uppercase}
-#dlgText{font-size:16px;line-height:1.55;margin:6px 0 12px;color:#f2ead8}
-#dlgBtn{width:100%;min-height:48px;border-radius:9px;border:1px solid #d8a94e;background:rgba(216,169,78,.18);color:#f2ead8;font-family:Cinzel,Georgia,'Times New Roman',serif;font-weight:700;letter-spacing:.14em;font-size:14px}
-#chapterCard{position:fixed;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(0,0,0,.55);pointer-events:none;opacity:0;transition:opacity .6s;text-align:center;padding:20px}
-#chapterCard.show{opacity:1}
-#chapterKicker{font-size:12px;font-weight:800;letter-spacing:.5em;color:#d8a94e;text-transform:uppercase}
-#chapterTitle{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:clamp(34px,8cqw,64px);font-weight:900;letter-spacing:.06em;margin-top:8px;text-shadow:0 6px 30px #000}
-#chapterSub{font-size:15px;color:#ddd2b8;font-weight:700;margin-top:8px;max-width:520px;line-height:1.5}
-#errBox{position:fixed;left:12px;right:12px;top:12px;z-index:99;background:#5c130e;color:#fff;padding:14px 16px;border-radius:10px;font-size:13px;font-weight:700;display:none;white-space:pre-wrap}
-@container (max-height:520px){
- #vitals{width:168px;padding:7px 10px}
- .vrow{margin:3px 0}
- #missionBox{max-width:40cqw;padding:6px 12px}
- #missionText{font-size:12px}
- #clockTime{font-size:16px}
- .iconBtn{width:42px;height:42px}
- #joyBase{width:112px;height:112px;left:16px;bottom:calc(16px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
- #actionBtns{width:178px;height:178px;right:12px;bottom:calc(12px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
- #menu{align-items:center;background:linear-gradient(90deg,rgba(4,7,5,.9) 0%,rgba(4,7,5,.55) 52%,rgba(4,7,5,.05) 82%)}
- #menuInner{padding:14px 20px 14px clamp(20px,6cqw,72px)}
- #gameTitle{font-size:clamp(40px,11cqh,72px)}
- #menuStory{display:none}
- .menuBtn{min-height:46px;margin:6px 0;padding:6px 18px 6px 12px}
- .menuBtn.primary{min-height:54px}
- .menuBtn .ic{width:32px;height:32px}
- #menuFoot{display:none}
- #menuMoon{width:48px;height:48px}
- #menuChapter{display:none}
- #prompt{bottom:calc(120px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{
+  min-height:100svh;display:flex;align-items:center;justify-content:center;
+  padding:24px 20px;text-align:center;color:#f2ead8;overflow-x:hidden;overflow-y:auto;
+  font-family:Georgia,'Times New Roman',serif;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% 108%,rgba(216,169,78,.14),transparent 60%),
+    radial-gradient(ellipse 70% 45% at 50% -10%,rgba(70,90,80,.35),transparent 65%),
+    linear-gradient(180deg,#05070d 0%,#060a08 55%,#030504 100%);
 }
-@container (max-width:700px){
- #vitals{width:166px;padding:8px 10px}
- .vrow span{width:50px;font-size:9px}
- #missionBox{max-width:52cqw;padding:6px 10px}
- #missionTitle{font-size:10px}
- #missionText{font-size:11px}
- #missionDist{font-size:10px}
- #clockTime{font-size:16px}
- .iconBtn{width:42px;height:42px}
- #compass{display:none}
- #menu{align-items:flex-end;background:linear-gradient(0deg,rgba(4,7,5,.92) 30%,rgba(4,7,5,.25) 72%,rgba(4,7,5,0))}
- #menuInner{padding:20px 20px calc(26px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
- #menuStory{display:none}
- #joyBase{width:116px;height:116px;left:16px}
- #actionBtns{width:182px;height:182px;right:12px}
- .ctrlTable{grid-template-columns:1fr}
-}
-@container (max-height:520px){
- #menu{align-items:center}
- #menuInner{padding:12px 20px 12px clamp(20px,6cqw,72px)}
- #gameMal{margin-top:4px}
- .panel{max-height:calc(100cqh - 20px);padding:16px 20px}
- #settingsOverlay .panel{display:grid;grid-template-columns:1fr 1fr;column-gap:28px;width:min(780px,96cqw)}
- #settingsOverlay h2{grid-column:1/-1}
- #settingsOverlay .closeRow{grid-column:1/-1;margin-top:10px}
- .setRow{padding:8px 0}
- .toggleBtn{min-height:38px}
- .setRow input[type=range]{height:30px;width:124px}
- #dialogue{bottom:calc(14px + max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)))}
-}
-@container (max-height:520px){
- #cineMal{font-size:17px}
- #cineEn{font-size:13px;margin-top:3px}
- #cineSub{bottom:calc(11cqh + 10px);padding:8px 16px}
- #btnSkipCine{min-height:42px;padding:8px 16px;top:calc(11cqh + 8px)}
- #cineTitle{font-size:12px;top:2.4cqh}
- #cineTap{display:none}
-}
-/* Forced landscape insets: the stage's right edge is the phone's bottom
-   (tab bar / home indicator) and its left edge is the phone's top (notch),
-   so shell/safe-area padding moves to those edges instead of the bottom. */
-body{--shell-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
-body.forced-landscape #vitals{top:10px;left:calc(12px + env(safe-area-inset-top,0px))}
-body.forced-landscape #missionBox{top:10px}
-body.forced-landscape #topRight{top:10px;right:calc(12px + var(--shell-bottom))}
-body.forced-landscape #compass{top:104px}
-body.forced-landscape #joyBase{left:calc(16px + env(safe-area-inset-top,0px));bottom:16px}
-body.forced-landscape #actionBtns{right:calc(12px + var(--shell-bottom));bottom:12px}
-body.forced-landscape #prompt{bottom:120px;left:calc(50% - var(--shell-bottom) / 2)}
-body.forced-landscape #dialogue{bottom:14px;left:calc(50% - var(--shell-bottom) / 2)}
-body.forced-landscape #toast{left:calc(50% - var(--shell-bottom) / 2)}
-body.forced-landscape #menuInner{padding-left:calc(clamp(20px,6cqw,72px) + env(safe-area-inset-top,0px))}
-body.forced-landscape .overlay{padding-left:calc(16px + env(safe-area-inset-top,0px));padding-right:calc(16px + var(--shell-bottom))}
-body.forced-landscape #btnSkipCine{right:calc(16px + var(--shell-bottom))}
-body.forced-landscape #cineTitle{left:calc(22px + env(safe-area-inset-top,0px))}
-body.forced-landscape #cineSub{left:calc(50% - var(--shell-bottom) / 2)}
-body.cine-title-scene #cineTitle,body.cine-title-scene #cineVoiceNote{opacity:0!important}
-  body.cine-title-scene #cineSub{opacity:0!important}
-/* Android WebView: backdrop-filter blur over the WebGL canvas forces a
-   full-screen readback/composite every frame and hangs even good phones;
-   the grain layer and animated mist/pulse do the same. Kill them there. */
-body.android *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-body.android #grain{display:none!important}
-body.android .menuMist{animation:none}
-body.android #menuSoundHint{animation:none}
-body.android #gameTitle{filter:none}
+.fog{position:fixed;inset:auto -20% -12% -20%;height:46svh;pointer-events:none;
+  background:radial-gradient(ellipse 60% 100% at 30% 100%,rgba(200,215,205,.13),transparent 70%),
+             radial-gradient(ellipse 55% 100% at 72% 100%,rgba(200,215,205,.10),transparent 70%);
+  animation:drift 14s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateX(-2.5%)}to{transform:translateX(2.5%)}}
+main{position:relative;max-width:760px}
+.kicker{font-family:system-ui,-apple-system,sans-serif;font-size:12px;font-weight:700;
+  letter-spacing:.42em;text-indent:.42em;color:#d8a94e;margin:0 0 18px}
+h1{margin:0;font-size:clamp(44px,min(13vw,17svh),118px);font-weight:900;letter-spacing:.14em;text-indent:.14em;
+  line-height:1;color:#f2ead8;text-shadow:0 0 34px rgba(216,169,78,.25),0 4px 22px #000}
+.sub{margin:14px 0 0;font-size:clamp(15px,3.6vw,24px);letter-spacing:.34em;text-indent:.34em;color:#e3d5ae}
+.mal{margin:12px 0 0;font-size:clamp(16px,4vw,22px);color:rgba(242,234,216,.78)}
+.rule{width:min(340px,70vw);height:1px;margin:clamp(16px,4svh,34px) auto;
+  background:linear-gradient(90deg,transparent,rgba(216,169,78,.85),transparent)}
+.status{font-family:system-ui,-apple-system,sans-serif;margin:0;
+  font-size:clamp(15px,4vw,21px);font-weight:800;letter-spacing:.30em;text-indent:.30em;color:#fff}
+.soon{font-family:system-ui,-apple-system,sans-serif;margin:14px 0 0;
+  font-size:clamp(13px,3.4vw,17px);font-weight:700;letter-spacing:.24em;text-indent:.24em;color:#d8a94e}
+.tease{margin:clamp(14px,3svh,26px) auto 0;max-width:520px;font-style:italic;
+  font-size:clamp(15px,3.8vw,18px);line-height:1.6;color:rgba(242,234,216,.72)}
+.credit{font-family:system-ui,-apple-system,sans-serif;margin:clamp(20px,5svh,42px) 0 0;
+  font-size:13px;font-weight:800;letter-spacing:.34em;text-indent:.34em;color:rgba(242,234,216,.85)}
 </style>
 </head>
 <body>
-<script>if(/Android/i.test(navigator.userAgent))document.body.classList.add('android');</script>
-<div id="stage">
-<div id="game"></div>
-<div id="errBox"></div>
-<div id="grade"></div>
-<div id="grain"></div>
-<div id="damageVignette"></div>
-
-<div id="hud" class="hidden">
-  <div id="vitals">
-    <div class="vrow"><span>HEALTH</span><div class="vbar"><div class="vfill" id="hpFill" style="width:100%"></div></div></div>
-    <div class="vrow"><span>HUNGER</span><div class="vbar"><div class="vfill" id="huFill" style="width:100%"></div></div></div>
-    <div class="vrow"><span>THIRST</span><div class="vbar"><div class="vfill" id="thFill" style="width:100%"></div></div></div>
-    <div id="weaponLine">Weapon: <b id="weaponName">Fists</b></div>
-  </div>
-  <div id="missionBox">
-    <div id="missionTitle">The Journey</div>
-    <div id="missionText">Follow the forest path</div>
-    <div id="missionDist"></div>
-  </div>
-  <div id="compass">N</div>
-  <div id="topRight">
-    <div id="clockBox"><div id="clockTime">6:00 AM</div><div id="clockPhase">Day 1 · Dawn</div></div>
-    <div id="topBtns">
-      <button class="iconBtn" id="btnMap" aria-label="Map">🗺️</button>
-      <button class="iconBtn" id="btnInv" aria-label="Backpack">🎒</button>
-      <button class="iconBtn" id="btnPause" aria-label="Pause">⏸️</button>
-    </div>
-  </div>
-  <div id="toast"></div>
-  <div id="prompt" class="hidden"></div>
-  <div id="joyBase"><div id="joyKnob"></div></div>
-  <div id="actionBtns">
-    <button class="actBtn" id="btnTorch"><span class="ic">🔦</span>LIGHT</button>
-    <button class="actBtn" id="btnRun"><span class="ic">🏃</span>RUN</button>
-    <button class="actBtn" id="btnUse"><span class="ic">✋</span>USE</button>
-    <button class="actBtn" id="btnCrouch"><span class="ic">🧎</span>SNEAK</button>
-    <button class="actBtn" id="btnAtk"><span class="ic">👊</span>ATTACK</button>
-    <button class="actBtn" id="btnJump"><span class="ic">⬆️</span>JUMP</button>
-  </div>
-</div>
-
-<div id="menu">
-  <div id="menuMoon"></div>
-  <div class="menuMist m3"></div>
-  <div class="menuMist m1"></div>
-  <div class="menuMist m2"></div>
-  <div id="menuChapter">Chapter 1<br><b>Wayanad · 2026</b></div>
-  <div id="menuInner">
-    <div id="menuKicker">Kerala · Wayanad · v2.3.3-preview</div>
-    <h1 id="gameTitle">CHURAM</h1>
-    <div id="titleRule"><span class="diamond"></span><span class="line"></span></div>
-    <div id="gameSub">THE CURSE OF DARKNESS</div>
-    <div id="gameMal">ചുരം: ഇരുളിന്റെ ശാപം</div>
-    <p id="menuStory">Something stepped into your headlights on the Churam hairpin road — and you crashed. In the forest below, something ancient is waiting to be picked up. Explore by day. Build shelter before dark. And when something knocks at night — do not open the door.</p>
-    <button class="menuBtn primary" id="btnStart"><span class="ic">▶</span><span class="lbl">START GAME<small>Story intro · Malayalam narration</small></span><span class="chev">›</span></button>
-    <button class="menuBtn hidden" id="btnContinue"><span class="ic">↻</span><span class="lbl">RESUME GAME<small id="continueSub">Continue where you left</small></span><span class="chev">›</span></button>
-    <button class="menuBtn" id="btnHow"><span class="ic">?</span><span class="lbl">HOW TO PLAY<small>Controls &amp; survival guide</small></span><span class="chev">›</span></button>
-    <button class="menuBtn" id="btnSettings"><span class="ic">⚙</span><span class="lbl">SETTINGS<small>Music · narration · graphics</small></span><span class="chev">›</span></button>
-    <button class="menuBtn" id="btnCredits"><span class="ic">✦</span><span class="lbl">CREDITS<small>The world of Churam</small></span><span class="chev">›</span></button>
-    <div id="menuFoot">Third-person survival horror · 12-minute day &amp; night cycle<br>Joystick + drag to look on phone · WASD + mouse on desktop · v2.3.3-preview</div>
-  </div>
-  <button id="menuSoundHint" type="button">🔊 TAP FOR SOUND · theme music</button>
-</div>
-
-<div id="dialogue" class="hidden">
-  <div id="dlgName">Stranger</div>
-  <div id="dlgText"></div>
-  <button id="dlgBtn">CONTINUE</button>
-</div>
-
-<div id="chapterCard">
-  <div id="chapterKicker">Chapter</div>
-  <div id="chapterTitle"></div>
-  <div id="chapterSub"></div>
-  <div id="chapterMal"></div>
-</div>
-<div id="controlsHint"><b>Left joystick</b> move · <b>Drag</b> look around</div>
-
-<div class="overlay hidden" id="mapOverlay">
-  <div class="panel">
-    <h2>MAP — ചുരം</h2>
-    <div class="sub">Wayanad forest (north) · Kozhikode village (west) · Malappuram countryside (south). Gold marker = current mission.</div>
-    <canvas id="mapCanvas" width="640" height="640" style="margin-top:14px"></canvas>
-    <div id="mapLegend"></div>
-    <div class="closeRow"><button class="bigBtn primary" data-close="mapOverlay">CLOSE MAP</button></div>
-  </div>
-</div>
-
-<div class="overlay hidden" id="invOverlay">
-  <div class="panel">
-    <h2>BACKPACK</h2>
-    <div class="sub" id="invSub">Eat, drink and heal before the night takes you.</div>
-    <h3>Supplies</h3>
-    <div class="invGrid" id="invGrid"></div>
-    <h3>Craft</h3>
-    <div id="craftList"></div>
-    <h3>Shelter</h3>
-    <div id="buildList"></div>
-    <div class="closeRow"><button class="bigBtn primary" data-close="invOverlay">CLOSE</button></div>
-  </div>
-</div>
-
-<div class="overlay hidden" id="pauseOverlay">
-  <div class="panel">
-    <h2>PAUSED</h2>
-    <div class="sub">The forest waits. It is patient.</div>
-    <div class="closeRow" style="flex-direction:column">
-      <button class="bigBtn primary" data-close="pauseOverlay">RESUME</button>
-      <button class="bigBtn" id="btnPauseSettings">SETTINGS</button>
-      <button class="bigBtn" id="btnCheckpoint">SAVE CHECKPOINT <span style="font-size:11px;opacity:.75">(this session)</span></button>
-      <button class="bigBtn" id="btnQuitMenu">EXIT TO MAIN MENU</button>
-    </div>
-  </div>
-</div>
-
-<div class="overlay hidden" id="settingsOverlay">
-  <div class="panel">
-    <h2>SETTINGS</h2>
-    <div class="setRow"><span>Sound</span><button class="toggleBtn" id="setSound">ON</button></div>
-    <div class="setRow"><span>Menu theme music</span><button class="toggleBtn" id="setMusic">ON</button></div>
-    <div class="setRow"><span>Music volume</span><input type="range" id="setMusicVol" min="0" max="100" value="70"></div>
-    <div class="setRow"><span>Malayalam narration</span><button class="toggleBtn" id="setNarration">ON</button></div>
-    <div class="setRow"><span>Narration volume</span><input type="range" id="setVoiceVol" min="0" max="100" value="95"></div>
-    <div class="setRow"><span>Graphics quality</span>
-      <select id="setQuality"><option value="high">Cinematic</option><option value="medium">Balanced</option><option value="low">Low (battery)</option></select></div>
-    <div class="setRow"><span>Camera sensitivity</span><input type="range" id="setSens" min="40" max="200" value="100"></div>
-    <div class="setRow"><span>Day / night cycle</span><span style="color:#d8a94e">12 minutes</span></div>
-    <div class="setRow"><span id="voiceStatus">Narration: recorded Malayalam voice</span><button class="toggleBtn" id="setTestSound">TEST SOUND</button></div>
-    <p class="sub" style="margin:10px 0 0;line-height:1.55">No sound at all? Check the iPhone silent switch and volume — web games obey both. The story opening is narrated in Malayalam with a recorded voice — the narration toggle and volume above control it.</p>
-    <div class="closeRow"><button class="bigBtn primary" data-close="settingsOverlay">DONE</button></div>
-  </div>
-</div>
-
-<div class="overlay hidden" id="howOverlay">
-  <div class="panel">
-    <h2>HOW TO PLAY</h2>
-    <p>Survive the curse. Follow the gold mission marker, gather supplies in daylight, build your shelter, and face what comes after dark. A full day and night lasts <b>12 real minutes</b> — night is when they hunt.</p>
-    <h3>Phone controls</h3>
-    <div class="ctrlTable">
-      <div><b>Left joystick</b> — move</div><div><b>Drag right side</b> — camera</div>
-      <div><b>RUN</b> — sprint (loud!)</div><div><b>SNEAK</b> — crouch, quiet</div>
-      <div><b>ATTACK</b> — punch / weapon</div><div><b>USE</b> — pick up, talk, open</div>
-      <div><b>LIGHT</b> — flashlight</div><div><b>🗺️ 🎒</b> — map &amp; backpack</div>
-    </div>
-    <h3>Desktop controls</h3>
-    <div class="ctrlTable">
-      <div><b>W A S D</b> — move</div><div><b>Mouse drag</b> — camera</div>
-      <div><b>Shift</b> — sprint</div><div><b>Space</b> — jump</div>
-      <div><b>C</b> — crouch</div><div><b>F / Click</b> — attack</div>
-      <div><b>E</b> — interact</div><div><b>L</b> — flashlight</div>
-      <div><b>M</b> — map</div><div><b>I / Tab</b> — backpack</div>
-    </div>
-    <h3>Survival</h3>
-    <p>Watch health, hunger and thirst. You can run without getting tired. Collect wood, stone, food, water and medicine. Craft a stick and torch, upgrade your shelter with barricades. Enemies hear sprinting and see your flashlight — crouch in darkness to lose them. The Disguised One looks human… until she is close.</p>
-    <div class="closeRow"><button class="bigBtn primary" data-close="howOverlay">UNDERSTOOD</button></div>
-  </div>
-</div>
-
-<div class="overlay hidden" id="creditsOverlay">
-  <div class="panel">
-    <h2>CREDITS</h2>
-    <p><b>CHURAM: THE CURSE OF DARKNESS</b><br>ചുരം: ഇരുളിന്റെ ശാപം</p>
-    <p>Concept, story and world design by <b>Ameen</b>. A fictionalised Kerala — Wayanad, Kozhikode and Malappuram — built as a browser survival-horror prototype.</p>
-    <p class="sub">Downloaded files (v2.0): 3D models — Kenney Nature, Car, City Suburban, City Commercial, City Roads, Furniture &amp; Graveyard Kits (kenney.nl) and Quaternius Universal Base Characters &amp; Universal Animation Library (quaternius.com); realistic characters + animations — Mixamo (mixamo.com, Adobe); photo textures — ambientCG (ambientcg.com). Kenney/Quaternius/ambientCG CC0; Mixamo characters used under Mixamo terms.</p>
-    <p class="sub">Single-player chapter 1 · Multiplayer, full open world and the final ending are future stages of the roadmap.</p>
-    <div class="closeRow"><button class="bigBtn primary" data-close="creditsOverlay">CLOSE</button></div>
-  </div>
-</div>
-
-<div class="overlay hidden" id="deathOverlay">
-  <div class="panel" style="text-align:center">
-    <h2 style="color:#d84a3c;font-size:34px">THE DARKNESS TOOK YOU</h2>
-    <p id="deathText">Something dragged you into the trees.</p>
-    <div class="closeRow" style="flex-direction:column">
-      <button class="bigBtn primary" id="btnRetry">WAKE UP &amp; TRY AGAIN</button>
-      <button class="bigBtn" id="btnDeathMenu">MAIN MENU</button>
-    </div>
-  </div>
-</div>
-
-<div class="overlay hidden" id="choiceOverlay">
-  <div class="panel" style="text-align:center">
-    <h2>THE FINAL CHOICE</h2>
-    <p>The Guardian is fallen. The cursed object pulses in your hand like a second heart. The forest holds its breath. What will you do?</p>
-    <div class="closeRow" style="flex-direction:column">
-      <button class="bigBtn primary" data-ending="burn">🔥 BURN IT IN THE RITUAL FIRE</button>
-      <button class="bigBtn" data-ending="bury">⛏️ BURY IT BENEATH THE CAVE</button>
-      <button class="bigBtn" data-ending="keep">✋ KEEP IT — POWER HAS A PRICE</button>
-    </div>
-  </div>
-</div>
-
-<div class="overlay hidden" id="endingOverlay">
-  <div class="panel" style="text-align:center">
-    <div class="sub" style="letter-spacing:.4em">CHURAM</div>
-    <h2 id="endingTitle" style="font-size:32px;margin-top:6px">DAWN</h2>
-    <p id="endingText"></p>
-    <p class="sub" id="endingStats"></p>
-    <div class="closeRow" style="flex-direction:column">
-      <button class="bigBtn primary" id="btnFreeRoam">KEEP EXPLORING (FREE ROAM)</button>
-      <button class="bigBtn" id="btnEndingMenu">MAIN MENU</button>
-    </div>
-  </div>
-</div>
-
-<div id="cine" class="hidden" aria-label="Story intro">
-  <div class="cineBar top"></div>
-  <div class="cineBar bottom"></div>
-  <div id="cineTitle">CHURAM<span>ചുരം: ഇരുളിന്റെ ശാപം</span></div>
-  <button id="btnSkipCine">SKIP ▸▸</button>
-  <div id="cineSub"><div id="cineMal"></div><div id="cineEn"></div><div id="cineWhisper"></div></div>
-  <div id="cineVoiceNote" class="hidden"></div>
-  <div id="cineTap">SCENE 1 / 14 · TAP TO SKIP SCENE ›</div>
-  <div id="cineProgress"><div id="cineProgressFill"></div></div>
-</div>
-<div id="fadeBlack"></div>
-</div>
-<div id="turnHint"><span class="arr">↺</span><span>Turn your phone sideways — top to the left.<br>CHURAM plays in landscape.</span></div>
-
-<div id="bootLoad" style="position:fixed;inset:0;z-index:200;background:#060a08;color:#f2ead8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px">
-<div style="font-size:30px;font-weight:900;letter-spacing:.28em">CHURAM</div>
-<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v2.3.3-preview</div>
-<div style="width:min(320px,80vw);height:8px;border:1px solid rgba(216,169,78,.5);border-radius:99px;overflow:hidden"><div id="bootBar" style="height:100%;width:2%;background:#d8a94e;transition:width .3s"></div></div>
-<div id="bootMsg" style="font-size:14px;font-weight:600">Loading…</div>
-<div style="font-size:12px;color:#b9ac8d;max-width:340px">Smooth version is back. First time only: downloading about 12 MB. After this it opens fast, even offline.</div>
-<button id="bootRetry" style="display:none;padding:12px 26px;border-radius:99px;border:1px solid #d8a94e;background:rgba(216,169,78,.15);color:#f2ead8;font-size:15px;font-weight:800">Tap to retry</button>
-</div>
-<script>
-(function(){
- var files=[["assets/three.min.js", "3D engine"], ["assets/rb-models-1.js", "game models"], ["assets/rb-models-2.js", "game models"], ["assets/rb-models-3.js", "game models"], ["assets/rb-models-4.js", "game models"], ["assets/rb-models-5.js", "game models"], ["assets/rb-tex-1.js", "photo textures"], ["assets/rb-tex-2.js", "photo textures"], ["assets/ph-assets.js", "forest detail"], ["assets/cs-assets.js", "crash forest"], ["assets/mx-assets.js", "realistic characters"], ["assets/cine230.js", "story voice + scary sounds"], ["assets/game.js", "game + voice"]];
- var bar=document.getElementById('bootBar'),msg=document.getElementById('bootMsg'),retry=document.getElementById('bootRetry'),box=document.getElementById('bootLoad');
- var i=0;
- function step(){
-  if(i>=files.length){box.style.display='none';return;}
-  var f=files[i];
-  msg.textContent='Loading '+f[1]+'… '+(i+1)+' of '+files.length;
-  bar.style.width=Math.round((i/files.length)*100)+'%';
-  var sc=document.createElement('script');
-  sc.src=f[0]+'?v=419';
-  sc.onload=function(){i++;bar.style.width=Math.round((i/files.length)*100)+'%';setTimeout(step,30);};
-  sc.onerror=function(){msg.textContent='Download stopped at '+f[1]+'. Check internet and retry.';retry.style.display='block';};
-  document.body.appendChild(sc);
- }
- retry.onclick=function(){retry.style.display='none';step();};
- step();
-})();
-</script>
+<div class="fog" aria-hidden="true"></div>
+<main>
+  <p class="kicker">KERALA &middot; WAYANAD</p>
+  <h1>CHURAM</h1>
+  <p class="sub">THE CURSE OF DARKNESS</p>
+  <p class="mal">ചുരം: ഇരുളിന്റെ ശാപം</p>
+  <div class="rule" aria-hidden="true"></div>
+  <p class="status">UNDER CONSTRUCTION</p>
+  <p class="soon">COMING SOON</p>
+  <p class="tease">The village is counting. Something in the dark is counting back.</p>
+  <p class="credit">AMEEN WAKIF</p>
+</main>
 </body>
 </html>
