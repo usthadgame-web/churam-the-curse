@@ -2527,7 +2527,7 @@ loadModelFull('hero-survivor',gltf=>{
   hero.old={root:root,mixer:oldMixer,actions:oldActions,
    handR:oldHandR,handL:oldHandL,spine:oldSpine};
   playerMesh.add(root);
-  if(hero.mx&&effectiveQuality()!=='low'){
+  if(hero.mx&&useMixamoCharacters()){
    root.visible=false; /* Mixamo hero already active; old = Low fallback */
   }else{
    hero.root=root;hero.mode='old';hero.mixer=oldMixer;hero.actions=oldActions;
@@ -4378,7 +4378,7 @@ const PH=(()=>{
  const on=g=>only==='all'||only===g;
  const meshes=[];let texOn=false,oldGround=null,oldBark=null,oldRoad=null;
  window.__PH_ACTIVE=on('tex')||on('plants');
- function quality(){try{return effectiveQuality();}catch(e){return 'medium';}}
+ function quality(){try{return G.quality;}catch(e){return 'medium';}} /* v2.3.4: user tier, auto-quality must not swap look */
  function drawRoad(img){
   (window.__asphTex||[]).forEach(t=>{
    const c=t.image,g=c.getContext('2d'),w=c.width,h=c.height;
@@ -4507,7 +4507,7 @@ const CS=(()=>{
  window.__CS_SKY=on('sky');
  window.CHARACTER_SLOT={mixamo:'v2.2.1-preview brian-hero leonard-abbas sophie-meenoli swat-pappu',fallback:'old-characters-on-low'};
  const meshes=[];let groundPatch=null,hiddenOld=0;
- function quality(){try{return effectiveQuality();}catch(e){return 'medium';}}
+ function quality(){try{return G.quality;}catch(e){return 'medium';}} /* v2.3.4: user tier, auto-quality must not swap look */
  let seed2=424242;const rnd=()=>{seed2=(seed2*16807)%2147483647;return (seed2-1)/2147483646;};
  const r2=(a,b)=>a+rnd()*(b-a);
  /* deterministic spots around the wreck, clear of asphalt (>=4.8m
@@ -4749,11 +4749,11 @@ const CS=(()=>{
     /* v2.2.2 fix: never overwrite n.actions here — if Mixamo already
        loaded, clobbering actions made Walk play on the invisible old
        rig while the visible Mixamo body idled (Pappu ghost-glide). */
-    if(!(n.mx&&effectiveQuality()!=='low'))n.actions=oldActions;
+    if(!(n.mx&&useMixamoCharacters()))n.actions=oldActions;
     let hand=null;root.traverse(o=>{if(o.name==='hand_r')hand=o;});
     n.oldHand=hand;
     n.mesh.add(root);
-    if(n.mx&&effectiveQuality()!=='low'){
+    if(n.mx&&useMixamoCharacters()){
      root.visible=false; /* Mixamo NPC active; old = Low fallback */
     }else{
      n.currentAction='Idle_Loop';
@@ -4823,7 +4823,7 @@ function mxLoad(name,cb){
 }
 function mxHeroApply(){
  if(!hero.mx&&!hero.old)return;
- const want=!!hero.mx&&effectiveQuality()!=='low';
+ const want=!!hero.mx&&useMixamoCharacters();
  const mode=want?'mx':(hero.old?'old':null);
  if(hero.mx)hero.mx.root.visible=want;
  if(hero.old)hero.old.root.visible=!want;
@@ -4844,7 +4844,7 @@ function mxHeroApply(){
 }
 function mxNPCApply(n){
  if(!n||!n.mx)return;
- const want=effectiveQuality()!=='low';
+ const want=useMixamoCharacters();
  n.mx.root.visible=want;
  if(n.oldRoot)n.oldRoot.visible=!want;
  /* procedural body parts (and any other old-model children) follow
@@ -4878,7 +4878,7 @@ MX.apply=function(){
  npcs.forEach(n=>{try{mxNPCApply(n);}catch(e){}});
 };
 MX.stats=function(){
- const out={heroMode:hero.mode||null,quality:effectiveQuality(),chars:{}};
+ const out={heroMode:hero.mode||null,quality:effectiveQuality(),characterQuality:characterQuality(),chars:{}};
  if(hero.mx)out.chars.brian={tris:hero.mx.tris,visible:hero.mx.root.visible};
  npcs.forEach(n=>{if(n.mx)out.chars[n.name]={tris:n.mx.tris,visible:n.mx.root.visible,mxMode:!!n.mxMode};});
  return out;
@@ -7641,6 +7641,7 @@ function stopNarration(){
  }
 }
 function startCinematic(){
+ try{fpsCooldown=Math.max(fpsCooldown,4);fpsFrames=0;fpsTime=0;fpsBadWindows=0;}catch(e){} /* v2.3.4 hitch grace */
  preloadRecordedVoice();
  AudioSys.stopMenuMusic(1.8);
  /* v2.3.2 clear smooth story: Ameen music from its best part at
@@ -8218,6 +8219,16 @@ function effectiveQuality(){
  const idx=Math.max(0,order.indexOf(G.quality)-autoStep);
  return order[idx];
 }
+/* v2.3.4 character-identity floor (Ameen screenshots 2026-12-30:
+   Meenoli/Pappu suddenly turned old blocky in the story). The thermal
+   auto-quality step-down (Balanced->Low) was hiding every Mixamo
+   character. Character identity now follows ONLY the player's chosen
+   setting: Balanced/Cinematic always keep Mixamo hero/Abbas Kai/
+   Meenoli/Pappu; auto-quality may only scale pixel ratio, shadows,
+   detail density and effects. Explicit Low (battery) keeps the old
+   characters, as labelled. */
+function characterQuality(){return G.quality;}
+function useMixamoCharacters(){return characterQuality()!=='low';}
 function applyQuality(){
  const dpr=window.devicePixelRatio||1;
  const q=effectiveQuality();
@@ -8232,7 +8243,7 @@ function applyQuality(){
  }else{
   renderer.setPixelRatio(IS_ANDROID?0.8:0.9);sun.castShadow=false;
  }
- window.__churamPerf={targetFps:30,quality:q,autoStep:autoStep,
+ window.__churamPerf={targetFps:30,quality:q,userQuality:G.quality,characterQuality:characterQuality(),autoStep:autoStep,
   pixelRatio:+renderer.getPixelRatio().toFixed(2),shadowSize:sun.castShadow?shadowSize:0};
  if(sun.castShadow&&sun.shadow.mapSize.x!==shadowSize){
   sun.shadow.mapSize.set(shadowSize,shadowSize);
@@ -8285,24 +8296,44 @@ setTimeout(()=>{try{
  if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});else warm();
 }catch(e){}},600);
 /* FPS monitor for auto-quality (gameplay + cinematic only) */
-let fpsFrames=0,fpsTime=0,fpsCooldown=2,fpsGoodWindows=0;
+let fpsFrames=0,fpsTime=0,fpsCooldown=4,fpsGoodWindows=0,fpsBadWindows=0,fpsPendingStep=false;
 function monitorFps(rawDt){
- /* v2.3.3 thermal auto-quality under the 30 FPS cap: ~30fps is the
-    target, so only sustained drops below 24 step quality down;
-    recovery needs ~18s of stable 29+ fps (hysteresis, no oscillation) */
+ /* v2.3.4: the v2.3.3 monitor stepped quality down after ONE 0.9s
+    window under 24fps. Under the 30 FPS cap a single shader-compile /
+    scene-change hitch (or a few missed vsyncs: 41.7ms quantised gaps)
+    was enough, and Balanced-1 = Low swapped Mixamo characters for
+    the old blocky ones mid-story. Now: 1.5s windows, each frame's
+    contribution clamped to 2 frame intervals so one hitch cannot
+    poison a window, THREE consecutive bad windows (~4.5s sustained
+    genuinely-low fps) before stepping down, and no quality change
+    is applied during the cinematic/transition at all — a warranted
+    step is deferred until gameplay. Recovery: ~18s of stable 29+
+    fps in gameplay (hysteresis, no oscillation). */
  if(G.state!=='playing'&&G.state!=='cinematic'&&G.state!=='transition')return;
- if(fpsCooldown>0){fpsCooldown-=rawDt;return;}
- fpsFrames++;fpsTime+=rawDt;
- if(fpsTime<0.9)return;
+ if(fpsCooldown>0){fpsCooldown-=rawDt;fpsFrames=0;fpsTime=0;return;}
+ if(G.state==='playing'&&fpsPendingStep&&effectiveQuality()!=='low'){
+  fpsPendingStep=false;autoStep=Math.min(2,autoStep+1);
+  fpsGoodWindows=0;fpsBadWindows=0;fpsCooldown=5;applyQuality();
+  try{toast('Graphics adjusted for smooth play','Change it any time in Settings');}catch(e){}
+  return;
+ }
+ fpsFrames++;fpsTime+=Math.min(rawDt,0.0667);
+ if(fpsTime<1.5)return;
  const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
  if(window.__churamPerf)window.__churamPerf.fps=+fps.toFixed(1);
  if(fps<24&&effectiveQuality()!=='low'){
-  autoStep=Math.min(2,autoStep+1);fpsGoodWindows=0;fpsCooldown=3;
-  applyQuality();
-  try{toast('Graphics adjusted for smooth play','Change it any time in Settings');}catch(e){}
- }else if(fps>=29&&autoStep>0){
-  if(++fpsGoodWindows>=20){autoStep--;fpsGoodWindows=0;fpsCooldown=10;applyQuality();}
- }else fpsGoodWindows=0;
+  fpsGoodWindows=0;
+  if(++fpsBadWindows>=3){
+   fpsBadWindows=0;
+   if(G.state==='playing'){
+    autoStep=Math.min(2,autoStep+1);fpsCooldown=5;applyQuality();
+    try{toast('Graphics adjusted for smooth play','Change it any time in Settings');}catch(e){}
+   }else fpsPendingStep=true; /* apply after story, never mid-film */
+  }
+ }else if(fps>=29&&autoStep>0&&G.state==='playing'){
+  fpsBadWindows=0;
+  if(++fpsGoodWindows>=12){autoStep--;fpsGoodWindows=0;fpsCooldown=10;applyQuality();}
+ }else{fpsBadWindows=0;fpsGoodWindows=0;}
 }
 if(SOFT_GL){
  sun.castShadow=false;
@@ -8319,9 +8350,14 @@ function frame(now){
     for a horror game that needs frame pacing, not heat. Menu 15fps.
     dt accumulates across skipped vsyncs, so timing/physics/audio
     sync are unchanged; input is still sampled every run frame. */
- const minGap=G.state==='menu'?66:33;
+ const minGap=G.state==='menu'?66.667:33.333;
  if(now-lastFrameT<minGap)return;
- lastFrameT=now;
+ /* v2.3.4 pacing: advance the deadline by exactly one interval
+    instead of snapping to `now`, so vsync quantisation (33.3ms at
+    60/120Hz, 41.7ms after a missed vsync) cannot drift the average
+    below the intended 30fps and false-trigger auto-quality. A long
+    stall (>2 intervals) resyncs to now, no catch-up burst. */
+ lastFrameT=(now-lastFrameT<minGap*2)?lastFrameT+minGap:now;
  const rawDt=(now-lastT)/1000;
  let dt=Math.min(0.05,rawDt);lastT=now;
  if(rawDt>0&&rawDt<0.5)monitorFps(rawDt);
