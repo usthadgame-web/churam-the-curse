@@ -5024,6 +5024,46 @@ const AudioSys={
    rsrc.connect(rf);rf.connect(this.rainGain);this.rainGain.connect(this.master);rsrc.start();
   }catch(e){}
  },
+ /* v2.3.5: iOS Safari ignores HTMLAudioElement.volume (hardware
+    volume only), so element-volume fades/ducks were inaudible on
+    Ameen's iPhone and the story music cut abruptly at pause.
+    Route a media element through a GainNode once; gain is then the
+    sole level control (element.volume pinned to 1 to avoid double
+    attenuation on desktop). Connected straight to destination, not
+    master/compressor, so approved levels stay exactly as before.
+    Returns null where Web Audio is unavailable -> caller falls back
+    to element.volume. */
+ mediaGain(el,initial){
+  if(!el)return null;
+  if(el._mediaGain)return el._mediaGain;
+  try{
+   this.init();if(!this.ctx||!this.ctx.createMediaElementSource)return null;
+   if(this.ctx.state!=='running'){const pr=this.ctx.resume();if(pr&&pr.catch)pr.catch(()=>{});}
+   const src=this.ctx.createMediaElementSource(el);
+   const g=this.ctx.createGain();
+   g.gain.value=clamp(initial!==undefined?initial:(el.volume||0),0,1);
+   src.connect(g);g.connect(this.ctx.destination);
+   el._mediaSrc=src;el._mediaGain=g;el.volume=1;
+   return g;
+  }catch(e){return null;}
+ },
+ /* Smooth level ramp on a routed element. Returns true if the gain
+    path handled it, false if caller must use element.volume. */
+ rampMedia(el,to,secs){
+  const g=el&&el._mediaGain;if(!g||!this.ctx)return false;
+  const t=this.ctx.currentTime,target=clamp(to,0,1);
+  try{
+   g.gain.cancelScheduledValues(t);
+   g.gain.setValueAtTime(clamp(g.gain.value,0,1),t);
+   if(secs>0)g.gain.linearRampToValueAtTime(target,t+secs);
+   else g.gain.setValueAtTime(target,t);
+  }catch(e){return false;}
+  return true;
+ },
+ mediaLevel(el){
+  if(el&&el._mediaGain)return el._mediaGain.gain.value;
+  return el?el.volume:0;
+ },
  tone(freq,dur,type,vol,slideTo,delay){
   if(!this.ctx||!this.enabled)return;const t=this.ctx.currentTime+(delay||0);
   const o=this.ctx.createOscillator(),g=this.ctx.createGain();
@@ -5211,7 +5251,12 @@ insectUpdate(level){ /* level 0..1 */
   if(A230['menu-music.mp3']){
    if(typeof G!=='undefined'&&!G.musicOn)return;
    if(!this._menuEl230){this._menuEl230=new Audio(A230['menu-music.mp3']);this._menuEl230.loop=true;}
-   this._menuEl230.volume=clamp((typeof G!=='undefined'?G.musicVolume:0.7)*0.55,0,1);
+   /* v2.3.5: same iOS element.volume bug hit menu music level/fade;
+      route through GainNode, same target level as before */
+   const menuLvl=clamp((typeof G!=='undefined'?G.musicVolume:0.7)*0.55,0,1);
+   clearTimeout(this._menuStopTimer);
+   if(this.mediaGain(this._menuEl230,menuLvl))this.rampMedia(this._menuEl230,menuLvl,0.15);
+   else this._menuEl230.volume=menuLvl;
    if(this._menuEl230.paused){const pr=this._menuEl230.play();if(pr)pr.catch(()=>{});}
    this.music.playing=true;return;
   }
@@ -5366,7 +5411,14 @@ insectUpdate(level){ /* level 0..1 */
   if(bar===7){note(F5,t0+beat*1,0.13);note(Eb5,t0+beat*2.5,0.14);}
  },
  stopMenuMusic(fadeSeconds){
-  if(this._menuEl230&&!this._menuEl230.paused){try{this._menuEl230.pause();}catch(e){}}
+  /* v2.3.5: fade menu element via gain, pause only at silence */
+  if(this._menuEl230&&!this._menuEl230.paused){
+   const el=this._menuEl230,fade=fadeSeconds||1.6;
+   if(this.rampMedia(el,0,fade)){
+    clearTimeout(this._menuStopTimer);
+    this._menuStopTimer=setTimeout(()=>{try{el.pause();}catch(e){}},fade*1000+80);
+   }else{try{el.pause();}catch(e){}}
+  }
   const M=this.music;
   if(!M.playing)return;
   if(this._menuEl230&&!M.gain){M.playing=false;return;}
@@ -5388,6 +5440,8 @@ insectUpdate(level){ /* level 0..1 */
  },
  setMusicVolume(){
   const M=this.music;
+  if(this._menuEl230&&!this._menuEl230.paused)
+   this.rampMedia(this._menuEl230,clamp((typeof G!=='undefined'?G.musicVolume:0.7)*0.55,0,1),0.15);
   if(M.playing&&M.gain&&this.ctx){
    M.gain.gain.cancelScheduledValues(this.ctx.currentTime);
    M.gain.gain.linearRampToValueAtTime(this.musicLevel(),this.ctx.currentTime+0.15);
@@ -7073,14 +7127,41 @@ const CineBed={els:{},timers:[],fadeTimer:null,
   const go=()=>{try{e.currentTime=loop?e.currentTime:0;const pr=e.play();if(pr)pr.catch(()=>{});}catch(err){}};
   if(delay)this.timers.push(setTimeout(go,delay*1000));else go();},
  setVol(name,vol){const e=this.els[name];if(e)e.volume=vol;},
- fadeMusic(to,secs){const e=this.el('story-music.mp3',true);if(!e)return;
-  clearInterval(this.fadeTimer);const from=e.volume,t0=performance.now();
+ /* v2.3.5: story music level via Web Audio GainNode (iOS ignores
+    element.volume, so the end fade was inaudible and pause cut).
+    Same target levels as the approved v2.3.2 balance. */
+ musicEl(){const e=this.el('story-music.mp3',true);
+  if(e)AudioSys.mediaGain(e,AudioSys.mediaLevel(e));return e;},
+ musicLevel(){const e=this.els['story-music.mp3'];
+  return e?AudioSys.mediaLevel(e):0;},
+ setMusicLevel(vol){const e=this.musicEl();if(!e)return;
+  if(!AudioSys.rampMedia(e,vol,0))e.volume=clamp(vol,0,1);
+  window.__churamAudio=window.__churamAudio||{};
+  window.__churamAudio.musicVol=this.musicLevel();},
+ fadeMusic(to,secs){const e=this.musicEl();if(!e)return;
+  clearInterval(this.fadeTimer);
   window.__churamAudio=window.__churamAudio||{};window.__churamAudio.musicTarget=to;
+  if(AudioSys.rampMedia(e,to,secs)){
+   /* gain ramp does the audible fade; interval only reports level */
+   const t0=performance.now();
+   this.fadeTimer=setInterval(()=>{
+    window.__churamAudio.musicVol=this.musicLevel();
+    if(performance.now()-t0>=secs*1000+80){
+     window.__churamAudio.musicVol=this.musicLevel();
+     clearInterval(this.fadeTimer);}},60);
+   return;
+  }
+  const from=e.volume,t0=performance.now();
   this.fadeTimer=setInterval(()=>{const p=clamp((performance.now()-t0)/(secs*1000),0,1);
    e.volume=from+(to-from)*p;window.__churamAudio.musicVol=e.volume;
    if(p>=1)clearInterval(this.fadeTimer);},60);},
  stopAll(){this.timers.forEach(clearTimeout);this.timers=[];clearInterval(this.fadeTimer);
-  Object.values(this.els).forEach(e=>{try{e.pause();}catch(err){}});},
+  Object.entries(this.els).forEach(([name,e])=>{
+   if(name==='story-music.mp3'&&e._mediaGain&&!e.paused&&this.musicLevel()>0.001){
+    /* never click: quick ramp to silence, then pause */
+    AudioSys.rampMedia(e,0,0.08);
+    setTimeout(()=>{try{e.pause();}catch(err){}},110);
+   }else{try{e.pause();}catch(err){}}});},
  scene(shot){
   /* v2.3.1: Ameen's own story music, LOW, ducked under narration
      (narration normalised ~-16 LUFS at full voice volume; music
@@ -7088,8 +7169,8 @@ const CineBed={els:{},timers:[],fadeTimer:null,
      Old wind/rain/heartbeat bed removed — it overpowered voice. */
   this.timers.forEach(clearTimeout);this.timers=[];
   window.__churamAudio={narrationGain:1,musicDucked:0.55,musicOpen:1.0,sfxMax:0.12,peepSources:'off'};
-  const music=this.el('story-music.mp3',true);
-  if(music&&AudioSys.enabled&&music.paused){music.volume=0;
+  const music=this.musicEl();
+  if(music&&AudioSys.enabled&&music.paused){this.setMusicLevel(0);
    const pr=music.play();if(pr)pr.catch(()=>{});}
   if(shot.mode==='ghost'){this.fadeMusic(0.35,1.6);
    this.timers.push(setTimeout(()=>this.fadeMusic(0.8,2.5),6200));}
@@ -7646,7 +7727,7 @@ function startCinematic(){
  AudioSys.stopMenuMusic(1.8);
  /* v2.3.2 clear smooth story: Ameen music from its best part at
     scene 1 start; synth wind/rain/insect/traffic peep sources muted */
- try{const m=CineBed.el('story-music.mp3',true);if(m){m.pause();m.currentTime=0;m.volume=0;}}catch(e){}
+ try{const m=CineBed.musicEl();if(m){m.pause();m.currentTime=0;CineBed.setMusicLevel(0);}}catch(e){}
  if(AudioSys.windGain)AudioSys.windGain.gain.value=0;
  if(AudioSys.rainGain)AudioSys.rainGain.gain.value=0;
  try{AudioSys.insectUpdate(0);}catch(e){}
@@ -7684,7 +7765,7 @@ function finishCinematic(skipped){
  const fb=$('fadeBlack');fb.style.transition='opacity '+(skipped?0.7:1.6)+'s ease';
  fb.style.opacity=1;
  window.__churamTransition={skipped:!!skipped,phase:'fade-black',musicFrom:
-  CineBed.els['story-music.mp3']?+CineBed.els['story-music.mp3'].volume.toFixed(2):null};
+  CineBed.els['story-music.mp3']?+CineBed.musicLevel().toFixed(2):null};
 }
 function transitionSetupWorld(){
  /* behind full black: world reset + warm HUD/mission so the wake
@@ -7719,7 +7800,7 @@ function updateTransition(dt){
        tWake=sk?1.9:4.1,tHud=sk?2.7:6.6,tEnd=sk?3.4:7.6;
  const log=window.__churamTransition||{};
  const mus=CineBed.els['story-music.mp3'];
- log.t=+T.toFixed(2);log.musicVol=mus?+mus.volume.toFixed(3):null;
+ log.t=+T.toFixed(2);log.musicVol=mus?+CineBed.musicLevel().toFixed(3):null;
  log.wind=AudioSys.windGain?+AudioSys.windGain.gain.value.toFixed(3):null;
  if(!trans.setup&&T>=tSetup){trans.setup=true;transitionSetupWorld();
   log.phase='chapter-card';}
