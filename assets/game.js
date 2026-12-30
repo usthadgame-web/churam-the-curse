@@ -3047,7 +3047,8 @@ function updateLivingNPCs(dt,t){
   /* Far NPCs: move in 4 Hz steps, no limb/mixer work. */
   let step=dt;
   if(distP>82){n.farT+=dt;if(n.farT<.25)continue;step=n.farT;n.farT=0;}
-  const talking=n.talkHold&&(typeof G==='undefined'||G.state==='dialogue');
+  if(n.voiceHoldT>0)n.voiceHoldT-=step;
+  const talking=(n.talkHold&&(typeof G==='undefined'||G.state==='dialogue'))||n.voiceHoldT>0;
   const blockedByPlayer=distP<2.35&&!talking;
   n.moving=false;
   if(talking||blockedByPlayer){
@@ -5502,9 +5503,9 @@ let diaryMesh;
 
 /* ================= UI helpers ================= */
 let toastTimer=null;
-function toast(main,sub){
+function toast(main,sub,ms){
  const t=$('toast');t.innerHTML=main+(sub?'<small>'+sub+'</small>':'');t.classList.add('show');
- clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),3400);
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.classList.remove('show'),ms||3400);
 }
 let chapterTimer=null;
 function chapterCard(kicker,title,sub){
@@ -5715,16 +5716,7 @@ function firstNightEvent(){
 }
 function talkNPC(n){
  n.talkHold=true;
- /* v2.3.0 Malayalam approach voice for lolappan + Meenoli */
- try{const A230=window.CHURAM_CINE230||{};
-  const vf=n.name.indexOf('lolappan')===0?'npc-lolappan.mp3':(n.name==='Meenoli'?'npc-meenoli.mp3':null);
-  if(vf&&A230[vf]&&AudioSys.enabled){
-   if(window._npcVoiceEl){try{window._npcVoiceEl.pause();}catch(e){}}
-   window._npcVoiceEl=new Audio(A230[vf]);window._npcVoiceEl.volume=clamp(G.voiceVolume,0,1);
-   const pr=window._npcVoiceEl.play();if(pr)pr.catch(()=>{});
-   toast(n.name.indexOf('lolappan')===0?'lolappan':'Meenoli',
-    n.name.indexOf('lolappan')===0?'“ചായ വേണോ മോനേ? ആദ്യത്തെ ഗ്ലാസ്... അത് എപ്പോഴും അവൾക്കുള്ളതാണ്.”':'“രാത്രി ആയാൽ പുറത്തിറങ്ങരുത്... അവൾ പേരുകൾ എണ്ണും.”');
-  }}catch(e){}
+ try{playNpcVoice(n);}catch(e){}
  const m=G.mission;
  if(n.name.indexOf('lolappan')===0){
   if(m===7){
@@ -5768,6 +5760,226 @@ function talkNPC(n){
   guard:['“Stay on the road after dark.”']};
  showDialogue(n.name,roleLines[n.role]||roleLines.villager);
 }
+/* ===== v2.3.6 NPC Malayalam voices + in-world ambience (Ameen) =====
+   Diegetic, conversational voices: every named NPC + school/football
+   kids speak Malayalam on approach, mixed by distance + stereo pan
+   from their position in the world (never a big narration voice).
+   Positional ambience: school bell/kids, football kicks/kids, tea
+   shop clink/chatter, farm/village beds, road horn, night owl.
+   Day sounds stop at night; everything stops in story/menu. */
+const NPC_VOICES={
+ 'lolappan':['npc-lolappan.mp3','ചായ വേണോ മോനേ? ആദ്യത്തെ ഗ്ലാസ്... അത് എപ്പോഴും അവൾക്കുള്ളതാണ്.'],
+ 'Farmer Kuriyakos':['npc-kuriyakos.mp3','കൊട്ടകൾ എണ്ണി വെച്ചിട്ടുണ്ട് മോനേ. ഒന്ന് കുറഞ്ഞാൽ... ഞാൻ വീട്ടിൽ കയറും.'],
+ 'Pappu':['npc-pappu.mp3','ഞാൻ ചുവടുകൾ എണ്ണാറുണ്ട്. എണ്ണം തെറ്റിയാൽ... അവൾ വരും.'],
+ 'Abbas Kai':['npc-abbas.mp3','എന്റെ ഉമ്മൂമ്മ അവളെ കണ്ടിട്ടുണ്ട്. പേര് വിളിച്ചാൽ തിരിഞ്ഞു നോക്കരുത്.'],
+ 'choriyan nadim':['npc-choriyan.mp3','ചേട്ടാ, റോഡിൽ ഒറ്റയ്ക്ക് നടക്കരുത്. അവൾ പിന്നാലെ എണ്ണും.'],
+ 'Yesu Das':['npc-yesudas.mp3','ബസ് വരാൻ വൈകും. അതുവരെ ഇവിടെ നിൽക്കൂ, ഒറ്റയ്ക്ക് പോകരുത്.'],
+ 'Abdulla kutty':['npc-abdulla.mp3','ചായ കുടിച്ചോ? രാത്രി ആകും മുമ്പ് വീട്ടിലെത്തണം.'],
+ 'At sahib':['npc-atsahib.mp3','ഈ വഴി രാത്രി അടയ്ക്കും. കാരണം ചോദിക്കരുത്.'],
+ 'Wakikuttan':['npc-wakikuttan.mp3','ഞാൻ എന്നും ഈ വഴി നടക്കും. പക്ഷേ ഇരുട്ടായാൽ ഓടും.'],
+ 'Chotu bhai':['npc-chotu.mp3','വയലിൽ ഇന്ന് ഒരാൾ കൂടുതൽ നിന്നിരുന്നു. എണ്ണം തെറ്റി.'],
+ 'Bada bai':['npc-badabai.mp3','ഞാൻ വലിയ ആളാണ്, പക്ഷേ രാത്രി അവളെ പേടിയാണ്.'],
+ 'Pori mani':['npc-porimani.mp3','വെള്ളം കോരി കഴിഞ്ഞു. ഇനി വീട്ടിലേക്ക്, ഇരുട്ടും മുമ്പ്.'],
+ 'Annan natholi':['npc-annan.mp3','നത്തോലി കിട്ടിയില്ല, പക്ഷേ കാട്ടിൽ ആരോ പേര് വിളിച്ചു.'],
+ 'Meenoli':['npc-meenoli.mp3','രാത്രി ആയാൽ പുറത്തിറങ്ങരുത്... അവൾ പേരുകൾ എണ്ണും.'],
+ 'Chutti':['npc-chutti.mp3','പഴം വേണോ? ഇരുട്ടാകും മുമ്പ് കട അടയ്ക്കും.'],
+ 'Mitti':['npc-mitti.mp3','പൂക്കൾ എണ്ണി വെച്ചു. ഒന്ന് കൂടിയാൽ അവൾ വന്നു എന്നർത്ഥം.'],
+ 'Siri':['npc-siri.mp3','സാധനം വാങ്ങി വേഗം പോകൂ. രാത്രി ഇവിടെ നിൽക്കരുത്.'],
+ 'School Kid':['npc-schoolkid.mp3','ചേട്ടാ, ഞങ്ങൾ പന്ത്രണ്ട് പേരാണ്! എണ്ണി നോക്കൂ!'],
+ 'Football Kid':['npc-footballkid.mp3','ഗോൾ! ഞങ്ങൾ മൂന്ന്, അവർ രണ്ട്... അല്ല, ആരാ ആ മൂന്നാമൻ?']
+};
+const NpcVoice={buffers:{},loading:{},busyUntil:0,current:null,cool:{},scanT:0,last:null,
+ data(name){const A=window.CHURAM_NPC236||{};return A[name]||null;},
+ buffer(name,cb){
+  if(this.buffers[name]){cb(this.buffers[name]);return;}
+  if(this.loading[name])return;
+  const uri=this.data(name);if(!uri||!AudioSys.ctx)return;
+  this.loading[name]=true;
+  try{
+   const b64=uri.split(',')[1],bin=atob(b64),bytes=new Uint8Array(bin.length);
+   for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+   AudioSys.ctx.decodeAudioData(bytes.buffer.slice(0),buf=>{
+    this.buffers[name]=buf;this.loading[name]=false;cb(buf);
+   },()=>{this.loading[name]=false;});
+  }catch(e){this.loading[name]=false;}
+ },
+ panGain(x,z,radius,maxVol){
+  const dx=x-P.x,dz=z-P.z,dist=Math.hypot(dx,dz);
+  const f=clamp(1-dist/Math.max(radius,0.001),0,1);
+  const vol=maxVol*f*f*(3-2*f); /* smoothstep distance falloff */
+  const fx=-Math.sin(G.camYaw),fz=-Math.cos(G.camYaw);
+  const rx=-fz,rz=fx;
+  const pan=dist>0.5?clamp((dx*rx+dz*rz)/dist,-0.85,0.85):0;
+  return {dist:dist,vol:vol,pan:pan};
+ },
+ playAt(file,x,z,opts){
+  opts=opts||{};
+  if(!AudioSys.enabled||!AudioSys.ctx)return false;
+  if(AudioSys.ctx.state!=='running'){AudioSys.init();}
+  const now=performance.now()/1000;
+  if(!opts.amb&&now<this.busyUntil)return false; /* one voice at a time */
+  const pg=this.panGain(x,z,opts.radius||16,opts.vol||0.85);
+  if(pg.vol<0.004)return false;
+  this.buffer(file,buf=>{
+   if(!AudioSys.enabled||!AudioSys.ctx)return;
+   if(!opts.amb&&performance.now()/1000<this.busyUntil)return;
+   const ctx=AudioSys.ctx,src=ctx.createBufferSource();src.buffer=buf;
+   src.playbackRate.value=opts.rate||1;
+   const g=ctx.createGain();g.gain.value=pg.vol*(opts.amb?1:clamp(G.voiceVolume,0,1));
+   const filt=ctx.createBiquadFilter();filt.type='lowpass';
+   filt.frequency.value=clamp(16000-pg.dist*650,2400,16000); /* distance dulls, in-world */
+   let tail=filt;
+   if(ctx.createStereoPanner){const p=ctx.createStereoPanner();p.pan.value=pg.pan;filt.connect(p);tail=p;}
+   src.connect(filt);tail.connect(g);g.connect(AudioSys.master||ctx.destination);
+   const dur=buf.duration/(opts.rate||1);
+   if(!opts.amb){this.busyUntil=performance.now()/1000+dur;this.current=src;
+    src.onended=()=>{if(this.current===src)this.current=null;};}
+   src.start();
+   this.last={file:file,dist:+pg.dist.toFixed(2),vol:+g.gain.value.toFixed(3),
+    pan:+pg.pan.toFixed(2),dur:+dur.toFixed(2),at:Date.now()};
+  });
+  return true;
+ },
+ speak(displayName,x,z,opts){
+  opts=opts||{};
+  const v=NPC_VOICES[displayName];if(!v)return false;
+  const now=performance.now()/1000;
+  if(!opts.force&&this.cool[displayName]&&now<this.cool[displayName])return false;
+  if(now<this.busyUntil)return false;
+  const ok=this.playAt(v[0],x,z,{radius:16,vol:0.85,rate:opts.rate||1});
+  if(ok){this.cool[displayName]=now+(opts.cooldown||35);
+   toast(displayName,'“'+v[1]+'”',5200);}
+  return ok;
+ },
+ stop(){if(this.current){try{this.current.stop();}catch(e){}this.current=null;}
+  this.busyUntil=0;}
+};
+function npcDisplayName(n){return n.name.indexOf('lolappan')===0?'lolappan':n.name;}
+function playNpcVoice(n){return NpcVoice.speak(npcDisplayName(n),n.x,n.z,{force:true});}
+/* positional ambience beds + one-shots */
+const WorldAmb={loops:{},t:0,bellT:20,kickT:2,clinkT:3,hornCd:0,owlT:18,doorT:30,wasCrossing:false,
+ loop(key,file,x,z,radius,maxVol,dayOnly){
+  let L=this.loops[key];
+  if(!L){L=this.loops[key]={file:file,x:x,z:z,radius:radius,maxVol:maxVol,
+   dayOnly:dayOnly,src:null,gain:null,pan:null,starting:false};}
+  const active=AudioSys.enabled&&AudioSys.ctx&&G.state==='playing'&&!P.dead&&
+   (!dayOnly||!isNight());
+  const pg=this.panGainSafe(x,z,radius,maxVol);
+  if(active&&pg.vol>0.003&&!L.src&&!L.starting){
+   L.starting=true;
+   NpcVoice.buffer(file,buf=>{
+    L.starting=false;
+    if(L.src||!AudioSys.ctx)return;
+    const ctx=AudioSys.ctx,src=ctx.createBufferSource();
+    src.buffer=buf;src.loop=true;
+    const g=ctx.createGain();g.gain.value=0;
+    let tail=g;
+    if(ctx.createStereoPanner){const p=ctx.createStereoPanner();g.connect(p);tail=p;L.pan=p;}
+    src.connect(g);tail.connect(AudioSys.master||ctx.destination);
+    src.start();L.src=src;L.gain=g;
+   });
+  }
+  if(L.gain&&AudioSys.ctx){
+   const target=active?pg.vol:0;
+   L.gain.gain.setTargetAtTime(target,AudioSys.ctx.currentTime,0.6);
+   if(L.pan)L.pan.pan.setTargetAtTime(pg.pan,AudioSys.ctx.currentTime,0.4);
+   L.level=target;L.dist=pg.dist;
+   if(target<0.002&&L.src&&pg.dist>radius+14){
+    try{L.src.stop();}catch(e){}L.src=null;L.gain=null;L.pan=null;}
+  }
+ },
+ panGainSafe(x,z,radius,maxVol){return NpcVoice.panGain(x,z,radius,maxVol);},
+ update(dt){
+  this.t-=dt;if(this.t>0)return;this.t=0.25;
+  const playing=G.state==='playing'&&!P.dead;
+  if(!playing){NpcVoice.stop();}
+  this.loop('schoolKids','amb-kids.mp3',LOC.academy.x,LOC.academy.z,40,0.15,true);
+  this.loop('footballKids','amb-kids.mp3',LOC.football.x,LOC.football.z,42,0.19,true);
+  this.loop('teaChatter','amb-chatter.mp3',LOC.tea.x,LOC.tea.z,24,0.06,true);
+  this.loop('villageChatter','amb-chatter.mp3',LOC.village.x,LOC.village.z,36,0.045,true);
+  this.loop('farmWork','amb-gravel.mp3',LOC.fields.x,LOC.fields.z,48,0.05,true);
+  if(!playing||!AudioSys.enabled)return;
+  const night=isNight();
+  /* school bell: when kids start crossing + periodic in school hours */
+  this.bellT-=0.25;
+  const crossing=(typeof schoolKidsCrossing!=='undefined'&&schoolKidsCrossing);
+  if(!night&&((crossing&&!this.wasCrossing)||this.bellT<=0)){
+   this.bellT=150;
+   NpcVoice.playAt('amb-school-bell.mp3',LOC.academy.x,LOC.academy.z,
+    {amb:true,radius:55,vol:0.5});
+   this.lastBell=Date.now();
+  }
+  this.wasCrossing=crossing;
+  /* football kicks/bounces while near the pitch, daytime */
+  this.kickT-=0.25;
+  if(!night&&this.kickT<=0){this.kickT=1.6+Math.random()*3.2;
+   if(Math.hypot(P.x-LOC.football.x,P.z-LOC.football.z)<42)
+    NpcVoice.playAt(Math.random()<0.65?'amb-kick.mp3':'amb-bounce.mp3',
+     LOC.football.x+(Math.random()*10-5),LOC.football.z+(Math.random()*6-3),
+     {amb:true,radius:42,vol:0.5});}
+  /* tea glass clinks near lolappan's shop, daytime */
+  this.clinkT-=0.25;
+  if(!night&&this.clinkT<=0){this.clinkT=3.5+Math.random()*6;
+   if(Math.hypot(P.x-LOC.tea.x,P.z-LOC.tea.z)<24)
+    NpcVoice.playAt('amb-tea-clink.mp3',LOC.tea.x,LOC.tea.z,
+     {amb:true,radius:24,vol:0.4});}
+  /* occasional horn when a vehicle is close (daytime traffic) */
+  this.hornCd-=0.25;
+  if(!night&&this.hornCd<=0&&typeof trafficCars!=='undefined'){
+   for(const c of trafficCars){
+    if(c.mesh&&c.mesh.visible&&Math.hypot(c.x-P.x,c.z-P.z)<17&&Math.random()<0.4){
+     NpcVoice.playAt('amb-horn.mp3',c.x,c.z,{amb:true,radius:34,vol:0.45});
+     this.hornCd=22;break;}
+   }
+  }
+  /* night: distant owl + rare house door creak */
+  this.owlT-=0.25;
+  if(night&&this.owlT<=0){this.owlT=26+Math.random()*30;
+   NpcVoice.playAt('amb-owl.mp3',P.x+30,P.z-24,{amb:true,radius:60,vol:0.3});}
+  this.doorT-=0.25;
+  if(night&&this.doorT<=0){this.doorT=34+Math.random()*30;
+   if(Math.hypot(P.x-LOC.village.x,P.z-LOC.village.z)<36)
+    NpcVoice.playAt('amb-door.mp3',LOC.village.x,LOC.village.z,
+     {amb:true,radius:36,vol:0.32});}
+ }
+};
+function updateNpcVoices(dt){
+ WorldAmb.update(dt);
+ if(G.state!=='playing'||P.dead||!AudioSys.enabled)return;
+ NpcVoice.scanT-=dt;if(NpcVoice.scanT>0)return;NpcVoice.scanT=0.25;
+ if(performance.now()/1000<NpcVoice.busyUntil)return;
+ const night=isNight();
+ let best=null,bd=3.4;
+ for(const n of npcs){
+  if(night&&n.name!=='Pappu')continue;
+  if(!n.mesh.visible)continue;
+  const d=Math.hypot(n.x-P.x,n.z-P.z);
+  if(d<bd){bd=d;best=n;}
+ }
+ if(best){
+  if(NpcVoice.speak(npcDisplayName(best),best.x,best.z,{}))
+   best.voiceHoldT=4.5;
+  return;
+ }
+ if(!night){
+  const groups=[[typeof schoolKids!=='undefined'?schoolKids:[],'School Kid'],
+   [typeof footballKids!=='undefined'?footballKids:[],'Football Kid']];
+  for(const pair of groups){
+   const kids=pair[0];
+   for(let i=0;i<kids.length;i++){
+    const k=kids[i];
+    if(!k.mesh||!k.mesh.visible)continue;
+    if(Math.hypot(k.x-P.x,k.z-P.z)<3.1){
+     NpcVoice.speak(pair[1],k.x,k.z,{rate:0.92+(i%6)*0.035,cooldown:30});
+     return;
+    }
+   }
+  }
+ }
+}
+window.__churamNpcVoice={NpcVoice:NpcVoice,WorldAmb:WorldAmb,
+ voices:Object.keys(NPC_VOICES)};
+
 function readDiary(){
  G.flags.diary=true;diaryMesh.visible=false;P.collectT=0;AudioSys.bell();
  showDialogue('The Old Diary',['“…the idol must never be lifted by a stranger’s hand. We carved the binding words on the cave stone, east where the river bends.”',
@@ -6705,6 +6917,7 @@ function updateWorld(dt){
  }
  // Living NPCs: routes, farming/serving work, talk-pause (v2.1.2)
  updateLivingNPCs(dt,t);
+ try{updateNpcVoices(dt);}catch(e){}
  // School kids crossing the zebra (v2.1.4) — before traffic so cars stop
  if(window.__updateSchoolKids&&!(G.state==='cinematic'&&cine.kidsOverride==='school'))window.__updateSchoolKids(dt,t);
  // Little cars on the roads only (v2.1.3)
