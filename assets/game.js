@@ -38,7 +38,7 @@ function localDelta(dx,dy){return forcedLandscape?{x:dy,y:-dx}:{x:dx,y:dy};}
 
 const IS_ANDROID=/Android/i.test(navigator.userAgent||'');
 const renderer=new THREE.WebGLRenderer({antialias:!IS_ANDROID,stencil:false,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_ANDROID?1:1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,IS_ANDROID?1:1.35)); /* v2.3.3 cooling */
 renderer.setSize(stageW,stageH);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.autoUpdate=false; // v2.0: refreshed on a timer in frame(), not every frame
@@ -71,7 +71,7 @@ const camera=new THREE.PerspectiveCamera(58,stageW/stageH,0.3,720);
 const hemi=new THREE.HemisphereLight(0xd6ecff,0x3a4a2c,0.95); scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff2d8,2.4);
 sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
+sun.shadow.mapSize.set(1536,1536); /* v2.3.3 cooling */
 sun.shadow.camera.left=-46;sun.shadow.camera.right=46;sun.shadow.camera.top=46;sun.shadow.camera.bottom=-46;
 sun.shadow.camera.near=1;sun.shadow.camera.far=340;sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.035;
 scene.add(sun); scene.add(sun.target);
@@ -5118,7 +5118,7 @@ trafficUpdate(cars){
 insects:{gain:null,oscs:[]},
 /* soft smooth night insects: gentle sines, slow swells, lowpassed */
 insectUpdate(level){ /* level 0..1 */
- if(typeof G!=='undefined'&&G.state==='cinematic')level=0;
+ if(typeof G!=='undefined'&&(G.state==='cinematic'||G.state==='transition'))level=0;
  if(!this.ctx||!this.unlocked)return;
  if(!this.insects.gain){
   const ctx=this.ctx;
@@ -5455,6 +5455,7 @@ function toast(main,sub){
 let chapterTimer=null;
 function chapterCard(kicker,title,sub){
  $('chapterKicker').textContent=kicker;$('chapterTitle').textContent=title;$('chapterSub').textContent=sub||'';
+ const _cm=$('chapterMal');if(_cm)_cm.textContent='';
  const c=$('chapterCard');c.classList.add('show');
  clearTimeout(chapterTimer);chapterTimer=setTimeout(()=>c.classList.remove('show'),3600);
 }
@@ -5891,7 +5892,7 @@ addEventListener('keydown',e=>{
  keys[e.code]=true;AudioSys.init();
  if(['Space','Tab','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();
  if(G.state==='cinematic'){
-  if(e.code==='Escape'||e.code==='Enter')finishCinematic();
+  if(e.code==='Escape'||e.code==='Enter')finishCinematic(true);
   else if(e.code==='Space')advanceCinematic();
  }else if(G.state==='playing'){
   if(e.code==='Space'&&!e.repeat)doJump();
@@ -6734,7 +6735,7 @@ function updateWorld(dt){
 
 /* ================= camera ================= */
 function updateCamera(dt){
- if(G.state==='cinematic')return;
+ if(G.state==='cinematic'||G.state==='transition')return;
  if(G.state==='menu'){
   G.menuAngle+=dt*(reducedMotion?0.006:0.022);
   const sway=Math.sin(G.menuAngle*2.2)*0.16;
@@ -6871,7 +6872,7 @@ function readSave(){
 }
 let _saveTimer=6;
 function writeSave(showToast){
- if(P.dead||G.state==='menu'||G.state==='cinematic')return false;
+ if(P.dead||G.state==='menu'||G.state==='cinematic'||G.state==='transition')return false;
  try{
   const snap=serializeSave();
   const ok=SaveStore.put(SAVE_KEY,JSON.stringify(snap));
@@ -7657,34 +7658,129 @@ function startCinematic(){
  requestAnimationFrame(()=>c.classList.add('show'));
  updateCinematic(0);
 }
-function finishCinematic(){
+/* v2.3.3 smooth story-to-game transition (Ameen: story perfect,
+   but direct entry into game felt off). Title -> black + music
+   fade -> chapter card -> hero wakes at crash site, camera dollies
+   to third-person -> HUD/mission/controls hint fade in -> control.
+   SKIP gets a shorter version. Continue never sees this. */
+const trans={active:false,t:0,skipped:false,setup:false,cardShown:false,
+ hudShown:false,done:false,camFrom:null,lookFrom:null};
+function finishCinematic(skipped){
  if(cine.done)return;cine.done=true;
  cineHeroLight.intensity=0;
- stopNarration();CineBed.stopAll();cineTitle.style.opacity=0;document.body.classList.remove('cine-title-scene');cineTeaProp.visible=false;cine.kidsOverride=null;npcs.forEach(n=>{if(n.cineHold){n.cineHold=false;n.talkHold=false;n.cineWalk=false;if(n.nameLabel)n.nameLabel.position.y=3.08;}});AudioSys.stopMenuMusic(0.8);AudioSys.engineStop(0.3);
- $('fadeBlack').style.opacity=1;
- setTimeout(()=>{
-  const c=$('cine');c.classList.add('hidden');c.classList.remove('show');
-  $('cineVoiceNote').classList.add('hidden');
-  cursedObj.position.set(0,1.55,0);
-  cineFigures.forEach(f=>f.visible=false);
-  playerMesh.visible=true;
-  restoreCar();
-  if(AudioSys.windGain)AudioSys.windGain.gain.value=0.16;
-  resetGame();G.weatherTimer=70;
-  $('hud').classList.remove('hidden');
+ stopNarration();
+ /* story music fades out smoothly, never an abrupt cut */
+ CineBed.fadeMusic(0,skipped?0.9:2.4);
+ setTimeout(()=>CineBed.stopAll(),skipped?1000:2600);
+ AudioSys.stopMenuMusic(0.8);AudioSys.engineStop(0.3);
+ cineTeaProp.visible=false;cine.kidsOverride=null;
+ npcs.forEach(n=>{if(n.cineHold){n.cineHold=false;n.talkHold=false;n.cineWalk=false;
+  if(n.nameLabel)n.nameLabel.position.y=3.08;}});
+ trans.active=true;trans.t=0;trans.skipped=!!skipped;trans.setup=false;
+ trans.cardShown=false;trans.hudShown=false;trans.done=false;
+ trans.camFrom=camera.position.clone();
+ G.state='transition';
+ const fb=$('fadeBlack');fb.style.transition='opacity '+(skipped?0.7:1.6)+'s ease';
+ fb.style.opacity=1;
+ window.__churamTransition={skipped:!!skipped,phase:'fade-black',musicFrom:
+  CineBed.els['story-music.mp3']?+CineBed.els['story-music.mp3'].volume.toFixed(2):null};
+}
+function transitionSetupWorld(){
+ /* behind full black: world reset + warm HUD/mission so the wake
+    shot never pops or hitches */
+ const c=$('cine');c.classList.add('hidden');c.classList.remove('show');
+ $('cineVoiceNote').classList.add('hidden');
+ cineTitle.style.opacity=0;document.body.classList.remove('cine-title-scene');
+ cursedObj.position.set(0,1.55,0);
+ cineFigures.forEach(f=>f.visible=false);
+ restoreCar();
+ resetGame();G.weatherTimer=70;
+ playerMesh.visible=true;
+ playerMesh.position.set(P.x,P.y,P.z);playerMesh.rotation.y=P.heading;
+ playerMesh.rotation.x=0;
+ updateMissionHUD();updateVitals();
+ const hud=$('hud');hud.classList.remove('hidden');hud.classList.add('hudFade');
+ /* wake camera: low near wreck/hero ground level */
+ trans.camFrom=new THREE.Vector3(P.x+6.5,groundY(P.x+6.5,P.z-5)+1.15,P.z-5);
+ trans.lookFrom=new THREE.Vector3(P.x,P.y+0.9,P.z);
+ camera.position.copy(trans.camFrom);camera.lookAt(trans.lookFrom);
+ if(AudioSys.windGain){const rt=AudioSys.ctx?AudioSys.ctx.currentTime:0;
+  AudioSys.windGain.gain.cancelScheduledValues(rt);
+  AudioSys.windGain.gain.setValueAtTime(0,rt);
+  AudioSys.windGain.gain.linearRampToValueAtTime(0.16,rt+3.5);}
+ try{AudioSys.insectUpdate(0);}catch(e){}
+}
+function updateTransition(dt){
+ if(!trans.active)return;
+ trans.t+=dt;
+ const T=trans.t,sk=trans.skipped;
+ const tSetup=sk?0.75:1.7,tCard=sk?0.85:1.9,tCardOff=sk?2.0:4.3,
+       tWake=sk?1.9:4.1,tHud=sk?2.7:6.6,tEnd=sk?3.4:7.6;
+ const log=window.__churamTransition||{};
+ const mus=CineBed.els['story-music.mp3'];
+ log.t=+T.toFixed(2);log.musicVol=mus?+mus.volume.toFixed(3):null;
+ log.wind=AudioSys.windGain?+AudioSys.windGain.gain.value.toFixed(3):null;
+ if(!trans.setup&&T>=tSetup){trans.setup=true;transitionSetupWorld();
+  log.phase='chapter-card';}
+ if(trans.setup&&!trans.cardShown&&T>=tCard){
+  trans.cardShown=true;
+  $('chapterKicker').textContent='Chapter 1';
+  $('chapterTitle').textContent='THE VILLAGE THAT SMILES WRONG';
+  $('chapterSub').textContent='Wayanad · Churam road · Dawn';
+  const mal=$('chapterMal');if(mal)mal.textContent='ചിരി തെറ്റായ ഗ്രാമം';
+  clearTimeout(chapterTimer);
+  $('chapterCard').classList.add('show');
+ }
+ if(trans.cardShown&&T>=tCardOff)$('chapterCard').classList.remove('show');
+ if(trans.setup&&T>=tWake){
+  /* fade black away over the wake shot */
+  const fb=$('fadeBlack');
+  if(fb.style.opacity!=='0'){fb.style.transition='opacity 1.4s ease';fb.style.opacity=0;}
+  log.phase='wake';
+  const p=clamp((T-tWake)/(tEnd-tWake),0,1),e=smoothstep(0,1,p);
+  /* hero wakes: grounded, natural idle, slow head look around */
+  playerMesh.position.set(P.x,P.y,P.z);
+  playerMesh.rotation.y=P.heading+Math.sin(p*Math.PI*1.4)*0.22*(1-p);
+  playerMesh.rotation.x=0;
+  if(hero.ready)updateHero(dt,{mode:'menu',speedNorm:0});
+  else animateHumanoid(playerMesh,0,0,{headYaw:Math.sin(p*Math.PI*2)*0.4*(1-p)});
+  /* camera dolly low wreck shot -> normal third-person settle */
+  const dist=G.camDist;
+  const ex=P.x+Math.sin(G.camYaw)*Math.cos(G.camPitch)*dist;
+  const ez=P.z+Math.cos(G.camYaw)*Math.cos(G.camPitch)*dist;
+  let ey=P.y+1.7+Math.sin(G.camPitch)*dist;
+  ey=Math.max(ey,groundY(ex,ez)+0.7);
+  camera.position.set(lerp(trans.camFrom.x,ex,e),
+   Math.max(lerp(trans.camFrom.y,ey,e),groundY(camera.position.x,camera.position.z)+0.6),
+   lerp(trans.camFrom.z,ez,e));
+  _camLook.set(lerp(trans.lookFrom.x,P.x,e),
+   lerp(trans.lookFrom.y,P.y+1.62,e),lerp(trans.lookFrom.z,P.z,e));
+  camera.lookAt(_camLook);
+  log.camP=+p.toFixed(2);
+ }
+ if(trans.setup&&!trans.hudShown&&T>=tHud){
+  trans.hudShown=true;log.phase='hud-fade';
+  $('hud').classList.remove('hudFade');
+  const hint=$('controlsHint');if(hint){hint.classList.add('show');
+   setTimeout(()=>hint.classList.remove('show'),5200);}
+ }
+ if(T>=tEnd&&!trans.done){
+  trans.done=true;trans.active=false;log.phase='control';
+  $('chapterCard').classList.remove('show');
+  $('fadeBlack').style.opacity=0;
+  playerMesh.rotation.y=P.heading;
   G.state='playing';
-  chapterCard('Chapter 1','THE JOURNEY','Wayanad · Churam road · 6:00 AM');
   showDialogue('You',['You wake beside the wreck on the Churam hairpins. Head bleeding. No signal. No other vehicles. Just mist, forest, and birdsong.',
    'There must be a village below. Follow the gold marker down the forest path — and gather supplies on the way.']);
-  setTimeout(()=>$('fadeBlack').style.opacity=0,180);
- },720);
+ }
+ window.__churamTransition=log;
 }
 function advanceCinematic(){
  if(cine.done)return;
  stopNarration();
  let acc=0;
  for(let i=0;i<CINE_SHOTS.length;i++){acc+=CINE_SHOTS[i].dur;if(cine.t<acc-0.01){cine.t=acc+0.001;break;}}
- if(cine.t>=CINE_TOTAL)finishCinematic();
+ if(cine.t>=CINE_TOTAL)finishCinematic(true);
 }
 const _carF=new THREE.Vector3(),_carB=new THREE.Vector3();
 /* Valley-side normal for a heading at a position (drop side; west
@@ -7947,7 +8043,7 @@ function applyCineFx(){
  const smokeBoost=(shot.mode==='crash'||shot.mode==='wreck')?1.9:1;
  carSmoke.forEach(sm=>{sm.scale.setScalar(smokeBoost);});
 }
-$('btnSkipCine').addEventListener('click',e=>{e.stopPropagation();AudioSys.unlock();finishCinematic();});
+$('btnSkipCine').addEventListener('click',e=>{e.stopPropagation();AudioSys.unlock();finishCinematic(true);});
 $('cine').addEventListener('click',()=>{AudioSys.unlock();primeSpeech();advanceCinematic();});
 /* v2.3.0 dark menu background */
 (function(){const A230=window.CHURAM_CINE230||{};const m=document.getElementById('menu');
@@ -8125,15 +8221,19 @@ function effectiveQuality(){
 function applyQuality(){
  const dpr=window.devicePixelRatio||1;
  const q=effectiveQuality();
- const shadowSize=q==='high'?(IS_ANDROID?1024:2048):768;
+ /* v2.3.3 cooling tiers (Ameen iPhone heating): lower pixel ratio
+    + shadow size per tier; DOM UI stays crisp at native res */
+ const shadowSize=q==='high'?(IS_ANDROID?1024:1536):q==='medium'?1024:512;
  if(q==='high'){
-  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1.25:1.5));sun.castShadow=true;
+  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1.15:1.35));sun.castShadow=true;
  }else if(q==='medium'){
-  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1:1.2));
+  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1:1.15));
   sun.castShadow=!IS_ANDROID; // shadow pass doubles draw cost on Android
  }else{
   renderer.setPixelRatio(IS_ANDROID?0.8:0.9);sun.castShadow=false;
  }
+ window.__churamPerf={targetFps:30,quality:q,autoStep:autoStep,
+  pixelRatio:+renderer.getPixelRatio().toFixed(2),shadowSize:sun.castShadow?shadowSize:0};
  if(sun.castShadow&&sun.shadow.mapSize.x!==shadowSize){
   sun.shadow.mapSize.set(shadowSize,shadowSize);
   if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}
@@ -8187,17 +8287,21 @@ setTimeout(()=>{try{
 /* FPS monitor for auto-quality (gameplay + cinematic only) */
 let fpsFrames=0,fpsTime=0,fpsCooldown=2,fpsGoodWindows=0;
 function monitorFps(rawDt){
- if(G.state!=='playing'&&G.state!=='cinematic'&&G.state!=='menu')return;
+ /* v2.3.3 thermal auto-quality under the 30 FPS cap: ~30fps is the
+    target, so only sustained drops below 24 step quality down;
+    recovery needs ~18s of stable 29+ fps (hysteresis, no oscillation) */
+ if(G.state!=='playing'&&G.state!=='cinematic'&&G.state!=='transition')return;
  if(fpsCooldown>0){fpsCooldown-=rawDt;return;}
  fpsFrames++;fpsTime+=rawDt;
  if(fpsTime<0.9)return;
  const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
- if(fps<30&&effectiveQuality()!=='low'){
-  autoStep=Math.min(2,autoStep+1);fpsGoodWindows=0;fpsCooldown=1.2;
+ if(window.__churamPerf)window.__churamPerf.fps=+fps.toFixed(1);
+ if(fps<24&&effectiveQuality()!=='low'){
+  autoStep=Math.min(2,autoStep+1);fpsGoodWindows=0;fpsCooldown=3;
   applyQuality();
   try{toast('Graphics adjusted for smooth play','Change it any time in Settings');}catch(e){}
- }else if(fps>57&&autoStep>0){
-  if(++fpsGoodWindows>=4){autoStep--;fpsGoodWindows=0;fpsCooldown=2.5;applyQuality();}
+ }else if(fps>=29&&autoStep>0){
+  if(++fpsGoodWindows>=20){autoStep--;fpsGoodWindows=0;fpsCooldown=10;applyQuality();}
  }else fpsGoodWindows=0;
 }
 if(SOFT_GL){
@@ -8210,13 +8314,13 @@ let lastT=performance.now(),acc=0,lastFrameT=0;
 function frame(now){
  requestAnimationFrame(frame);
  if(document.hidden){lastT=now;return;}
- // Android: the menu only needs a slow camera pan behind the title, and
- // the story is a film — pacing them leaves CPU/GPU headroom so the menu
- // music and narration never stutter. Gameplay stays uncapped.
- if(IS_ANDROID){
-  const minGap=G.state==='menu'?50:G.state==='cinematic'?33:0;
-  if(minGap&&now-lastFrameT<minGap)return;
- }
+ /* v2.3.3 cooling (Ameen iPhone 17 Pro Max heating): stable 30 FPS
+    cap on ALL platforms — uncapped rAF rendered 120fps on ProMotion
+    for a horror game that needs frame pacing, not heat. Menu 15fps.
+    dt accumulates across skipped vsyncs, so timing/physics/audio
+    sync are unchanged; input is still sampled every run frame. */
+ const minGap=G.state==='menu'?66:33;
+ if(now-lastFrameT<minGap)return;
  lastFrameT=now;
  const rawDt=(now-lastT)/1000;
  let dt=Math.min(0.05,rawDt);lastT=now;
@@ -8237,8 +8341,14 @@ function frame(now){
    updateWorld(playing||G.state==='dialogue'?dt:0);
   }else if(G.state==='cinematic'){
    updateCinematic(dt);
-   updateWorld(dt);
+   /* v2.3.3 story cooling: hidden gameplay world updates at half
+      rate under the film (featured NPCs/kids animate in
+      updateCinematic itself); visuals/audio unchanged */
+   if((frame._cineN=(frame._cineN||0)+1)%2===0)updateWorld(dt*2);
    applyCineFx();
+  }else if(G.state==='transition'){
+   updateTransition(dt);
+   if((frame._cineN=(frame._cineN||0)+1)%2===0)updateWorld(dt*2);
   }else if(G.state==='menu'){
    updateWorld(0);
   }
@@ -8253,8 +8363,10 @@ function frame(now){
   /* shadow map refresh throttle: sun/player move slowly; a full
      shadow re-render every frame was a steady Android cost + spikes */
   frame._shT=(frame._shT||0)+dt;
-  if(sun.castShadow&&sun.intensity>0.05&&frame._shT>(IS_ANDROID?0.5:0.45)){frame._shT=0;renderer.shadowMap.needsUpdate=true;}
-  if(!SOFT_GL||(frame._n=(frame._n||0)+1)%4===0)renderer.render(scene,camera);
+  if(sun.castShadow&&sun.intensity>0.05&&frame._shT>0.8){frame._shT=0;renderer.shadowMap.needsUpdate=true;}
+  /* menu has an opaque photo background: render 3D only ~1x/sec there */
+  if(G.state==='menu'&&(frame._menuN=(frame._menuN||0)+1)%15!==0){/* skip render */}
+  else if(!SOFT_GL||(frame._n=(frame._n||0)+1)%4===0)renderer.render(scene,camera);
  }catch(err){
   const b=$('errBox');b.style.display='block';b.textContent='Error: '+(err&&err.message||err);
  }
