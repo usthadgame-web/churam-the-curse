@@ -3022,6 +3022,7 @@ function updateLivingNPCs(dt,t){
  const cullCheck=_npcCullT<=0;if(cullCheck)_npcCullT=.25;
  for(let i=0;i<npcs.length;i++){
   const n=npcs[i];if(!n.route)continue;
+  if(n.cineHold){n.mesh.visible=true;n.moving=false;n.action='serve';continue;}
   if(night&&n.name!=='Pappu'){n.mesh.visible=false;continue;}
   const dxP=P.x-n.x,dzP=P.z-n.z,distP=Math.hypot(dxP,dzP);
   if(cullCheck){
@@ -5195,6 +5196,14 @@ insectUpdate(level){ /* level 0..1 */
  music:{playing:false,gain:null,verb:null,timer:null,nextBar:0,bar:0,nodes:[],stopTimer:null},
  musicLevel(){return (typeof G!=='undefined'?G.musicVolume:0.7)*1.15;},
  startMenuMusic(){
+  const A230=window.CHURAM_CINE230||{};
+  if(A230['menu-music.mp3']){
+   if(typeof G!=='undefined'&&!G.musicOn)return;
+   if(!this._menuEl230){this._menuEl230=new Audio(A230['menu-music.mp3']);this._menuEl230.loop=true;}
+   this._menuEl230.volume=clamp((typeof G!=='undefined'?G.musicVolume:0.7)*0.55,0,1);
+   if(this._menuEl230.paused){const pr=this._menuEl230.play();if(pr)pr.catch(()=>{});}
+   this.music.playing=true;return;
+  }
   if(!this.ctx||this.music.playing)return;
   if(typeof G!=='undefined'&&!G.musicOn)return;
   const ctx=this.ctx,M=this.music;
@@ -5346,8 +5355,10 @@ insectUpdate(level){ /* level 0..1 */
   if(bar===7){note(F5,t0+beat*1,0.13);note(Eb5,t0+beat*2.5,0.14);}
  },
  stopMenuMusic(fadeSeconds){
+  if(this._menuEl230&&!this._menuEl230.paused){try{this._menuEl230.pause();}catch(e){}}
   const M=this.music;
   if(!M.playing)return;
+  if(this._menuEl230&&!M.gain){M.playing=false;return;}
   M.playing=false;
   if(M.timer){clearInterval(M.timer);M.timer=null;}
   const fade=fadeSeconds||1.6,ctx=this.ctx;
@@ -5638,6 +5649,16 @@ function firstNightEvent(){
 }
 function talkNPC(n){
  n.talkHold=true;
+ /* v2.3.0 Malayalam approach voice for lolappan + Meenoli */
+ try{const A230=window.CHURAM_CINE230||{};
+  const vf=n.name.indexOf('lolappan')===0?'npc-lolappan.mp3':(n.name==='Meenoli'?'npc-meenoli.mp3':null);
+  if(vf&&A230[vf]&&AudioSys.enabled){
+   if(window._npcVoiceEl){try{window._npcVoiceEl.pause();}catch(e){}}
+   window._npcVoiceEl=new Audio(A230[vf]);window._npcVoiceEl.volume=clamp(G.voiceVolume,0,1);
+   const pr=window._npcVoiceEl.play();if(pr)pr.catch(()=>{});
+   toast(n.name.indexOf('lolappan')===0?'lolappan':'Meenoli',
+    n.name.indexOf('lolappan')===0?'“ചായ വേണോ മോനേ? ആദ്യത്തെ ഗ്ലാസ്... അത് എപ്പോഴും അവൾക്കുള്ളതാണ്.”':'“രാത്രി ആയാൽ പുറത്തിറങ്ങരുത്... അവൾ പേരുകൾ എണ്ണും.”');
+  }}catch(e){}
  const m=G.mission;
  if(n.name.indexOf('lolappan')===0){
   if(m===7){
@@ -6521,9 +6542,12 @@ function updateWorld(dt){
  _cullTimer-=dt;
  if(_cullTimer<=0){
   _cullTimer=0.3;
+  const _cx=(G.state==='cinematic')?camera.position.x:P.x;
+  const _cz=(G.state==='cinematic')?camera.position.z:P.z;
   for(const c of cullables){
-   const dx=c.x-P.x,dz=c.z-P.z;
-   c.obj.visible=(dx*dx+dz*dz)<c.r*c.r;
+   const dx=c.x-_cx,dz=c.z-_cz;
+   const _r=(G.state==='cinematic')?Math.min(c.r,95):c.r;
+   c.obj.visible=(dx*dx+dz*dz)<_r*_r;
   }
   // point lights far away still cost every fragment; gate them (with the
   // cull check, not per frame) so only nearby lights are in the shader
@@ -6959,75 +6983,45 @@ const CINE_DRIVE=(()=>{const pts=CHURAM_PTS.slice().reverse().slice(0,-2)
  const path=new THREE.CurvePath();
  for(let i=0;i<pts.length-1;i++)path.add(new THREE.LineCurve3(pts[i],pts[i+1]));
  return path;})();
+/* v2.3.0-preview: "The Counting" in-engine story cinematic (Ameen
+   rejected the AI-video opening; story film is rendered by the game
+   itself). 9 scenes, ~77s, Manikandan narration + scary bed under it. */
 const CINE_SHOTS=[
- {dur:9,mode:'drive',carFrom:0,carTo:0.30,t0:17.55,t1:17.8,sound:'driveStart',
-  mal:'സന്ധ്യയായിരുന്നു. വയനാടൻ ചുരത്തിലെ വളവുകളിലൂടെ അവൻ ഒറ്റയ്ക്ക് വാഹനമോടിച്ചു.',
-  en:'It was dusk. Alone, he drove the hairpin bends of the Wayanad Churam.',
+ {dur:11,mode:'drive',carFrom:0.52,carTo:0.88,t0:23.15,t1:23.4,sound:'drive',voice:'n1-drive.mp3',bed:'night',
+  mal:'ആ രാത്രി, ചുരത്തിലെ വളവിൽ, അവന്റെ വണ്ടി നിന്നു. പക്ഷേ അവനെ നിർത്തിയത് വണ്ടിയല്ല... ആരോ അവനെ എണ്ണിത്തുടങ്ങിയിരുന്നു.',
+  en:'That night, on the Churam bend, his vehicle stopped. But it was not the vehicle that stopped him... someone had begun counting him.',
   camOffA:[-21,15,25],camOffB:[16,9,21]},
- {dur:8,mode:'track',carFrom:0.30,carTo:0.55,t0:17.8,t1:18.0,sound:'drive',
-  mal:'മൂടൽമഞ്ഞ് റോഡിനെ വിഴുങ്ങിക്കൊണ്ടിരുന്നു. ഹെഡ്‌ലൈറ്റുകൾക്ക് മുന്നിൽ ഇരുട്ട് മാത്രം.',
-  en:'Mist was swallowing the road. Beyond the headlights, only darkness.',
-  camOffA:[-8,3,7],camOffB:[-6,2.4,9.5]},
- {dur:8,mode:'front',carFrom:0.55,carTo:0.85,t0:18.0,t1:18.25,sound:'driveFast',
-  mal:'ഇനിയും മുപ്പത് കിലോമീറ്റർ. വീട്ടിലെത്താൻ അവൻ വേഗം കൂട്ടി.',
-  en:'Thirty kilometres still to go. He pressed harder, wanting home.',
-  camOffA:[8.5,1.4,3],camOffB:[8,1.1,-2.5]},
- {dur:7,mode:'figure',carFrom:0.85,carTo:0.965,t0:18.25,t1:18.45,sound:'figure',
-  mal:'അപ്പോൾ... ഹെഡ്‌ലൈറ്റിന്റെ വെളിച്ചത്തിൽ, റോഡിന്റെ നടുവിൽ ആരോ നിൽക്കുന്നു.',
-  en:'Then — in the headlights, standing in the middle of the road… someone.',
-  whisperMal:'അവൻ വരുന്നു...',whisperEn:'“He is coming…”',whisperLatin:'Avan varunnu...',
-  camOffA:[-6.5,2.2,8],camOffB:[-5.5,2,9.5]},
- {dur:5,mode:'swerve',t0:18.45,t1:18.55,sound:'swerve',shake:0.5,
-  mal:'അവൻ സ്റ്റിയറിംഗ് വെട്ടിച്ചു!',
-  en:'He wrenched the wheel!',
-  camA:[66,3.2,-116],camB:[63,2.4,-121],lookA:[56,1,-124],lookB:[56,1,-126]},
- {dur:6,mode:'crash',t0:18.55,t1:18.7,sound:'crash',shake:1,
-  mal:'ലോഹം ചതഞ്ഞു. ചില്ലുകൾ തകർന്നു. പിന്നെ... നിശ്ശബ്ദത.',
-  en:'Metal folded. Glass burst. Then… silence.',
-  camA:[63,2.4,-121],camB:[60.5,1.7,-122.5],lookA:[56,1,-126],lookB:[56,1,-126]},
- {dur:8,mode:'wreck',t0:18.7,t1:18.95,sound:'wreck',
-  mal:'എത്ര നേരം കിടന്നുവെന്ന് അവനറിയില്ല. തലയിൽ നിന്ന് ചോര ഒഴുകുന്നുണ്ടായിരുന്നു.',
-  en:'He did not know how long he lay there. Blood was running from his head.',
-  camA:[60.5,1.7,-122.5],camB:[58.6,1.35,-124.2],lookA:[56,1.1,-126],lookB:[55.4,1.2,-126]},
- {dur:9,mode:'exit',t0:18.95,t1:19.15,sound:'exit',walk:true,flashlight:true,heading:-0.92,
-  mal:'വാതിൽ തള്ളിത്തുറന്ന് അവൻ പുറത്തിറങ്ങി. ഫോണിൽ സിഗ്നലില്ല.',
-  en:'He forced the door open and climbed out. No signal on his phone.',
-  playerA:[53.4,-123.2],playerB:[47,-117],
-  camA:[55.5,1.9,-118.5],camB:[50,1.9,-112.8],lookA:[52.5,1.35,-122.5],lookB:[47,1.35,-117]},
- {dur:8,mode:'call',t0:19.15,t1:19.35,sound:'call',flashlight:true,heading:-0.92,
-  mal:'“ആരെങ്കിലും ഉണ്ടോ?” അവൻ വിളിച്ചു. മറുപടിയായി കാട്ടിൽ നിന്ന് ഒരു ശബ്ദം മാത്രം.',
-  en:'“Is anyone there?” he called. From the forest, only a voice answered.',
-  whisperMal:'ഇവിടെ വാ...',whisperEn:'“Come here…”',whisperLatin:'Ivide vaa...',
-  playerA:[47,-117],playerB:[47,-117],
-  camA:[51,1.85,-113.2],camB:[50.4,1.75,-113.8],lookA:[47,1.35,-117],lookB:[47,1.35,-117]},
- {dur:10,mode:'walk',t0:19.35,t1:19.55,sound:'forestWalk',walk:true,flashlight:true,heading:-0.86,
-  mal:'സഹായം തേടി അവൻ ടോർച്ചുമായി കാടിനുള്ളിലേക്ക് നടന്നു.',
-  en:'Torch in hand, he walked into the forest to find help.',
-  playerA:[47,-117],playerB:[30,-102],
-  camA:[50.5,2.1,-112.5],camB:[35,2.0,-97.5],lookA:[45,1.35,-115.5],lookB:[29,1.35,-101.5]},
- {dur:9,mode:'whispers',t0:19.55,t1:19.7,sound:'whispers',flashlight:true,heading:-0.86,
-  mal:'മരങ്ങൾക്കിടയിൽ നിന്ന് മന്ത്രങ്ങൾ. അവന്റെ പേര് ചൊല്ലി ആരോ വിളിക്കുന്നു.',
-  en:'Whispers between the trees. Something was calling his name.',
-  whisperMal:'ഞങ്ങളെ കാണുന്നില്ലേ?',whisperEn:'“Can’t you see us?”',whisperLatin:'Njangale kaanunnille?',
-  playerA:[30,-102],playerB:[30,-102],
-  camA:[35,2.0,-97.8],camB:[33.8,1.85,-99.2],lookA:[30,1.35,-102],lookB:[29.2,1.35,-101.6]},
- {dur:9,mode:'circle',t0:19.7,t1:19.85,sound:'circle',walk:true,flashlight:true,heading:-1.08,
-  mal:'കല്ലുവൃത്തത്തിനുള്ളിൽ, മെഴുകുതിരികൾക്കിടയിൽ, പുരാതനമായ എന്തോ അവനെ കാത്തിരുന്നു.',
-  en:'Inside a circle of standing stones, among old candles, something ancient was waiting.',
-  playerA:[30,-102],playerB:[19.2,-96.2],
-  camA:[31,2.8,-94],camB:[24.5,2.1,-89],lookA:[16,1.6,-94],lookB:[14.5,1.6,-94]},
- {dur:8,mode:'reach',t0:19.85,t1:19.95,sound:'reach',flashlight:true,heading:-1.47,
-  mal:'അത് ചൂടുള്ളതായിരുന്നു. ജീവനുള്ളതുപോലെ. എന്നിട്ടും അവൻ അത് കൈയിലെടുത്തു.',
-  en:'It was warm. Almost alive. And still, he picked it up.',
-  whisperMal:'എടുക്കൂ...',whisperEn:'“Take it…”',whisperLatin:'Edukkku...',
-  playerA:[16.9,-94.7],playerB:[16.9,-94.7],
-  camA:[23,2.8,-88],camB:[20.5,2.2,-90.5],lookA:[14,1.7,-94],lookB:[14.8,1.9,-94]},
- {dur:10,mode:'awaken',t0:19.95,t1:20.3,sound:'awaken',flashlight:true,heading:-1.47,shake:0.35,
-  mal:'എന്തോ ഉണർന്നു. കാട് മുഴുവൻ നിശ്ശബ്ദമായി. ഇരുട്ട് അവന്റെ പേര് അറിഞ്ഞു.',
-  en:'Something awakened. The whole forest fell silent. The darkness learned his name.',
-  whisperMal:'ഇനി നീ ഞങ്ങളുടേതാണ്.',whisperEn:'“Now you are ours.”',whisperLatin:'Ini nee njangaludethaanu.',
-  playerA:[16.9,-94.7],playerB:[16.9,-94.7],
-  camA:[20.5,2.2,-90.5],camB:[33,13,-74],lookA:[15,1.8,-94],lookB:[14,2,-94]}
+ {dur:9,mode:'tea',t0:7.1,t1:7.35,sound:'tea',voice:'n2-tea.mp3',bed:'day',lookNPC:'lolappan',
+  mal:'ഈ ഗ്രാമത്തിൽ എല്ലാവരും എണ്ണുന്നു. ചായക്കടയിലെ ആദ്യത്തെ ഗ്ലാസ്... അത് ആർക്കും വേണ്ടിയല്ല.',
+  en:'In this village, everyone counts. The first glass at the tea shop... is for no one.',
+  camA:[-63.5,2.0,33.5],camB:[-65.5,1.7,30.5],lookA:[-68.6,1.2,26.6],lookB:[-68.6,1.1,26.6]},
+ {dur:9,mode:'school',t0:8.0,t1:8.25,sound:'school',voice:'n3-school.mp3',bed:'day',
+  mal:'കുട്ടികൾ റോഡ് കടക്കുമ്പോൾ അധ്യാപകൻ എണ്ണും. പന്ത്രണ്ട്... പക്ഷേ ചില ദിവസങ്ങളിൽ, പതിമൂന്ന്.',
+  en:'When the children cross, the teacher counts. Twelve... but some days, thirteen.',
+  camA:[-16,3.6,54],camB:[-19,2.8,50],lookA:[-30,1.2,37],lookB:[-30,1.2,37]},
+ {dur:8,mode:'football',t0:16.4,t1:16.65,sound:'football',voice:'n4-football.mp3',bed:'day',
+  mal:'ഫുട്ബോൾ കളിയിൽ ഗോളുകൾ എണ്ണും. എണ്ണം തെറ്റിയാൽ, പന്ത് തനിയെ നിൽക്കും.',
+  en:'At football they count the goals. If the count goes wrong, the ball stops by itself.',
+  camA:[16,4.6,78],camB:[12,3.6,74],lookA:[2,1,62],lookB:[2,1,62]},
+ {dur:9,mode:'pappu',t0:23.6,t1:23.85,sound:'pappu',voice:'n5-pappu.mp3',bed:'night',lookNPC:'Pappu',
+  mal:'രാത്രി പപ്പു ചുവടുകൾ എണ്ണി നടക്കും. എണ്ണം തെറ്റാതിരിക്കാൻ... അവൾ കേൾക്കാതിരിക്കാൻ.',
+  en:'At night Pappu counts his steps. So the count never breaks... so she never hears.',
+  camA:[-35,2.2,30.5],camB:[-37.5,1.9,28],lookA:[-40.9,1.3,24.5],lookB:[-40.9,1.3,24.5]},
+ {dur:8,mode:'village',t0:10.2,t1:10.45,sound:'village',voice:'n6-village.mp3',bed:'day',lookNPC:'Meenoli',
+  mal:'പകൽ ഗ്രാമം സാധാരണമാണ്. പക്ഷേ എല്ലാ ചിരിക്കും പിന്നിൽ, ഒരു എണ്ണം ഒളിഞ്ഞിരിക്കുന്നു.',
+  en:'By day the village looks normal. But behind every smile, a count is hiding.',
+  camA:[-58.5,2.4,41],camB:[-61,2.0,38.5],lookA:[-65,1.3,34],lookB:[-65,1.3,34]},
+ {dur:8,mode:'crash',t0:23.45,t1:23.6,sound:'crash',voice:'n7-crash.mp3',bed:'duck',shake:0.7,
+  mal:'ആ രാത്രി വണ്ടി നിന്നത് അപകടം കൊണ്ടല്ല. എണ്ണം അവനെ തിരഞ്ഞെടുത്തിരുന്നു.',
+  en:'That night the vehicle did not stop by accident. The count had chosen him.',
+  camA:[66,3.2,-116],camB:[60.5,1.7,-122.5],lookA:[56,1,-126],lookB:[56,1,-126]},
+ {dur:9,mode:'ghost',t0:23.7,t1:23.95,sound:'ghost',bed:'silence',
+  mal:'അവൾ എണ്ണുന്നു...',en:'She is counting...',
+  whisperMal:'എണ്ണം തുടങ്ങി... നീ... അടുത്തതാണ്...',whisperEn:'“The counting has begun... you are next...”',whisperLatin:'Ennam thudangi... nee aduthathaanu...',
+  camA:[60.5,1.9,-122.5],camB:[58.8,1.6,-124],lookA:[47,1.6,-117],lookB:[44,1.7,-114]},
+ {dur:6,mode:'title',t0:23.95,t1:24.1,sound:'title',voice:'n9-title.mp3',bed:'night',
+  mal:'ചുരം. ഇരുളിന്റെ ശാപം.',en:'CHURAM. The Curse of Darkness.',
+  camA:[58.8,1.8,-124],camB:[66,7,-112],lookA:[56,1.2,-126],lookB:[52,1,-122]}
 ];
 const CINE_TOTAL=CINE_SHOTS.reduce((a,sh)=>a+sh.dur,0);
 const cine={t:0,shot:-1,p:0,phase:0,done:true,carRy:0};
@@ -7055,6 +7049,58 @@ function restoreCar(){
  if(carLight){carLight.intensity=0;carLight.visible=false;}
  if(carHeadMat)carHeadMat.emissiveIntensity=0.35;
 }
+
+/* v2.3.0 scary bed under narration: licence-checked stage1 sounds,
+   embedded in cine230.js, kept under the voice, ducked to silence
+   before the whisper. */
+const CineBed={els:{},timers:[],
+ el(name,loop,vol){const A=window.CHURAM_CINE230||{};if(!A[name])return null;
+  if(!this.els[name]){const e=new Audio(A[name]);e.loop=!!loop;e.preload='auto';this.els[name]=e;}
+  const e=this.els[name];e.volume=vol;return e;},
+ play(name,loop,vol,delay){if(!AudioSys.enabled)return;const e=this.el(name,loop,vol);if(!e)return;
+  const go=()=>{try{e.currentTime=loop?e.currentTime:0;const pr=e.play();if(pr)pr.catch(()=>{});}catch(err){}};
+  if(delay)this.timers.push(setTimeout(go,delay*1000));else go();},
+ setVol(name,vol){const e=this.els[name];if(e)e.volume=vol;},
+ stopAll(){this.timers.forEach(clearTimeout);this.timers=[];
+  Object.values(this.els).forEach(e=>{try{e.pause();}catch(err){}});},
+ scene(shot){
+  this.timers.forEach(clearTimeout);this.timers=[];
+  const bed=shot.bed||'night';
+  if(bed==='silence'||bed==='duck'){
+   ['bed-wind.mp3','bed-rain.mp3','insects.mp3','kids-amb.mp3'].forEach(n=>this.setVol(n,0.015));
+   if(bed==='duck')this.play('bed-heart.mp3',true,0.16,1.2);
+   return;
+  }
+  if(bed==='day'){
+   this.play('bed-wind.mp3',true,0.05);this.setVol('bed-rain.mp3',0);
+   this.play('insects.mp3',true,0.035);
+  }else{
+   this.play('bed-wind.mp3',true,0.13);this.play('bed-rain.mp3',true,0.07);
+   this.play('insects.mp3',true,0.05);this.play('bed-heart.mp3',true,0.10);
+  }
+  if(shot.mode==='tea'){this.play('tea-clink.mp3',false,0.5,1.4);this.play('tea-clink.mp3',false,0.35,4.6);}
+  if(shot.mode==='school')this.play('kids-amb.mp3',true,0.10);
+  if(shot.mode==='football'){this.play('kids-amb.mp3',true,0.13);this.play('kick.mp3',false,0.55,1.0);this.play('kick.mp3',false,0.5,3.4);}
+  if(shot.mode!=='school'&&shot.mode!=='football')this.setVol('kids-amb.mp3',0);
+  if(shot.mode==='pappu')this.play('owl.mp3',false,0.22,2.0);
+  if(shot.mode==='ghost')this.play('hit.mp3',false,0.30,6.8);
+  if(shot.mode==='title')this.play('hit.mp3',false,0.45,0.4);
+ }
+};
+/* title card overlay for final cinematic scene */
+const cineTitle=document.createElement('div');
+cineTitle.style.cssText='position:fixed;inset:0;z-index:46;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity 1.4s;background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.72) 100%)';
+cineTitle.innerHTML='<div style="font-size:min(11vw,84px);font-weight:900;letter-spacing:.18em;color:#f3e9d2;text-shadow:0 4px 34px #000">CHURAM</div><div style="font-size:min(3.4vw,22px);letter-spacing:.5em;color:#d8a94e;font-weight:800;margin-top:6px">THE CURSE OF DARKNESS</div><div style="font-size:min(4vw,26px);color:#cfd8cf;margin-top:14px">ചുരം: ഇരുളിന്റെ ശാപം</div><div style="font-size:13px;letter-spacing:.34em;color:#9fb3a4;margin-top:26px">AMEEN WAKIF</div>';
+document.body.appendChild(cineTitle);
+/* first tea glass + steam, placed for nobody (tea scene prop) */
+const cineTeaProp=new THREE.Group();
+{const glass=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.045,0.11,12),
+  new THREE.MeshStandardMaterial({color:0xb5762a,roughness:.25,transparent:true,opacity:.92}));
+ glass.position.y=0.06;cineTeaProp.add(glass);
+ const steamMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,depthWrite:false});
+ for(let i=0;i<5;i++){const st=new THREE.Mesh(new THREE.SphereGeometry(0.035+i*0.012,8,8),steamMat);
+  st.position.set(Math.sin(i*1.7)*0.03,0.16+i*0.09,Math.cos(i*1.3)*0.03);st.name='steam'+i;cineTeaProp.add(st);}
+ cineTeaProp.position.set(-71.6,groundY(-71.6,27.6)+0.84,27.6);cineTeaProp.visible=false;scene.add(cineTeaProp);}
 function cineSound(kind){
  if(kind==='driveStart'){AudioSys.engineStart();AudioSys.engineSet(0.35);AudioSys.bird();}
  else if(kind==='drive'){AudioSys.engineStart();AudioSys.engineSet(0.55);}
@@ -7078,6 +7124,12 @@ function cineSound(kind){
  else if(kind==='reach'){AudioSys.heartbeatPair(0.3,0.3);AudioSys.heartbeatPair(1.9,0.34);
   AudioSys.heartbeatPair(3.5,0.38);AudioSys.whisperNoise(2.6,4.6);
   AudioSys.tone(65,3.4,'sine',0.2,50,1);}
+ else if(kind==='tea'){AudioSys.bird();}
+ else if(kind==='school'||kind==='football'){AudioSys.bird();}
+ else if(kind==='pappu'){AudioSys.owl();AudioSys.whisperNoise(2.4,4.5);}
+ else if(kind==='village'){AudioSys.bird();}
+ else if(kind==='ghost'){AudioSys.engineStop(0.4);AudioSys.heartbeatPair(0.6,0.34);AudioSys.heartbeatPair(2.6,0.36);AudioSys.whisperNoise(3,3.4);}
+ else if(kind==='title'){AudioSys.bell();AudioSys.tone(49,4,'sine',0.3,36);}
  else if(kind==='awaken'){AudioSys.curseSting();AudioSys.scream();AudioSys.whisperNoise(3.6,1.4);
   AudioSys.knock();if(AudioSys.windGain)AudioSys.windGain.gain.value=0.3;}
 }
@@ -7485,13 +7537,14 @@ function speakCineLines(shot,idx){
  /* a new scene never inherits the previous scene's recorded clip */
  stopRecordedVoice();
  const sceneNum=(typeof idx==='number'?idx:cine.shot)+1;
- const recNarration=RECORDED_VOICE.narration[sceneNum]||null;
- const recWhisperRaw=RECORDED_VOICE.whisper[sceneNum]||null;
+ const A230=window.CHURAM_CINE230||{};
+ const recNarration=(shot.voice&&A230[shot.voice])||null;
+ const recWhisperRaw=(shot.mode==='ghost'&&A230['whisper.mp3'])?{src:A230['whisper.mp3'],at:3.2,vol:1.15}:null;
  /* whisper entry: string = after narration; {src,at,vol} = timed */
  const recWhisper=recWhisperRaw
   ?(typeof recWhisperRaw==='string'?{src:recWhisperRaw}:recWhisperRaw):null;
  const hasMal=!!malayalamVoice;
- const narrationLine={text:hasMal?shot.mal:shot.en.replace(/[“”]/g,''),
+ const narrationLine={text:shot.mode==='ghost'?'':(hasMal?shot.mal:shot.en.replace(/[“”]/g,'')),
    pitch:hasMal?0.8:0.72,rate:hasMal?0.9:0.94,vol:G.voiceVolume,mal:hasMal};
  const whisperLine=shot.whisperMal?{
    text:hasMal?shot.whisperMal:(shot.whisperLatin||shot.whisperEn),
@@ -7528,7 +7581,7 @@ function speakCineLines(shot,idx){
  const note=$('cineVoiceNote');
  if(note){
   note.textContent=(recNarration||recWhisper)
-   ?'🎙️ Malayalam narration — recorded voice'
+   ?'🎙️ Malayalam narration — Manikandan'
    :(hasMal?'🎙️ Malayalam narration'
    :'🎙️ English narration — no Malayalam voice on this phone (see Settings)');
   note.classList.remove('hidden');
@@ -7543,7 +7596,7 @@ function stopNarration(){
 function startCinematic(){
  preloadRecordedVoice();
  AudioSys.stopMenuMusic(1.8);
- cine.t=0;cine.shot=-1;cine.p=0;cine.phase=0;cine.done=false;
+ cine.t=0;cine.shot=-1;cine.p=0;cine.phase=0;cine.done=false;cineTitle.style.opacity=0;
  G.state='cinematic';G.weatherTimer=999;
  cursedObj.position.set(0,1.55,0);cursedObj.visible=true;
  cineFigures.forEach(f=>f.visible=false);
@@ -7555,7 +7608,7 @@ function startCinematic(){
 function finishCinematic(){
  if(cine.done)return;cine.done=true;
  cineHeroLight.intensity=0;
- stopNarration();AudioSys.stopMenuMusic(0.8);AudioSys.engineStop(0.3);
+ stopNarration();CineBed.stopAll();cineTitle.style.opacity=0;cineTeaProp.visible=false;npcs.forEach(n=>{if(n.cineHold){n.cineHold=false;n.talkHold=false;}});AudioSys.stopMenuMusic(0.8);AudioSys.engineStop(0.3);
  $('fadeBlack').style.opacity=1;
  setTimeout(()=>{
   const c=$('cine');c.classList.add('hidden');c.classList.remove('show');
@@ -7646,7 +7699,20 @@ function updateCinematic(dt){
   $('cineWhisper').textContent=shot.whisperMal?(shot.whisperMal+'  '+shot.whisperEn):'';
   $('cineTap').textContent='SCENE '+(idx+1)+' / '+CINE_SHOTS.length+' · TAP TO SKIP SCENE ›';
   const sub=$('cineSub');sub.classList.remove('swap');void sub.offsetWidth;sub.classList.add('swap');
-  cineSound(shot.sound);
+  cineSound(shot.sound);CineBed.scene(shot);
+  cineTitle.style.opacity=shot.mode==='title'?1:0;
+  cineTeaProp.visible=shot.mode==='tea';
+  /* stage the counted village: place + hold featured NPCs */
+  const stage=(name,x,z,ry)=>{const n=npcs.find(v=>v.name.indexOf(name)===0);if(!n)return;
+   n.x=x;n.z=z;n.mesh.position.set(x,groundY(x,z),z);n.mesh.rotation.y=ry;n.mesh.visible=true;n.talkHold=true;n.cineHold=true;};
+  if(shot.mode==='tea')stage('lolappan',-69.8,26.2,2.4);
+  if(shot.mode==='pappu')stage('Pappu',-40.9,24.5,0.7);
+  if(shot.mode==='village')stage('Meenoli',-65,34,0.8);
+  if(shot.mode==='school'&&typeof schoolKids!=='undefined'){
+   schoolKids.forEach((k,i)=>{k.mesh.visible=true;k.x=-33+i*1.15;k.z=43.5-i*0.55;
+    k.mesh.position.set(k.x,groundY(k.x,k.z),k.z);k.mesh.rotation.y=-0.6;});}
+  if(shot.mode==='football'&&typeof footballKids!=='undefined'){
+   footballKids.forEach(k=>{k.mesh.visible=true;});}
   speakCineLines(shot,idx);
   playerMesh.visible=!!shot.playerA;
   P.flashlight=!!shot.flashlight;
@@ -7688,7 +7754,7 @@ function updateCinematic(dt){
   }
  }
  /* --- figures --- */
- cineFigures.forEach(f=>f.visible=false);
+ cineFigures.forEach(f=>{f.visible=false;f.scale.set(1,1,1);});
  if(shot.mode==='figure'&&p>0.34){
   CINE_DRIVE.getPointAt(0.995,_carPos);
   placeCineFigure(0,_carPos.x,_carPos.z,carGroup.position.x,carGroup.position.z);
@@ -7697,6 +7763,11 @@ function updateCinematic(dt){
  }else if(shot.mode==='whispers'){
   if(p>0.25)placeCineFigure(0,22.5,-96.5,P.x,P.z);
   if(p>0.55)placeCineFigure(1,36,-93.5,P.x,P.z);
+ }else if(shot.mode==='school'&&p>0.45){
+  placeCineFigure(0,-26.5,41.5,-30,37);
+ }else if(shot.mode==='ghost'&&p>0.18){
+  placeCineFigure(0,44,-114,carGroup.position.x,carGroup.position.z);
+  cineFigures[0].scale.set(1.15,1.5,1.15);
  }else if(shot.mode==='awaken'&&p>0.3){
   placeCineFigure(0,8,-88,P.x,P.z);
   placeCineFigure(1,21,-88.5,P.x,P.z);
@@ -7747,7 +7818,10 @@ function updateCinematic(dt){
  }else{
   _camPos.lerpVectors(shot.camAv,shot.camBv,e);
   _camPos.y=Math.max(_camPos.y,groundY(_camPos.x,_camPos.z)+1.4);
-  if(shot.lookCar){_camLook.copy(carGroup.position);_camLook.y+=1;}
+  if(shot.lookNPC){const n=npcs.find(x=>x.name.indexOf(shot.lookNPC)===0);
+   if(n){_camLook.copy(n.mesh.position);_camLook.y+=1.25;}
+   else _camLook.lerpVectors(shot.lookAv,shot.lookBv,e);}
+  else if(shot.lookCar){_camLook.copy(carGroup.position);_camLook.y+=1;}
   else _camLook.lerpVectors(shot.lookAv,shot.lookBv,e);
  }
  if(shot.shake&&!reducedMotion){
@@ -7770,11 +7844,17 @@ function applyCineFx(){
  }else{
   cursedObj.position.set(0,1.55+Math.sin(performance.now()*0.002)*0.09,0);
  }
+ if(shot.mode==='tea'){const tt=performance.now()*0.001;
+  cineTeaProp.children.forEach((c,i)=>{if(i>0){c.position.y=0.16+((tt*0.14+i*0.09)%0.45);c.material.opacity=0.26-((tt*0.14+i*0.09)%0.45)*0.4;}});}
  const smokeBoost=(shot.mode==='crash'||shot.mode==='wreck')?1.9:1;
  carSmoke.forEach(sm=>{sm.scale.setScalar(smokeBoost);});
 }
 $('btnSkipCine').addEventListener('click',e=>{e.stopPropagation();AudioSys.unlock();finishCinematic();});
 $('cine').addEventListener('click',()=>{AudioSys.unlock();primeSpeech();advanceCinematic();});
+/* v2.3.0 dark menu background */
+(function(){const A230=window.CHURAM_CINE230||{};const m=document.getElementById('menu');
+ if(m&&A230['menu-bg.jpg']){m.style.backgroundImage='linear-gradient(90deg,rgba(2,6,5,.82) 0%,rgba(2,6,5,.45) 55%,rgba(2,6,5,.25) 100%),url('+A230['menu-bg.jpg']+')';
+ m.style.backgroundSize='cover';m.style.backgroundPosition='center';}})();
 /* Sound hint: only claims the theme is playing once the audio context
    is genuinely running; until then it stays as a big tap target. */
 let soundHintTimer=null;
