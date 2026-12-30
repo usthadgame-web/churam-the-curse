@@ -5086,6 +5086,7 @@ trafficVoice(kind){
 },
 /* called throttled from updateTrafficCars, daytime only */
 trafficUpdate(cars){
+ if(typeof G!=='undefined'&&G.state==='cinematic'){this.traffic.voices.forEach(v=>{if(v&&v.gain)v.gain.gain.value=0;});return;}
  const now=performance.now();
  if(now-this.traffic.lastUpdate<120)return;
  this.traffic.lastUpdate=now;
@@ -5117,6 +5118,7 @@ trafficUpdate(cars){
 insects:{gain:null,oscs:[]},
 /* soft smooth night insects: gentle sines, slow swells, lowpassed */
 insectUpdate(level){ /* level 0..1 */
+ if(typeof G!=='undefined'&&G.state==='cinematic')level=0;
  if(!this.ctx||!this.unlocked)return;
  if(!this.insects.gain){
   const ctx=this.ctx;
@@ -7026,7 +7028,7 @@ const CINE_SHOTS=[
   camA:[66,3.2,-116],camB:[60.5,1.7,-122.5],lookA:[56,1,-126],lookB:[56,1,-126]},
  {dur:9,mode:'ghost',t0:23.7,t1:23.95,sound:'ghost',bed:'silence',
   mal:'അവൾ എണ്ണുന്നു...',en:'She is counting...',
-  whisperMal:'എണ്ണം തുടങ്ങി... നീ... അടുത്തതാണ്...',whisperEn:'“The counting has begun... you are next...”',whisperLatin:'Ennam thudangi... nee aduthathaanu...',
+  whisperMal:'ഞാൻ നിന്നെ കണ്ടു... നീ... അടുത്തതാണ്...',whisperEn:'“I saw you... you are next...”',whisperLatin:'Njan ninne kandu... nee aduthathaanu...',
   camA:[60.5,1.9,-122.5],camB:[58.8,1.6,-124],lookA:[47,1.6,-117],lookB:[44,1.7,-114]},
  {dur:6,mode:'title',t0:23.95,t1:24.1,sound:'title',voice:'n9-title.mp3',bed:'night',
   mal:'ചുരം. ഇരുളിന്റെ ശാപം.',en:'CHURAM. The Curse of Darkness.',
@@ -7084,25 +7086,24 @@ const CineBed={els:{},timers:[],fadeTimer:null,
      file ~-29 LUFS played at 0.32 ducked / 0.75 in silent beats).
      Old wind/rain/heartbeat bed removed — it overpowered voice. */
   this.timers.forEach(clearTimeout);this.timers=[];
-  window.__churamAudio={narrationGain:1,musicDucked:0.3,musicOpen:0.6,sfxMax:0.2};
+  window.__churamAudio={narrationGain:1,musicDucked:0.55,musicOpen:1.0,sfxMax:0.12,peepSources:'off'};
   const music=this.el('story-music.mp3',true);
-  if(music&&AudioSys.enabled&&music.paused){music.volume=0.75;
+  if(music&&AudioSys.enabled&&music.paused){music.volume=0;
    const pr=music.play();if(pr)pr.catch(()=>{});}
-  if(shot.mode==='ghost'){this.fadeMusic(0.10,1.6);
-   this.timers.push(setTimeout(()=>this.fadeMusic(0.45,2.5),6200));}
-  else if(shot.mode==='title'){this.fadeMusic(0.8,2.0);
-   this.play('hit.mp3',false,0.14,0.4);}
-  else if(shot.mode==='crash'){this.fadeMusic(0.18,1.2);}
-  else{this.fadeMusic(0.6,0.5);
-   this.timers.push(setTimeout(()=>this.fadeMusic(0.3,1.0),500));}
-  if(shot.mode==='tea'){this.play('tea-clink.mp3',false,0.16,1.6);
-   this.play('tea-clink.mp3',false,0.12,5.0);}
-  if(shot.mode==='school')this.play('kids-amb.mp3',true,0.045);
-  if(shot.mode==='football'){this.play('kids-amb.mp3',true,0.055);
-   this.play('kick.mp3',false,0.18,1.2);this.play('kick.mp3',false,0.16,3.8);
-   this.play('kick.mp3',false,0.18,6.2);}
+  if(shot.mode==='ghost'){this.fadeMusic(0.35,1.6);
+   this.timers.push(setTimeout(()=>this.fadeMusic(0.8,2.5),6200));}
+  else if(shot.mode==='title'){this.fadeMusic(1.0,2.0);}
+  else if(shot.mode==='crash'){this.fadeMusic(0.4,1.2);}
+  else{this.fadeMusic(1.0,0.8);
+   this.timers.push(setTimeout(()=>this.fadeMusic(0.55,0.6),400));}
+  if(shot.mode==='tea'){this.play('tea-clink.mp3',false,0.10,1.6);
+   this.play('tea-clink.mp3',false,0.08,5.0);}
+  if(shot.mode==='school')this.play('kids-amb.mp3',true,0.03);
+  if(shot.mode==='football'){this.play('kids-amb.mp3',true,0.035);
+   this.play('kick.mp3',false,0.10,1.2);this.play('kick.mp3',false,0.09,3.8);
+   this.play('kick.mp3',false,0.10,6.2);}
   if(shot.mode!=='school'&&shot.mode!=='football')this.setVol('kids-amb.mp3',0);
-  if(shot.mode==='pappu')this.play('owl.mp3',false,0.07,2.2);
+  /* v2.3.2: no owl/synth peep SFX in story */
  }
 };
 /* title card overlay for final cinematic scene */
@@ -7148,7 +7149,7 @@ let cineKettle=null,cineStream=null;
  cineTeaProp.rotation.y=0.85;cineTeaProp.visible=false;scene.add(cineTeaProp);}
 function cineSound(kind){
  if(kind==='driveStart'){AudioSys.engineStart();AudioSys.engineSet(0.35);AudioSys.bird();}
- else if(kind==='drive'){AudioSys.engineStart();AudioSys.engineSet(0.22);}
+ else if(kind==='drive'){AudioSys.engineStart();AudioSys.engineSet(0.10);}
  else if(kind==='driveFast'){AudioSys.engineStart();AudioSys.engineSet(0.85);}
  else if(kind==='figure'){AudioSys.engineSet(0.18);AudioSys.whisperNoise(2.4,0.6);
   AudioSys.tone(98,2.4,'sawtooth',0.1,92,0.8);AudioSys.tone(104,2.4,'sawtooth',0.08,98,0.85);}
@@ -7169,7 +7170,7 @@ function cineSound(kind){
  else if(kind==='reach'){AudioSys.heartbeatPair(0.3,0.3);AudioSys.heartbeatPair(1.9,0.34);
   AudioSys.heartbeatPair(3.5,0.38);AudioSys.whisperNoise(2.6,4.6);
   AudioSys.tone(65,3.4,'sine',0.2,50,1);}
- else if(kind==='tea'){}
+ else if(kind==='tea'){AudioSys.engineStop(0.8);}
  else if(kind==='school'||kind==='football'){}
  else if(kind==='pappu'){}
  else if(kind==='village'){}
@@ -7641,6 +7642,12 @@ function stopNarration(){
 function startCinematic(){
  preloadRecordedVoice();
  AudioSys.stopMenuMusic(1.8);
+ /* v2.3.2 clear smooth story: Ameen music from its best part at
+    scene 1 start; synth wind/rain/insect/traffic peep sources muted */
+ try{const m=CineBed.el('story-music.mp3',true);if(m){m.pause();m.currentTime=0;m.volume=0;}}catch(e){}
+ if(AudioSys.windGain)AudioSys.windGain.gain.value=0;
+ if(AudioSys.rainGain)AudioSys.rainGain.gain.value=0;
+ try{AudioSys.insectUpdate(0);}catch(e){}
  cine.t=0;cine.shot=-1;cine.p=0;cine.phase=0;cine.done=false;cineTitle.style.opacity=0;
  G.state='cinematic';G.weatherTimer=999;
  cursedObj.position.set(0,1.55,0);cursedObj.visible=true;
