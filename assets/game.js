@@ -3022,7 +3022,16 @@ function updateLivingNPCs(dt,t){
  const cullCheck=_npcCullT<=0;if(cullCheck)_npcCullT=.25;
  for(let i=0;i<npcs.length;i++){
   const n=npcs[i];if(!n.route)continue;
-  if(n.cineHold){n.mesh.visible=true;n.moving=false;n.action='serve';continue;}
+   if(n.cineHold){n.mesh.visible=true;n.moving=false;
+    /* v2.3.1: featured cinematic NPCs must MOVE (Ameen: stuck wide
+       hands). Procedural: serve/work gesture; Mixamo: idle/walk clip
+       on the visible rig + mixer update. */
+    if(n.mixer){npcPlayAction(n,n.cineWalk?'Walk_Loop':'Idle_Loop');
+     n.mesh.rotation.x=n.cineWalk?0:Math.sin(t*1.6+n.phase)*.03;
+     n.mesh.position.y=groundY(n.x,n.z)+Math.sin(t*1.7+n.phase)*.01;
+     n.mixer.update(dt);}
+    else{n.action='serve';animateNPCWork(n,t);}
+    continue;}
   if(night&&n.name!=='Pappu'){n.mesh.visible=false;continue;}
   const dxP=P.x-n.x,dzP=P.z-n.z,distP=Math.hypot(dxP,dzP);
   if(cullCheck){
@@ -6640,11 +6649,11 @@ function updateWorld(dt){
  // Living NPCs: routes, farming/serving work, talk-pause (v2.1.2)
  updateLivingNPCs(dt,t);
  // School kids crossing the zebra (v2.1.4) — before traffic so cars stop
- if(window.__updateSchoolKids)window.__updateSchoolKids(dt,t);
+ if(window.__updateSchoolKids&&!(G.state==='cinematic'&&cine.kidsOverride==='school'))window.__updateSchoolKids(dt,t);
  // Little cars on the roads only (v2.1.3)
  updateTrafficCars(dt);
  // Kids' mud football, daytime only (v2.1.7)
- if(window.__updateFootball)window.__updateFootball(dt,t);
+ if(window.__updateFootball&&!(G.state==='cinematic'&&cine.kidsOverride==='football'))window.__updateFootball(dt,t);
  // cursed object + flames + smoke + waterfall
  if(cursedObj.visible){cursedObj.rotation.y+=dt*0.8;cursedObj.position.y=1.55+Math.sin(t*2)*0.09;}
  curseLight.intensity=(G.flags.placed?17:11)+Math.sin(t*6.3)*2.6;
@@ -6994,7 +7003,7 @@ const CINE_SHOTS=[
  {dur:9,mode:'tea',t0:7.1,t1:7.35,sound:'tea',voice:'n2-tea.mp3',bed:'day',lookNPC:'lolappan',
   mal:'ഈ ഗ്രാമത്തിൽ എല്ലാവരും എണ്ണുന്നു. ചായക്കടയിലെ ആദ്യത്തെ ഗ്ലാസ്... അത് ആർക്കും വേണ്ടിയല്ല.',
   en:'In this village, everyone counts. The first glass at the tea shop... is for no one.',
-  camA:[-63.5,2.0,33.5],camB:[-65.5,1.7,30.5],lookA:[-68.6,1.2,26.6],lookB:[-68.6,1.1,26.6]},
+  camA:[-63.6,1.85,28.6],camB:[-64.5,1.65,27.4],lookA:[-68.0,1.15,25.0],lookB:[-68.0,1.1,25.0]},
  {dur:9,mode:'school',t0:8.0,t1:8.25,sound:'school',voice:'n3-school.mp3',bed:'day',
   mal:'കുട്ടികൾ റോഡ് കടക്കുമ്പോൾ അധ്യാപകൻ എണ്ണും. പന്ത്രണ്ട്... പക്ഷേ ചില ദിവസങ്ങളിൽ, പതിമൂന്ന്.',
   en:'When the children cross, the teacher counts. Twelve... but some days, thirteen.',
@@ -7006,11 +7015,11 @@ const CINE_SHOTS=[
  {dur:9,mode:'pappu',t0:23.6,t1:23.85,sound:'pappu',voice:'n5-pappu.mp3',bed:'night',lookNPC:'Pappu',
   mal:'രാത്രി പപ്പു ചുവടുകൾ എണ്ണി നടക്കും. എണ്ണം തെറ്റാതിരിക്കാൻ... അവൾ കേൾക്കാതിരിക്കാൻ.',
   en:'At night Pappu counts his steps. So the count never breaks... so she never hears.',
-  camA:[-35,2.2,30.5],camB:[-37.5,1.9,28],lookA:[-40.9,1.3,24.5],lookB:[-40.9,1.3,24.5]},
+  camA:[-37.8,1.9,28.6],camB:[-38.6,1.7,27.4],lookA:[-40.9,1.25,24.5],lookB:[-40.9,1.25,24.5]},
  {dur:8,mode:'village',t0:10.2,t1:10.45,sound:'village',voice:'n6-village.mp3',bed:'day',lookNPC:'Meenoli',
   mal:'പകൽ ഗ്രാമം സാധാരണമാണ്. പക്ഷേ എല്ലാ ചിരിക്കും പിന്നിൽ, ഒരു എണ്ണം ഒളിഞ്ഞിരിക്കുന്നു.',
   en:'By day the village looks normal. But behind every smile, a count is hiding.',
-  camA:[-58.5,2.4,41],camB:[-61,2.0,38.5],lookA:[-65,1.3,34],lookB:[-65,1.3,34]},
+  camA:[-61.8,1.9,37.6],camB:[-62.6,1.7,36.4],lookA:[-65,1.25,34],lookB:[-65,1.25,34]},
  {dur:8,mode:'crash',t0:23.45,t1:23.6,sound:'crash',voice:'n7-crash.mp3',bed:'duck',shake:0.7,
   mal:'ആ രാത്രി വണ്ടി നിന്നത് അപകടം കൊണ്ടല്ല. എണ്ണം അവനെ തിരഞ്ഞെടുത്തിരുന്നു.',
   en:'That night the vehicle did not stop by accident. The count had chosen him.',
@@ -7053,62 +7062,98 @@ function restoreCar(){
 /* v2.3.0 scary bed under narration: licence-checked stage1 sounds,
    embedded in cine230.js, kept under the voice, ducked to silence
    before the whisper. */
-const CineBed={els:{},timers:[],
+const CineBed={els:{},timers:[],fadeTimer:null,
  el(name,loop,vol){const A=window.CHURAM_CINE230||{};if(!A[name])return null;
   if(!this.els[name]){const e=new Audio(A[name]);e.loop=!!loop;e.preload='auto';this.els[name]=e;}
-  const e=this.els[name];e.volume=vol;return e;},
+  const e=this.els[name];if(vol!==undefined)e.volume=vol;return e;},
  play(name,loop,vol,delay){if(!AudioSys.enabled)return;const e=this.el(name,loop,vol);if(!e)return;
   const go=()=>{try{e.currentTime=loop?e.currentTime:0;const pr=e.play();if(pr)pr.catch(()=>{});}catch(err){}};
   if(delay)this.timers.push(setTimeout(go,delay*1000));else go();},
  setVol(name,vol){const e=this.els[name];if(e)e.volume=vol;},
- stopAll(){this.timers.forEach(clearTimeout);this.timers=[];
+ fadeMusic(to,secs){const e=this.el('story-music.mp3',true);if(!e)return;
+  clearInterval(this.fadeTimer);const from=e.volume,t0=performance.now();
+  window.__churamAudio=window.__churamAudio||{};window.__churamAudio.musicTarget=to;
+  this.fadeTimer=setInterval(()=>{const p=clamp((performance.now()-t0)/(secs*1000),0,1);
+   e.volume=from+(to-from)*p;window.__churamAudio.musicVol=e.volume;
+   if(p>=1)clearInterval(this.fadeTimer);},60);},
+ stopAll(){this.timers.forEach(clearTimeout);this.timers=[];clearInterval(this.fadeTimer);
   Object.values(this.els).forEach(e=>{try{e.pause();}catch(err){}});},
  scene(shot){
+  /* v2.3.1: Ameen's own story music, LOW, ducked under narration
+     (narration normalised ~-16 LUFS at full voice volume; music
+     file ~-29 LUFS played at 0.32 ducked / 0.75 in silent beats).
+     Old wind/rain/heartbeat bed removed — it overpowered voice. */
   this.timers.forEach(clearTimeout);this.timers=[];
-  const bed=shot.bed||'night';
-  if(bed==='silence'||bed==='duck'){
-   ['bed-wind.mp3','bed-rain.mp3','insects.mp3','kids-amb.mp3'].forEach(n=>this.setVol(n,0.015));
-   if(bed==='duck')this.play('bed-heart.mp3',true,0.16,1.2);
-   return;
-  }
-  if(bed==='day'){
-   this.play('bed-wind.mp3',true,0.05);this.setVol('bed-rain.mp3',0);
-   this.play('insects.mp3',true,0.035);
-  }else{
-   this.play('bed-wind.mp3',true,0.13);this.play('bed-rain.mp3',true,0.07);
-   this.play('insects.mp3',true,0.05);this.play('bed-heart.mp3',true,0.10);
-  }
-  if(shot.mode==='tea'){this.play('tea-clink.mp3',false,0.5,1.4);this.play('tea-clink.mp3',false,0.35,4.6);}
-  if(shot.mode==='school')this.play('kids-amb.mp3',true,0.10);
-  if(shot.mode==='football'){this.play('kids-amb.mp3',true,0.13);this.play('kick.mp3',false,0.55,1.0);this.play('kick.mp3',false,0.5,3.4);}
+  window.__churamAudio={narrationGain:1,musicDucked:0.3,musicOpen:0.6,sfxMax:0.2};
+  const music=this.el('story-music.mp3',true);
+  if(music&&AudioSys.enabled&&music.paused){music.volume=0.75;
+   const pr=music.play();if(pr)pr.catch(()=>{});}
+  if(shot.mode==='ghost'){this.fadeMusic(0.10,1.6);
+   this.timers.push(setTimeout(()=>this.fadeMusic(0.45,2.5),6200));}
+  else if(shot.mode==='title'){this.fadeMusic(0.8,2.0);
+   this.play('hit.mp3',false,0.14,0.4);}
+  else if(shot.mode==='crash'){this.fadeMusic(0.18,1.2);}
+  else{this.fadeMusic(0.6,0.5);
+   this.timers.push(setTimeout(()=>this.fadeMusic(0.3,1.0),500));}
+  if(shot.mode==='tea'){this.play('tea-clink.mp3',false,0.16,1.6);
+   this.play('tea-clink.mp3',false,0.12,5.0);}
+  if(shot.mode==='school')this.play('kids-amb.mp3',true,0.045);
+  if(shot.mode==='football'){this.play('kids-amb.mp3',true,0.055);
+   this.play('kick.mp3',false,0.18,1.2);this.play('kick.mp3',false,0.16,3.8);
+   this.play('kick.mp3',false,0.18,6.2);}
   if(shot.mode!=='school'&&shot.mode!=='football')this.setVol('kids-amb.mp3',0);
-  if(shot.mode==='pappu')this.play('owl.mp3',false,0.22,2.0);
-  if(shot.mode==='ghost')this.play('hit.mp3',false,0.30,6.8);
-  if(shot.mode==='title')this.play('hit.mp3',false,0.45,0.4);
+  if(shot.mode==='pappu')this.play('owl.mp3',false,0.07,2.2);
  }
 };
 /* title card overlay for final cinematic scene */
 const cineTitle=document.createElement('div');
-cineTitle.style.cssText='position:fixed;inset:0;z-index:46;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity 1.4s;background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.72) 100%)';
-cineTitle.innerHTML='<div style="font-size:min(11vw,84px);font-weight:900;letter-spacing:.18em;color:#f3e9d2;text-shadow:0 4px 34px #000">CHURAM</div><div style="font-size:min(3.4vw,22px);letter-spacing:.5em;color:#d8a94e;font-weight:800;margin-top:6px">THE CURSE OF DARKNESS</div><div style="font-size:min(4vw,26px);color:#cfd8cf;margin-top:14px">ചുരം: ഇരുളിന്റെ ശാപം</div><div style="font-size:13px;letter-spacing:.34em;color:#9fb3a4;margin-top:26px">AMEEN WAKIF</div>';
-document.body.appendChild(cineTitle);
+cineTitle.style.cssText='position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity 1.4s;background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.72) 100%)';
+cineTitle.innerHTML='<div style="font-size:min(10cqw,84px);font-weight:900;letter-spacing:.18em;color:#f3e9d2;text-shadow:0 4px 34px #000">CHURAM</div><div style="font-size:min(3.2cqw,22px);letter-spacing:.5em;color:#d8a94e;font-weight:800;margin-top:6px">THE CURSE OF DARKNESS</div><div style="font-size:min(3.8cqw,26px);color:#cfd8cf;margin-top:14px">ചുരം: ഇരുളിന്റെ ശാപം</div><div style="font-size:13px;letter-spacing:.34em;color:#9fb3a4;margin-top:26px">AMEEN WAKIF</div>';
+document.getElementById('cine').appendChild(cineTitle);
 /* first tea glass + steam, placed for nobody (tea scene prop) */
 const cineTeaProp=new THREE.Group();
-{const glass=new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.045,0.11,12),
-  new THREE.MeshStandardMaterial({color:0xb5762a,roughness:.25,transparent:true,opacity:.92}));
- glass.position.y=0.06;cineTeaProp.add(glass);
- const steamMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.28,depthWrite:false});
- for(let i=0;i<5;i++){const st=new THREE.Mesh(new THREE.SphereGeometry(0.035+i*0.012,8,8),steamMat);
-  st.position.set(Math.sin(i*1.7)*0.03,0.16+i*0.09,Math.cos(i*1.3)*0.03);st.name='steam'+i;cineTeaProp.add(st);}
- cineTeaProp.position.set(-71.6,groundY(-71.6,27.6)+0.84,27.6);cineTeaProp.visible=false;scene.add(cineTeaProp);}
+let cineKettle=null,cineStream=null;
+{const glass=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.06,0.15,14),
+  new THREE.MeshStandardMaterial({color:0xc47b2a,roughness:.2,transparent:true,opacity:.95}));
+ glass.position.set(0,0.08,0);cineTeaProp.add(glass);
+ const rim=new THREE.Mesh(new THREE.TorusGeometry(0.075,0.012,8,20),
+  new THREE.MeshStandardMaterial({color:0xf5e6c8,roughness:.4}));
+ rim.rotation.x=Math.PI/2;rim.position.y=0.155;cineTeaProp.add(rim);
+ /* kettle held above glass, tilted, spout toward glass */
+ cineKettle=new THREE.Group();
+ const body=new THREE.Mesh(new THREE.CylinderGeometry(0.13,0.17,0.26,16),
+  new THREE.MeshStandardMaterial({color:0xb8bcc2,roughness:.35,metalness:.75}));
+ cineKettle.add(body);
+ const lid=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.11,0.07,14),
+  new THREE.MeshStandardMaterial({color:0x8a8f96,roughness:.4,metalness:.7}));
+ lid.position.y=0.16;cineKettle.add(lid);
+ const spout=new THREE.Mesh(new THREE.CylinderGeometry(0.028,0.05,0.3,10),
+  new THREE.MeshStandardMaterial({color:0xb8bcc2,roughness:.35,metalness:.75}));
+ spout.position.set(0.2,0.05,0);spout.rotation.z=-1.05;cineKettle.add(spout);
+ const handle=new THREE.Mesh(new THREE.TorusGeometry(0.11,0.02,8,18,Math.PI),
+  new THREE.MeshStandardMaterial({color:0x3a2c20,roughness:.8}));
+ handle.position.set(-0.1,0.1,0);handle.rotation.z=0.5;cineKettle.add(handle);
+ cineKettle.position.set(-0.24,0.66,0);cineKettle.scale.setScalar(0.9);cineKettle.rotation.z=-0.62;
+ cineTeaProp.add(cineKettle);
+ /* tea stream: spout tip down into glass */
+ cineStream=new THREE.Mesh(new THREE.CylinderGeometry(0.016,0.022,0.52,8),
+  new THREE.MeshBasicMaterial({color:0xe8a34c,transparent:true,opacity:.92}));
+ cineStream.position.set(-0.03,0.40,0);cineStream.rotation.z=0.18;
+ cineTeaProp.add(cineStream);
+ const steamMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.3,depthWrite:false});
+ for(let i=0;i<6;i++){const st=new THREE.Mesh(new THREE.SphereGeometry(0.04+i*0.014,8,8),steamMat.clone());
+  st.position.set(Math.sin(i*1.7)*0.035,0.22+i*0.1,Math.cos(i*1.3)*0.035);st.name='steam'+i;cineTeaProp.add(st);}
+ /* on the front table, between lolappan and camera */
+ cineTeaProp.position.set(-67.5,groundY(-67.5,25.4)+0.84,25.4);
+ cineTeaProp.rotation.y=0.85;cineTeaProp.visible=false;scene.add(cineTeaProp);}
 function cineSound(kind){
  if(kind==='driveStart'){AudioSys.engineStart();AudioSys.engineSet(0.35);AudioSys.bird();}
- else if(kind==='drive'){AudioSys.engineStart();AudioSys.engineSet(0.55);}
+ else if(kind==='drive'){AudioSys.engineStart();AudioSys.engineSet(0.22);}
  else if(kind==='driveFast'){AudioSys.engineStart();AudioSys.engineSet(0.85);}
  else if(kind==='figure'){AudioSys.engineSet(0.18);AudioSys.whisperNoise(2.4,0.6);
   AudioSys.tone(98,2.4,'sawtooth',0.1,92,0.8);AudioSys.tone(104,2.4,'sawtooth',0.08,98,0.85);}
  else if(kind==='swerve'){AudioSys.engineSet(1);AudioSys.screech();}
- else if(kind==='crash'){AudioSys.crash();}
+ else if(kind==='crash'){AudioSys.engineStop(0.3);}
  else if(kind==='wreck'){AudioSys.engineStop(0.25);AudioSys.ticking();
   AudioSys.heartbeatPair(0.4,0.3);AudioSys.heartbeatPair(2.2,0.3);AudioSys.heartbeatPair(4,0.26);
   AudioSys.noise(2.6,0.06,5200,0.3);}
@@ -7124,12 +7169,12 @@ function cineSound(kind){
  else if(kind==='reach'){AudioSys.heartbeatPair(0.3,0.3);AudioSys.heartbeatPair(1.9,0.34);
   AudioSys.heartbeatPair(3.5,0.38);AudioSys.whisperNoise(2.6,4.6);
   AudioSys.tone(65,3.4,'sine',0.2,50,1);}
- else if(kind==='tea'){AudioSys.bird();}
- else if(kind==='school'||kind==='football'){AudioSys.bird();}
- else if(kind==='pappu'){AudioSys.owl();AudioSys.whisperNoise(2.4,4.5);}
- else if(kind==='village'){AudioSys.bird();}
- else if(kind==='ghost'){AudioSys.engineStop(0.4);AudioSys.heartbeatPair(0.6,0.34);AudioSys.heartbeatPair(2.6,0.36);AudioSys.whisperNoise(3,3.4);}
- else if(kind==='title'){AudioSys.bell();AudioSys.tone(49,4,'sine',0.3,36);}
+ else if(kind==='tea'){}
+ else if(kind==='school'||kind==='football'){}
+ else if(kind==='pappu'){}
+ else if(kind==='village'){}
+ else if(kind==='ghost'){AudioSys.engineStop(0.4);}
+ else if(kind==='title'){}
  else if(kind==='awaken'){AudioSys.curseSting();AudioSys.scream();AudioSys.whisperNoise(3.6,1.4);
   AudioSys.knock();if(AudioSys.windGain)AudioSys.windGain.gain.value=0.3;}
 }
@@ -7539,7 +7584,7 @@ function speakCineLines(shot,idx){
  const sceneNum=(typeof idx==='number'?idx:cine.shot)+1;
  const A230=window.CHURAM_CINE230||{};
  const recNarration=(shot.voice&&A230[shot.voice])||null;
- const recWhisperRaw=(shot.mode==='ghost'&&A230['whisper.mp3'])?{src:A230['whisper.mp3'],at:3.2,vol:1.15}:null;
+ const recWhisperRaw=(shot.mode==='ghost'&&A230['whisper.mp3'])?{src:A230['whisper.mp3'],at:1.6,vol:1.0}:null;
  /* whisper entry: string = after narration; {src,at,vol} = timed */
  const recWhisper=recWhisperRaw
   ?(typeof recWhisperRaw==='string'?{src:recWhisperRaw}:recWhisperRaw):null;
@@ -7608,7 +7653,7 @@ function startCinematic(){
 function finishCinematic(){
  if(cine.done)return;cine.done=true;
  cineHeroLight.intensity=0;
- stopNarration();CineBed.stopAll();cineTitle.style.opacity=0;cineTeaProp.visible=false;npcs.forEach(n=>{if(n.cineHold){n.cineHold=false;n.talkHold=false;}});AudioSys.stopMenuMusic(0.8);AudioSys.engineStop(0.3);
+ stopNarration();CineBed.stopAll();cineTitle.style.opacity=0;document.body.classList.remove('cine-title-scene');cineTeaProp.visible=false;cine.kidsOverride=null;npcs.forEach(n=>{if(n.cineHold){n.cineHold=false;n.talkHold=false;n.cineWalk=false;if(n.nameLabel)n.nameLabel.position.y=3.08;}});AudioSys.stopMenuMusic(0.8);AudioSys.engineStop(0.3);
  $('fadeBlack').style.opacity=1;
  setTimeout(()=>{
   const c=$('cine');c.classList.add('hidden');c.classList.remove('show');
@@ -7701,11 +7746,14 @@ function updateCinematic(dt){
   const sub=$('cineSub');sub.classList.remove('swap');void sub.offsetWidth;sub.classList.add('swap');
   cineSound(shot.sound);CineBed.scene(shot);
   cineTitle.style.opacity=shot.mode==='title'?1:0;
+   document.body.classList.toggle('cine-title-scene',shot.mode==='title');
   cineTeaProp.visible=shot.mode==='tea';
   /* stage the counted village: place + hold featured NPCs */
   const stage=(name,x,z,ry)=>{const n=npcs.find(v=>v.name.indexOf(name)===0);if(!n)return;
-   n.x=x;n.z=z;n.mesh.position.set(x,groundY(x,z),z);n.mesh.rotation.y=ry;n.mesh.visible=true;n.talkHold=true;n.cineHold=true;};
-  if(shot.mode==='tea')stage('lolappan',-69.8,26.2,2.4);
+   n.x=x;n.z=z;n.heading=ry;n.mesh.position.set(x,groundY(x,z),z);n.mesh.rotation.y=ry;n.mesh.visible=true;n.talkHold=true;n.cineHold=true;
+   n.cineWalk=(name==='Pappu'||name==='Meenoli');
+   if(n.nameLabel){n.nameLabel.position.y=n.mixer?2.62:2.48;n.nameLabel.scale.set(1.7,.34,1);}};
+  if(shot.mode==='tea')stage('lolappan',-68.25,24.74,0.85);
   if(shot.mode==='pappu')stage('Pappu',-40.9,24.5,0.7);
   if(shot.mode==='village')stage('Meenoli',-65,34,0.8);
   if(shot.mode==='school'&&typeof schoolKids!=='undefined'){
@@ -7713,12 +7761,44 @@ function updateCinematic(dt){
     k.mesh.position.set(k.x,groundY(k.x,k.z),k.z);k.mesh.rotation.y=-0.6;});}
   if(shot.mode==='football'&&typeof footballKids!=='undefined'){
    footballKids.forEach(k=>{k.mesh.visible=true;});}
+  cine.kidsOverride=(shot.mode==='school'||shot.mode==='football')?shot.mode:null;
   speakCineLines(shot,idx);
   playerMesh.visible=!!shot.playerA;
   P.flashlight=!!shot.flashlight;
  }
- const e=smoothstep(0,1,p);
+  const e=smoothstep(0,1,p);
  G.time=lerp(shot.t0,shot.t1,p);
+ /* v2.3.1 visible movement: patrol walk, kids crossing/playing */
+  {const tt=performance.now()*0.001;
+   if(shot.mode==='pappu'||shot.mode==='village'){
+    const nm=shot.mode==='pappu'?'Pappu':'Meenoli';
+    const n=npcs.find(v=>v.name.indexOf(nm)===0);
+    if(n){const bx=shot.mode==='pappu'?-40.9:-65,bz=shot.mode==='pappu'?24.5:34;
+     const sway=Math.sin(cine.t*0.55)*1.6;
+     n.x=bx+sway*0.8;n.z=bz+sway*0.45;
+     n.heading=(shot.mode==='pappu'?2.75:2.45)+Math.sin(cine.t*0.55)*0.35;
+     n.mesh.position.set(n.x,groundY(n.x,n.z),n.z);n.mesh.rotation.y=n.heading;}}
+   if(shot.mode==='school'&&typeof schoolKids!=='undefined'){
+    schoolKids.forEach((k,i)=>{const u=clamp(p*1.25-i*0.045,0,1);
+     const Z=_zebraC||{x:-42,z:42,ex:1,ez:0,tx:0,tz:1};
+     const ee=lerp(-5.2,5.6,u),tt2=(i%3-1)*0.85+Math.floor(i/3)*0.5;
+     k.x=Z.x+Z.ex*ee+Z.tx*tt2;k.z=Z.z+Z.ez*ee+Z.tz*tt2;
+     k.mesh.visible=true;k.mesh.position.set(k.x,groundY(k.x,k.z),k.z);
+     k.mesh.rotation.y=Math.atan2(Z.ex,Z.ez);k.phase+=dt*7.4;
+     animateHumanoid(k.mesh,k.phase,.66,{headYaw:Math.sin(tt*1.4+k.phase)*.18});});}
+   if(shot.mode==='football'&&typeof footballKids!=='undefined'){
+    footballKids.forEach((k,i)=>{const a=tt*0.55+i*1.05;
+     k.x=k.homeX+Math.sin(a)*2.4;k.z=k.homeZ+Math.cos(a*1.3)*1.7;
+     k.mesh.visible=true;k.mesh.position.set(k.x,groundY(k.x,k.z),k.z);
+     k.mesh.rotation.y=Math.atan2(Math.cos(a),-Math.sin(a*1.3));
+     k.phase+=dt*9;animateHumanoid(k.mesh,k.phase,.95,{lean:.12,
+      headYaw:Math.sin(tt*2+k.phase)*.2});});
+    if(typeof ballMesh!=='undefined'){const ba=tt*0.9;
+     ballMesh.visible=true;
+     ballMesh.position.set(2+Math.sin(ba)*5,groundY(2,62)+0.22+Math.abs(Math.sin(tt*2.2))*0.35,59+Math.cos(ba*1.4)*3.0);}}
+   if(shot.mode==='ghost'&&cineFigures[0].visible){
+    cineFigures[0].position.y=groundY(44,-114)+Math.sin(tt*0.8)*0.07;
+    cineFigures[0].rotation.z=Math.sin(tt*0.5)*0.035;}}
  const now=performance.now()*0.001;
  /* --- car --- */
  const driving=['drive','track','front','figure'].includes(shot.mode);
@@ -7764,7 +7844,7 @@ function updateCinematic(dt){
   if(p>0.25)placeCineFigure(0,22.5,-96.5,P.x,P.z);
   if(p>0.55)placeCineFigure(1,36,-93.5,P.x,P.z);
  }else if(shot.mode==='school'&&p>0.45){
-  placeCineFigure(0,-26.5,41.5,-30,37);
+  {const Z=_zebraC||{x:-42,z:42,ex:1,ez:0,tx:0,tz:1};placeCineFigure(0,Z.x+Z.ex*6.8+Z.tx*1.6,Z.z+Z.ez*6.8+Z.tz*1.6,Z.x,Z.z);}
  }else if(shot.mode==='ghost'&&p>0.18){
   placeCineFigure(0,44,-114,carGroup.position.x,carGroup.position.z);
   cineFigures[0].scale.set(1.15,1.5,1.15);
@@ -7823,6 +7903,10 @@ function updateCinematic(dt){
    else _camLook.lerpVectors(shot.lookAv,shot.lookBv,e);}
   else if(shot.lookCar){_camLook.copy(carGroup.position);_camLook.y+=1;}
   else _camLook.lerpVectors(shot.lookAv,shot.lookBv,e);
+   if(shot.mode==='school'&&typeof _zebraC!=='undefined'&&_zebraC){
+    const Z=_zebraC;
+    _camPos.set(Z.x-Z.ex*6.5+Z.tx*9.5,groundY(Z.x,Z.z)+3.4,Z.z-Z.ez*6.5+Z.tz*9.5);
+    _camLook.set(Z.x+Z.ex*2,groundY(Z.x,Z.z)+1.0,Z.z+Z.ez*2);}
  }
  if(shot.shake&&!reducedMotion){
   const amp=shot.shake*(shot.mode==='crash'?Math.max(0,1-p*1.6):0.55)*0.14;
@@ -7845,7 +7929,14 @@ function applyCineFx(){
   cursedObj.position.set(0,1.55+Math.sin(performance.now()*0.002)*0.09,0);
  }
  if(shot.mode==='tea'){const tt=performance.now()*0.001;
-  cineTeaProp.children.forEach((c,i)=>{if(i>0){c.position.y=0.16+((tt*0.14+i*0.09)%0.45);c.material.opacity=0.26-((tt*0.14+i*0.09)%0.45)*0.4;}});}
+   const pour=0.5+0.5*Math.sin(tt*0.9);
+   if(cineKettle){cineKettle.rotation.z=-0.45-pour*0.35;
+    cineKettle.position.y=0.60+Math.sin(tt*1.8)*0.02;}
+   if(cineStream){cineStream.material.opacity=0.55+pour*0.4;
+    cineStream.scale.x=cineStream.scale.z=0.8+pour*0.5;}
+   cineTeaProp.children.forEach(c=>{if(c.name.indexOf('steam')===0){
+    const i=+c.name.slice(5),ph=(tt*0.16+i*0.11)%0.5;
+    c.position.y=0.22+ph;c.material.opacity=0.32-ph*0.5;}});}
  const smokeBoost=(shot.mode==='crash'||shot.mode==='wreck')?1.9:1;
  carSmoke.forEach(sm=>{sm.scale.setScalar(smokeBoost);});
 }
