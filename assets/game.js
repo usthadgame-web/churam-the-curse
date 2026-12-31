@@ -2843,8 +2843,11 @@ function setNPCRoute(n,role,route,speed,toolKind){
  n.home={x:n.x,z:n.z};
  if(toolKind){
   n.toolKind=toolKind;n.tool=npcTool(toolKind);
-  if(n.ambient){n.tool.position.set(0,-.52,.06);n.mesh.userData.armR.el.add(n.tool);}
-  else{n.tool.position.set(.3,.74,.3);n.mesh.add(n.tool);} // rigged named NPC: carried at side
+  /* v2.3.8: held props live in a hand from birth (procedural elbow
+     first, rig hand when the model loads) — never root-offset in
+     front of the body while walking / in the story (Ameen: floating) */
+  n.tool.position.set(0,-.52,.06);n.mesh.userData.armR.el.add(n.tool);
+  n.toolInHand=true;n.toolProc=true;
  }
  return n;
 }
@@ -2889,6 +2892,7 @@ setNPCRoute(npcs[2],'guard',[
  [-39.2,39.5,'patrol',2.6],[-40.4,36,'patrol',1.2],[-41.1,30.2,'patrol',1.2]],1.25,'knife');
 /* Pappu night torch: emissive bulb + cheap beam cone.
    No dynamic light, so no shader recompile spike at nightfall. */
+const _torchM=new THREE.Matrix4(),_torchQ=new THREE.Quaternion(),_torchP=new THREE.Quaternion();
 (function guardTorch(){
  const n=npcs[2],g=new THREE.Group();g.name='guardTorch';
  cyl(.05,.065,.3,M.metal,0,0,0,g,10);
@@ -2897,9 +2901,36 @@ setNPCRoute(npcs[2],'guard',[
  const cone=new THREE.Mesh(new THREE.ConeGeometry(1.5,7,18,1,true),
   new THREE.MeshBasicMaterial({color:0xffd9a0,transparent:true,opacity:.07,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
  cone.rotation.x=-Math.PI/2;cone.position.set(0,.02,3.6);g.add(cone);
- g.position.set(-.48,1.18,.28);g.visible=false;
- n.mesh.add(g);n.torch=g;
+ g.visible=false;n.torch=g;attachGuardTorch(n);
 })();
+/* v2.3.8: Pappu's torch belongs in his LEFT hand (knife is right).
+   It used to sit at a fixed root offset (-.48,1.18,.28), so while he
+   walked in the story his arm swung away and the torch floated in
+   the air in front of him (Ameen 2026-12-31). Attach to whichever
+   rig is visible: Mixamo hand, old-model hand, else procedural arm. */
+function attachGuardTorch(n){
+ if(!n||!n.torch)return;
+ const g=n.torch;
+ let hand=null,proc=false;
+ try{if(n.mx&&useMixamoCharacters()&&n.mx.handL)hand=n.mx.handL;}catch(e){}
+ if(!hand&&n.oldHandL)hand=n.oldHandL;
+ if(!hand&&n.mesh.userData.armL){hand=n.mesh.userData.armL.el;proc=true;}
+ if(!hand){if(g.parent!==n.mesh)n.mesh.add(g);g.position.set(-.48,1.18,.28);g.rotation.set(0,0,0);return;}
+ if(g.parent!==hand)hand.add(g);
+ if(proc){g.position.set(0,-.52,.06);g.rotation.set(-1.15,0,0);}
+ else{g.position.set(0,.04,.02);g.rotation.set(2.65,0,-.25);}
+ n.torchInHand=true;orientGuardTorch(n);
+}
+function orientGuardTorch(n){
+ if(!n||!n.torch||!n.torch.parent)return;
+ const h=n.heading||0;
+ const z=new THREE.Vector3(Math.sin(h),-0.16,Math.cos(h)).normalize();
+ const x=new THREE.Vector3(0,1,0).cross(z).normalize();
+ const y=z.clone().cross(x).normalize();
+ _torchM.makeBasis(x,y,z);_torchQ.setFromRotationMatrix(_torchM);
+ n.torch.parent.getWorldQuaternion(_torchP).invert();
+ n.torch.quaternion.copy(_torchP.multiply(_torchQ));
+}
 setNPCRoute(npcs[3],'farmer',[
  [70,99,'hoe',5],[75.5,105.5,'plant',4.5],[64,108,'water',4.5],
  [57.5,100.5,'hoe',5],[65,95.5,'carry',2.5]],1.0,'hoe');
@@ -2967,7 +2998,7 @@ function animateNPCWork(n,t){
   const bend=(a==='hoe'||a==='plant')?.08+Math.max(0,Math.sin(cyc))*.22:(a==='water'?.1:a==='serve'?.03:0);
   n.mesh.rotation.x=bend;
   n.mesh.position.y=groundY(n.x,n.z)+((a==='hoe'||a==='plant')?Math.abs(Math.sin(cyc))*.025:Math.sin(t*1.7+n.phase)*.008);
-  if(n.tool&&n.toolInHand){n.tool.rotation.x=2.65+((a==='hoe'||a==='plant')?Math.sin(cyc)*.35:Math.sin(t*2+n.phase)*.06);}
+  if(n.tool&&n.toolInHand&&!n.toolProc){n.tool.rotation.x=(n.toolKind==='tray'||n.toolKind==='basket')?Math.sin(t*2+n.phase)*.06:2.65+((a==='hoe'||a==='plant')?Math.sin(cyc)*.35:Math.sin(t*2+n.phase)*.06);}
   else if(n.tool){
    if(a==='hoe'){n.tool.rotation.x=-.5+Math.sin(cyc)*.85;n.tool.rotation.z=.15+Math.cos(cyc)*.12;}
    else if(a==='plant'){n.tool.rotation.x=-.9+Math.max(0,Math.sin(cyc))*.55;}
@@ -3018,6 +3049,7 @@ function updateLivingNPCs(dt,t){
  const guard=npcs[2];
  if(guard.torch)guard.torch.visible=night;
  if(guard.tool)guard.tool.visible=night; // knife out only at night
+ if(guard.torch&&guard.torch.visible)orientGuardTorch(guard);
  _npcCullT-=dt;
  const cullCheck=_npcCullT<=0;if(cullCheck)_npcCullT=.25;
  for(let i=0;i<npcs.length;i++){
@@ -4751,8 +4783,8 @@ const CS=(()=>{
        loaded, clobbering actions made Walk play on the invisible old
        rig while the visible Mixamo body idled (Pappu ghost-glide). */
     if(!(n.mx&&useMixamoCharacters()))n.actions=oldActions;
-    let hand=null;root.traverse(o=>{if(o.name==='hand_r')hand=o;});
-    n.oldHand=hand;
+    let hand=null,handL=null;root.traverse(o=>{if(o.name==='hand_r')hand=o;if(o.name==='hand_l')handL=o;});
+    n.oldHand=hand;n.oldHandL=handL;
     n.mesh.add(root);
     if(n.mx&&useMixamoCharacters()){
      root.visible=false; /* Mixamo NPC active; old = Low fallback */
@@ -4761,7 +4793,8 @@ const CS=(()=>{
      oldActions['Idle_Loop'].play();
      n.mesh.children.forEach(c=>{if(c!==root&&c!==n.tool&&c.name!=='nameLabel'&&(!n.mx||c!==n.mx.root))c.visible=false;});
      n.mixer=mixer;
-     if(n.tool&&hand){hand.add(n.tool);n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}
+     if(n.tool&&hand){hand.add(n.tool);n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;n.toolProc=false;}
+     try{attachGuardTorch(n);}catch(e){}
     }
     try{if(window.MX)MX.apply();}catch(e){}
    }catch(e){}
@@ -4856,6 +4889,7 @@ function mxNPCApply(n){
      c.name==='nameLabel'||c.name==='guardTorch')return;
   c.visible=!want;});
  const wantMixer=want?n.mx.mixer:(n.oldMixer||null);
+ try{attachGuardTorch(n);}catch(e){}
  if(n.mxMode===want&&n.mixer===wantMixer&&n.actions===(want?n.mx.actions:n.oldActions))return;
  n.mxMode=want;
  if(want){n.mixer=n.mx.mixer;n.actions=n.mx.actions;}
@@ -4864,12 +4898,12 @@ function mxNPCApply(n){
  n.currentAction='';
  if(n.tool){
   if(want&&n.mx.handR){n.mx.handR.add(n.tool);
-   n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}
+   n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;n.toolProc=false;}
   else if(n.oldHand){n.oldHand.add(n.tool);
-   n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;}
-  else if(n.toolHome){n.mesh.add(n.tool);
-   n.tool.position.copy(n.toolHome.pos);n.tool.rotation.copy(n.toolHome.rot);
-   n.toolInHand=false;}
+   n.tool.position.set(0,.04,.02);n.tool.rotation.set(2.65,0,.25);n.toolInHand=true;n.toolProc=false;}
+  else if(n.mesh.userData.armR){n.mesh.userData.armR.el.add(n.tool);
+   n.tool.position.set(0,-.52,.06);n.tool.rotation.set(0,0,0);
+   n.toolInHand=true;n.toolProc=true;}
  }
  if(n.actions&&n.actions['Idle_Loop']){
   n.actions['Idle_Loop'].reset().play();n.currentAction='Idle_Loop';}
@@ -7440,7 +7474,7 @@ let cineKettle=null,cineStream=null;
  for(let i=0;i<6;i++){const st=new THREE.Mesh(new THREE.SphereGeometry(0.04+i*0.014,8,8),steamMat.clone());
   st.position.set(Math.sin(i*1.7)*0.035,0.22+i*0.1,Math.cos(i*1.3)*0.035);st.name='steam'+i;cineTeaProp.add(st);}
  /* on the front table, between lolappan and camera */
- cineTeaProp.position.set(-67.5,groundY(-67.5,25.4)+0.84,25.4);
+ cineTeaProp.position.set(-67.82,groundY(-67.82,25.28)+0.84,25.28); /* v2.3.8 glass within lolappan's reach */
  cineTeaProp.rotation.y=0.85;cineTeaProp.visible=false;scene.add(cineTeaProp);}
 function cineSound(kind){
  if(kind==='driveStart'){AudioSys.engineStart();AudioSys.engineSet(0.35);AudioSys.bird();}
@@ -7968,7 +8002,7 @@ function finishCinematic(skipped){
  CineBed.fadeMusic(0,skipped?0.9:2.4);
  setTimeout(()=>CineBed.stopAll(),skipped?1000:2600);
  AudioSys.stopMenuMusic(0.8);AudioSys.engineStop(0.3);
- cineTeaProp.visible=false;cine.kidsOverride=null;
+ cineTeaProp.visible=false;cine.kidsOverride=null;if(npcs[0].tool)npcs[0].tool.visible=true;
  npcs.forEach(n=>{if(n.cineHold){n.cineHold=false;n.talkHold=false;n.cineWalk=false;
   if(n.nameLabel)n.nameLabel.position.y=3.08;}});
  trans.active=true;trans.t=0;trans.skipped=!!skipped;trans.setup=false;
@@ -8146,6 +8180,7 @@ function updateCinematic(dt){
   cineTitle.style.opacity=shot.mode==='title'?1:0;
    document.body.classList.toggle('cine-title-scene',shot.mode==='title');
   cineTeaProp.visible=shot.mode==='tea';
+  if(shot.mode!=='tea'&&npcs[0].tool)npcs[0].tool.visible=true;
   /* stage the counted village: place + hold featured NPCs */
   const stage=(name,x,z,ry)=>{const n=npcs.find(v=>v.name.indexOf(name)===0);if(!n)return;
    n.x=x;n.z=z;n.heading=ry;n.mesh.position.set(x,groundY(x,z),z);n.mesh.rotation.y=ry;n.mesh.visible=true;n.talkHold=true;n.cineHold=true;
@@ -8328,8 +8363,20 @@ function applyCineFx(){
  }
  if(shot.mode==='tea'){const tt=performance.now()*0.001;
    const pour=0.5+0.5*Math.sin(tt*0.9);
+   /* v2.3.8: kettle grip stays in lolappan's hand (it floated in
+      front of him); tray hidden while he pours, restored after */
+   const lo=npcs[0];
+   if(lo.tool)lo.tool.visible=false;
    if(cineKettle){cineKettle.rotation.z=-0.45-pour*0.35;
-    cineKettle.position.y=0.60+Math.sin(tt*1.8)*0.02;}
+    cineKettle.position.y=0.60+Math.sin(tt*1.8)*0.02;
+    try{const hw=new THREE.Vector3();
+     if(lo.oldHand&&lo.mixer)lo.oldHand.getWorldPosition(hw);
+     else if(lo.mesh.userData.armR){hw.set(0,-.47,.01);lo.mesh.userData.armR.el.localToWorld(hw);}
+     else hw.set(lo.x,groundY(lo.x,lo.z)+1.0,lo.z);
+     /* grip point (handle) at the palm, spout toward the glass */
+     hw.x+=0.40;hw.y+=0.32;hw.z+=0.55;
+     cineTeaProp.worldToLocal(hw);cineKettle.position.copy(hw);
+    }catch(e){}}
    if(cineStream){cineStream.material.opacity=0.55+pour*0.4;
     cineStream.scale.x=cineStream.scale.z=0.8+pour*0.5;}
    cineTeaProp.children.forEach(c=>{if(c.name.indexOf('steam')===0){
