@@ -2940,7 +2940,7 @@ addAmbientNPC('Wakikuttan','road',30,140,-.8,
 addAmbientNPC('Annan natholi','farmer',34,92,.7,
  {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
  [[34,92,'hoe',5],[40,99,'plant',4.5],[31,106,'water',4.5],[26,97,'carry',2.5]],.95,'hoe');
-addAmbientNPC('choriyan nadim','road',-18,72,-.6,
+addAmbientNPC('mimmi','road',-18,72,-.6,
  {top:NPC_MAT.shirtB,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
  [[-18,72,'walk',1],[-29.5,59,'chat',2.5],[-38,44,'walk',1],[-29.5,59,'chat',2]],1.25,'basket');
 addAmbientNPC('Siri','seller',-52,52,1.6,
@@ -5772,7 +5772,7 @@ const NPC_VOICES={
  'Farmer Kuriyakos':['npc-kuriyakos.mp3','കൊട്ടകൾ എണ്ണി വെച്ചിട്ടുണ്ട് മോനേ. ഒന്ന് കുറഞ്ഞാൽ... ഞാൻ വീട്ടിൽ കയറും.'],
  'Pappu':['npc-pappu.mp3','ഞാൻ ചുവടുകൾ എണ്ണാറുണ്ട്. എണ്ണം തെറ്റിയാൽ... അവൾ വരും.'],
  'Abbas Kai':['npc-abbas.mp3','എന്റെ ഉമ്മൂമ്മ അവളെ കണ്ടിട്ടുണ്ട്. പേര് വിളിച്ചാൽ തിരിഞ്ഞു നോക്കരുത്.'],
- 'choriyan nadim':['npc-choriyan.mp3','ചേട്ടാ, റോഡിൽ ഒറ്റയ്ക്ക് നടക്കരുത്. അവൾ പിന്നാലെ എണ്ണും.'],
+ 'mimmi':['npc-mimmi.mp3','ചേട്ടാ, റോഡിൽ ഒറ്റയ്ക്ക് നടക്കരുത്. അവൾ പിന്നാലെ എണ്ണും.'],
  'Yesu Das':['npc-yesudas.mp3','ബസ് വരാൻ വൈകും. അതുവരെ ഇവിടെ നിൽക്കൂ, ഒറ്റയ്ക്ക് പോകരുത്.'],
  'Abdulla kutty':['npc-abdulla.mp3','ചായ കുടിച്ചോ? രാത്രി ആകും മുമ്പ് വീട്ടിലെത്തണം.'],
  'At sahib':['npc-atsahib.mp3','ഈ വഴി രാത്രി അടയ്ക്കും. കാരണം ചോദിക്കരുത്.'],
