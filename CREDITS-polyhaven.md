@@ -24,3 +24,20 @@ Models (diffuse 512, moss alpha 256):
 - grass_medium_02 — https://polyhaven.com/a/grass_medium_02 (7,842 -> 2,352 tris, diffuse+alpha 512)
 Plus concentrated reuse of rock_07/rock_09/dead_tree_trunk/tree_stump_01/
 fern_02/moss_01 and forest_ground_04 above. All CC0 1.0.
+
+## v2.5.7-preview downloaded world (2027-01-01)
+All Poly Haven CC0 1.0 (https://polyhaven.com/license), downloaded
+2026/27 via api.polyhaven.com, glTF 1K, simplified distant repeats
+(rock_face 20-30k -> ~7-9k tris, rock_moss_set 63k -> ~8k,
+shrub_04 27k -> ~7k, grass 25k -> ~7k, fern 6k -> ~3k),
+textures 512px models / 1024px diffuse PBR surfaces.
+Models: rock_face_01, rock_face_02, rock_moss_set_01, shrub_04,
+fern_02, grass_medium_01, plastic_monobloc_chair_01,
+small_wooden_table_01, vintage_electric_kettle, wooden_crate_01,
+barrel_03, wooden_bucket_01, planter_pot_clay
+(each https://polyhaven.com/a/<name>).
+Textures (diffuse+normal+roughness): mossy_rock, cliff_side,
+leafy_grass, forest_ground_05, red_laterite_soil_stones,
+mossy_stone_wall, dark_wooden_planks, concrete_moss.
+Rejected as too heavy: shrub_01 (156k tris), bananas (47k),
+island/jacaranda trees (huge blend files).
