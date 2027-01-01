@@ -97,16 +97,16 @@ const moonLight=new THREE.DirectionalLight(0x8fb4e8,0); scene.add(moonLight); sc
 const WORLD=340, HALF=WORLD/2;
 const LOC={
  car:{x:56,z:-126,name:'Churam Road',icon:'🚗'},
- ritual:{x:14,z:-94,name:'Ancient Ritual Site',icon:'🪔'},
- shelter:{x:-16,z:-52,name:'Safe Shelter',icon:'🏚️'},
- abandoned:{x:-34,z:-38,name:'Abandoned House',icon:'🏚️'},
+ ritual:{x:14,z:-94,name:'Old Stone Circle',icon:'🪨'},
+ shelter:{x:-16,z:-52,name:'Tharavadu',icon:'🏠'},
+ abandoned:{x:-34,z:-38,name:'Old House',icon:'🏚️'},
  tea:{x:-72,z:22,name:'Tea Shop',icon:'☕'},
  village:{x:-88,z:44,name:'Kozhikode Village',icon:'🏠'},
- oldVillage:{x:-112,z:-8,name:'Abandoned Village',icon:'🕯️'},
- cave:{x:96,z:-52,name:'Hidden Cave',icon:'🕳️'},
+ oldVillage:{x:-112,z:-8,name:'Old Village',icon:'🕯️'},
+ cave:{x:96,z:-52,name:'Hill Cave',icon:'🕳️'},
  waterfall:{x:118,z:-112,name:'Waterfall',icon:'💧'},
  fields:{x:72,z:104,name:'Malappuram Fields',icon:'🌴'},
- school:{x:-58,z:58,name:'Village School',icon:'🏫'},
+ school:{x:-58,z:58,name:'School Hill',icon:'🏫'},
  academy:{x:-30,z:37,name:'darul hidaya Islamic academy',icon:'🏫'},
  busStop:{x:-39.3,z:30.2,name:'Bus Stop',icon:'🚌'},
  football:{x:2,z:62,name:'Football Ground',icon:'⚽'}
@@ -611,6 +611,19 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   g.fillStyle='rgba(255,255,255,.96)';g.fillRect(10,0,9,h);g.fillRect(w-19,0,9,h);   // solid white edge lines
   g.fillStyle='rgba(255,255,255,.96)';g.fillRect(w/2-5,10,10,112);                    // dashed white centre line
   speckle(g,w,h,60,['#16171a','#232529'],1,3,.2,.45);
+  // v2.5 wet churam asphalt: rain sheen streaks, puddle shine,
+  // tar patches, cracks, worn lines, mud creeping from edges
+  for(let i=0;i<70;i++){const x=trand()*w;g.strokeStyle='rgba(190,215,230,'+trr(.04,.16)+')';
+   g.lineWidth=trr(1,4);g.beginPath();g.moveTo(x,trand()*h*.4);g.lineTo(x+trr(-4,4),h);g.stroke();}
+  for(let i=0;i<12;i++){const x=trr(30,w-30),y=trand()*h;
+   const pg=g.createRadialGradient(x,y,2,x,y,trr(18,42));
+   pg.addColorStop(0,'rgba(175,205,225,.34)');pg.addColorStop(.7,'rgba(120,150,175,.16)');pg.addColorStop(1,'rgba(120,150,175,0)');
+   g.fillStyle=pg;g.beginPath();g.ellipse(x,y,trr(20,46),trr(9,20),0,0,7);g.fill();}
+  for(let i=0;i<7;i++){g.fillStyle='rgba(8,9,11,.55)';
+   g.fillRect(trr(24,w-70),trand()*h,trr(28,58),trr(18,44));} // tar patches
+  for(let i=0;i<260;i++){const side=trand()<.5?0:w;g.fillStyle='rgba(84,64,40,'+trr(.15,.5)+')';
+   g.beginPath();g.arc(side+trr(-4,22)*(side?-1:1),trand()*h,trr(1,5),0,7);g.fill();} // mud edges
+  speckle(g,w,h,180,['#101114','#22242a'],1,4,.25,.6); // wear over paint
  });
  roadTex.anisotropy=MAX_ANISO;(window.__asphTex=window.__asphTex||[]).push(roadTex);
  roadTex.wrapS=roadTex.wrapT=THREE.RepeatWrapping;
@@ -626,7 +639,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
  g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
  g.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
  g.setIndex(idx);g.computeVertexNormals();
- const road=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:roadTex,bumpMap:roadTex,bumpScale:.15,color:0x5c5e64,roughness:.78,envMapIntensity:.08,side:THREE.DoubleSide}));
+ const road=new THREE.Mesh(g,new THREE.MeshStandardMaterial({map:roadTex,bumpMap:roadTex,bumpScale:.12,color:0x9aa0a8,roughness:.34,metalness:.08,envMapIntensity:1.15,side:THREE.DoubleSide}));window.__wetRoadMat=road.material;
  road.receiveShadow=true;scene.add(road);
  // hairpin guard stones + warning sign near start
  const signTex=canvasTex(256,160,(g,w,h)=>{g.fillStyle='#f4d35e';g.fillRect(0,0,w,h);g.strokeStyle='#171310';g.lineWidth=10;g.strokeRect(6,6,w-12,h-12);
@@ -641,18 +654,18 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   if(distToChuram(gx,gz)<5.8)continue;
   guardSpots.push({x:gx,z:gz,r:Math.atan2(dx,dz)});
  }
- const guards=new THREE.InstancedMesh(guardGeo,new THREE.MeshStandardMaterial({map:TEX.rock,roughness:.9}),guardSpots.length);
+ const guards=new THREE.InstancedMesh(guardGeo,new THREE.MeshStandardMaterial({map:TEX.rock,color:0xb8bcc0,roughness:.85}),guardSpots.length);
  const gm=new THREE.Matrix4(),gq=new THREE.Quaternion(),ge=new THREE.Euler(),gv=new THREE.Vector3(),gs=new THREE.Vector3(1,1,1),gc=new THREE.Color();
  guardSpots.forEach((sp,i)=>{
   ge.set(rr(-.05,.05),sp.r,rr(-.05,.05));gq.setFromEuler(ge);
-  gv.set(sp.x,groundY(sp.x,sp.z)+.42,sp.z);gm.compose(gv,gq,gs);guards.setMatrixAt(i,gm);
-  guards.setColorAt(i,gc.set(i%2?0xf0ead8:0x2c2c30));
+  gv.set(sp.x,groundY(sp.x,sp.z)+.38,sp.z);gm.compose(gv,gq,gs);guards.setMatrixAt(i,gm);
+  guards.setColorAt(i,gc.set(i%2?0xf0ead8:0x767b84)); /* v2.5.3: charcoal, not plain black */
  });
  guards.castShadow=guards.receiveShadow=true;scene.add(guards);registerDetail(guards);
  const sign=new THREE.Group();sign.position.set(48,groundY(48,-118),-118);sign.rotation.y=-0.7;
  cyl(0.06,0.06,2.2,M.metal,0,1.1,0,sign);
  const board=new THREE.Mesh(new THREE.PlaneGeometry(1.9,1.2),new THREE.MeshStandardMaterial({map:signTex,side:THREE.DoubleSide,roughness:.7}));
- board.position.y=2.3;board.castShadow=true;sign.add(board);scene.add(sign);
+ board.position.set(0,2.3,.09);board.castShadow=true;sign.add(board);scene.add(sign);
 })();
 
 
@@ -784,17 +797,50 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   const m=new THREE.Mesh(geo,mat);m.receiveShadow=true;g.add(m);return m;
  }
  // gravel shoulder under the asphalt
- ribbon(5.4,0.07,new THREE.MeshStandardMaterial({map:TEX.rock,color:0x6e6455,roughness:1,side:THREE.DoubleSide}),7,3.85);
+ window.__mudShoulderMat=new THREE.MeshStandardMaterial({map:TEX.rock,bumpMap:TEX.rock,bumpScale:.4,color:0x5d4c36,roughness:.62,envMapIntensity:.5,side:THREE.DoubleSide});ribbon(5.4,0.07,window.__mudShoulderMat,7,3.85);
  // neat grey asphalt, white edge lines + dashed white centre line
  const asphTex=canvasTex(256,256,(c,w,h)=>{
   c.fillStyle='#141518';c.fillRect(0,0,w,h);
   speckle(c,w,h,900,['#22242a','#0d0e10','#2e3138','#1a1c1f'],.7,2.4,.25,.65);
-  c.fillStyle='rgba(255,255,255,.97)';c.fillRect(9,0,10,h);c.fillRect(w-19,0,10,h);
+  c.fillStyle='rgba(245,248,250,.95)';c.fillRect(9,0,10,h);c.fillRect(w-19,0,10,h);
   c.fillRect(w/2-6,8,12,118);
   speckle(c,w,h,50,['#141518','#22242a'],1,3,.18,.4);
+  for(let i=0;i<80;i++){const x=trand()*w;c.strokeStyle='rgba(195,220,238,'+trr(.05,.18)+')';
+   c.lineWidth=trr(1,4.5);c.beginPath();c.moveTo(x,trand()*h*.35);c.lineTo(x+trr(-5,5),h);c.stroke();}
+  for(let i=0;i<13;i++){const x=trr(30,w-30),y=trand()*h;
+   const pg=c.createRadialGradient(x,y,2,x,y,trr(18,44));
+   pg.addColorStop(0,'rgba(185,212,232,.38)');pg.addColorStop(.7,'rgba(125,155,180,.17)');pg.addColorStop(1,'rgba(125,155,180,0)');
+   c.fillStyle=pg;c.beginPath();c.ellipse(x,y,trr(22,48),trr(9,21),0,0,7);c.fill();}
+  for(let i=0;i<8;i++){c.fillStyle='rgba(7,8,10,.58)';c.fillRect(trr(24,w-72),trand()*h,trr(28,60),trr(18,46));}
+  for(let i=0;i<12;i++){let x=trand()*w,y=0;c.strokeStyle='rgba(10,11,13,.75)';c.lineWidth=trr(1,2.4);
+   c.beginPath();c.moveTo(x,y);while(y<h){y+=trr(14,34);x+=trr(-10,10);c.lineTo(x,y);}c.stroke();}
+  for(let i=0;i<300;i++){const side=trand()<.5?0:w;c.fillStyle='rgba(86,66,42,'+trr(.16,.52)+')';
+   c.beginPath();c.arc(side+trr(-4,24)*(side?-1:1),trand()*h,trr(1,5.5),0,7);c.fill();}
+  for(let i=0;i<90;i++){c.fillStyle='rgba(74,104,58,'+trr(.12,.4)+')';
+   c.beginPath();c.arc((trand()<.5?trr(0,16):trr(w-16,w)),trand()*h,trr(1,4),0,7);c.fill();}
+  speckle(c,w,h,200,['#101114','#22242a'],1,4,.25,.6);
  });
  asphTex.wrapS=asphTex.wrapT=THREE.RepeatWrapping;asphTex.anisotropy=MAX_ANISO;(window.__asphTex=window.__asphTex||[]).push(asphTex);
- ribbon(3.6,0.16,new THREE.MeshStandardMaterial({map:asphTex,bumpMap:asphTex,bumpScale:.08,color:0x5c5e64,roughness:.78,envMapIntensity:.08,side:THREE.DoubleSide}),6);
+ window.__wetChuramMat=new THREE.MeshStandardMaterial({map:asphTex,bumpMap:asphTex,bumpScale:.1,color:0x9aa0a8,roughness:.32,metalness:.08,envMapIntensity:1.25,side:THREE.DoubleSide});ribbon(3.6,0.16,window.__wetChuramMat,6);
+ /* v2.5.4 explicit white edge lines (texture lines were lost under
+    night lighting): thin ribbons just above asphalt, both edges */
+ [-2.95,2.95].forEach(off=>{
+  const verts=[],idx=[];
+  samples.forEach((p,i)=>{
+   const nx=-p.dz,nz=p.dx;
+   verts.push(p.x+nx*(off-.11),p.h+0.178,p.z+nz*(off-.11),
+              p.x+nx*(off+.11),p.h+0.178,p.z+nz*(off+.11));
+   if(i<samples.length-1){const k=i*2;idx.push(k,k+1,k+2,k+1,k+3,k+2);}
+  });
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));
+  geo.setIndex(idx);geo.computeVertexNormals();
+  const line=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({
+   color:0xf2f5f7,roughness:.38,envMapIntensity:1.2,
+   emissive:0x30363c,side:THREE.DoubleSide,
+   polygonOffset:true,polygonOffsetFactor:-2}));
+  line.receiveShadow=true;g.add(line);
+ });
 
  /* ===== v2.0 AUTHORED TERRACE MOUNTAIN =====
     The mountain is built geometry, not heightfield: a bench prism
@@ -939,17 +985,34 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
    const vn=valleyN(p);
    return distToChuram(p.x+vn[0]*3.95,p.z+vn[1]*3.95)>=3.8; // not on next leg
   });
-  const inst=new THREE.InstancedMesh(new THREE.BoxGeometry(1.7,0.58,0.42),
-   new THREE.MeshStandardMaterial({map:TEX.rock,roughness:.9}),spots.length);
+  /* v2.5.3: these alternating blocks read as plain floating BLACK
+     boxes at night (near-black instance tint x rock texture, bottom
+     0.06m above the shoulder, valley slope dropping away below).
+     Painted-concrete texture with a white top band + charcoal (not
+     black) tint, seated into the shoulder. Colliders unchanged. */
+  const barrierTex=canvasTex(256,128,(c,w,h)=>{
+   c.fillStyle='#b5b0a4';c.fillRect(0,0,w,h);
+   for(let i=0;i<900;i++){c.fillStyle='rgba('+(90+Math.random()*80|0)+','+(88+Math.random()*70|0)+','+(80+Math.random()*60|0)+','+(.12+Math.random()*.3)+')';
+    c.fillRect(Math.random()*w,Math.random()*h,2+Math.random()*5,1+Math.random()*3);}
+   c.fillStyle='#f4f1e6';c.fillRect(0,0,w,30);            /* painted white top band */
+   c.fillStyle='rgba(40,38,34,.55)';c.fillRect(0,30,w,4); /* band shadow line */
+   for(let i=0;i<26;i++){c.fillStyle='rgba(52,48,40,'+(.1+Math.random()*.25)+')';
+    c.fillRect(Math.random()*w,34,2+Math.random()*4,30+Math.random()*60);} /* rain streaks */
+   c.fillStyle='rgba(38,34,28,.5)';c.fillRect(0,h-18,w,18); /* ground grime */
+  });
+  const inst=new THREE.InstancedMesh(new THREE.BoxGeometry(1.7,0.62,0.45),
+   new THREE.MeshStandardMaterial({map:barrierTex,roughness:.88}),spots.length);
+  window.__barrierInst253=inst;
   const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
         v=new THREE.Vector3(),sc=new THREE.Vector3(1,1,1),col=new THREE.Color();
   spots.forEach((p,i)=>{
    let nx=-p.dz,nz=p.dx;if(nz<0){nx=-nx;nz=-nz;}
    if(p.x<24&&p.z<-144&&p.z>-154){nx=-Math.abs(nx);nz=nz*0.2;}
    e.set(0,Math.atan2(p.dx,p.dz)+Math.PI/2,0);q.setFromEuler(e);
-   v.set(p.x+nx*3.95,p.h+0.42,p.z+nz*3.95);m4.compose(v,q,sc);
+   const bx=p.x+nx*3.95,bz=p.z+nz*3.95;
+   v.set(bx,groundY(bx,bz)+0.24,bz);m4.compose(v,q,sc); /* bottom buried in shoulder */
    inst.setMatrixAt(i,m4);
-   inst.setColorAt(i,col.set(i%2?0x232326:0xf2eee2));
+   inst.setColorAt(i,col.set(i%2?0x7d828c:0xf2eee2)); /* charcoal / cream, band stays visible */
   });
   inst.castShadow=inst.receiveShadow=true;g.add(inst);
   // solid barrier line: nobody walks/climbs through the drop edge.
@@ -988,8 +1051,8 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
    c.font='bold 54px sans-serif';c.fillText(sub,cw/2,196);
   });
   const grp=new THREE.Group();grp.position.set(x,groundY(x,z),z);grp.rotation.y=rotY;
-  cyl(0.09,0.09,h*0.9,M.metal,-w*0.36,h*0.45,0,grp);
-  cyl(0.09,0.09,h*0.9,M.metal,w*0.36,h*0.45,0,grp);
+  cyl(0.09,0.09,h*0.9,M.metal,-w*0.36,h*0.45,-.12,grp);
+  cyl(0.09,0.09,h*0.9,M.metal,w*0.36,h*0.45,-.12,grp);
   const board=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.14),
    new THREE.MeshStandardMaterial({map:tex,roughness:.55}));
   board.position.y=h*0.9+h/2;board.castShadow=true;grp.add(board);
@@ -1397,6 +1460,7 @@ function makeHouse(x,z,rot,opts){
   for(let i=0;i<4;i++){const pl=box(1.5,0.22,0.06,M.woodDark,rr(-w/3,w/3),rr(.6,2.2),d/2+0.14,g);pl.rotation.z=rr(-.5,.5);}
   for(let i=0;i<5;i++){const vine=sph(rr(.5,1),M.palmLeaf,rr(-w/2,w/2),rr(.4,h),d/2+0.25,g);vine.scale.y=1.5;}
  }
+ g.userData.codeHouse={x:x,z:z,rot:rot};(window.__codeHouses=window.__codeHouses||[]).push(g);
  scene.add(g);registerCull(g,x,z,165);
  addBoxCollider(x,z,w/2+0.12,d/2+0.12,rot);   // solid house walls, corners included
  return g;
@@ -1510,13 +1574,20 @@ let carSmoke=[],carGroup=null,carHeadMat=null,carBeam=null,carLight=null;
  sph(0.11,new THREE.MeshStandardMaterial({color:0x7e1d17,emissive:0xd8231a,emissiveIntensity:.5}),-2.16,0.58,0.62,g);
  sph(0.11,new THREE.MeshStandardMaterial({color:0x7e1d17,emissive:0xd8231a,emissiveIntensity:.5}),-2.16,0.58,-0.62,g);
  // headlight beam cone + spotlight (cinematic driving)
- carBeam=new THREE.Mesh(new THREE.ConeGeometry(1.7,11,20,1,true), // v2.1 slimmer beam
-  new THREE.MeshBasicMaterial({color:0xffe9bb,transparent:true,opacity:0,depthWrite:false,
-   side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
- carBeam.rotation.z=Math.PI/2-0.055;carBeam.position.set(8.1,0.42,0);g.add(carBeam);
+ const beamMat252=new THREE.MeshBasicMaterial({color:0xffe9bb,transparent:true,opacity:0,depthWrite:false,
+   side:THREE.DoubleSide,blending:THREE.AdditiveBlending});
+ /* v2.5.2 twin beams: cone apex exactly at each sedan headlamp
+    (x=2.12,y=0.02,z=+-0.62 in carGroup space), shared material so
+    every existing opacity control drives both. Old single beam apex
+    sat ~0.9m ahead of the lamps, reading as separated glow. */
+ carBeam=new THREE.Mesh(new THREE.ConeGeometry(1.25,10,20,1,true),beamMat252);
+ carBeam.rotation.z=Math.PI/2-0.03;carBeam.position.set(7.12,0.02,0.62);g.add(carBeam);
+ const carBeamR=new THREE.Mesh(new THREE.ConeGeometry(1.25,10,20,1,true),beamMat252);
+ carBeamR.rotation.z=Math.PI/2-0.03;carBeamR.position.set(7.12,0.02,-0.62);g.add(carBeamR);
+ window.__carBeams252=[carBeam,carBeamR];
  carLight=new THREE.SpotLight(0xffe2b0,0,46,0.46,0.55,1.15);
- carLight.position.set(2.2,0.7,0);carLight.visible=false;g.add(carLight);
- carLight.target.position.set(20,-0.6,0);g.add(carLight.target);
+ carLight.position.set(2.12,0.02,0);carLight.visible=false;g.add(carLight);
+ carLight.target.position.set(18,-0.5,0);g.add(carLight.target);
  box(0.5,0.28,1.7,M.metal,2.2,0.18,0,g);box(0.5,0.28,1.7,M.metal,-2.2,0.18,0,g);
  scene.add(g);registerCull(g,x,z,170);addBoxCollider(x,z,2.3,1.05,2.35);   // wreck body
  for(let i=0;i<10;i++){const s=sph(rr(.14,.3),new THREE.MeshStandardMaterial({color:0x9aa0a4,transparent:true,opacity:.26,roughness:1}),x+1.8,groundY(x,z)+1.6+i*0.35,z+0.6,scene);s.castShadow=false;carSmoke.push(s);}
@@ -1621,7 +1692,10 @@ function placeModel(name,x,z,rotY,scale,opts){
   g.scale.set(opts.sx||scale,opts.sy||scale,opts.sz||scale);
   g.position.set(x,groundY(x,z)+(opts.y||0),z);
   g.rotation.y=rotY;
-  scene.add(g);registerCull(g,x,z,opts.cull||165);
+  g.userData.modelName=name;scene.add(g);registerCull(g,x,z,opts.cull||165);
+  /* v2.5.3: hide cartoon models at load, not at next sweep (a legacy
+     rock/tree loaded after the 14s sweep filled the Bend 10 frame) */
+  if(window.__hideKenney251&&window.__hideKenney251.has(name)){g.userData.forceHidden=true;g.visible=false;}
   if(opts.collider)addBoxCollider(x,z,opts.collider[0],opts.collider[1],rotY);
   if(opts.circle)addCollider(x,z,opts.circle);
   if(opts.seg)addSegCollider(opts.seg[0],opts.seg[1],opts.seg[2],opts.seg[3],0.3);
@@ -1644,8 +1718,9 @@ function scatterModel(name,spots){
     sc.set(sp.s,sp.s*(sp.sy||1),sp.s);
     m4.compose(v,q,sc);inst.setMatrixAt(i,m4);
    });
-   inst.castShadow=true;inst.receiveShadow=true;
+   inst.castShadow=true;inst.receiveShadow=true;inst.userData.modelName=name;
    scene.add(inst);registerDetail(inst);applyModelDensity(inst,spots.length);
+   if(window.__hideKenney251&&window.__hideKenney251.has(name)){inst.userData.forceHidden=true;inst.visible=false;}
   });
   spots.forEach(sp=>{if(sp.col)addCollider(sp.x,sp.z,sp.col);});
  });
@@ -1742,9 +1817,13 @@ placeModel('bush',20,-90.5,0.8,2.6,{});
 let cineSedan=null,cineSedanMats=[],cineSedanScorched=true;
 const _qSedanYaw=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2);
 function syncCineSedan(){
- if(!cineSedan||!carGroup)return;
+ if(cineSedan)cineSedan.visible=false; /* v2.5.1 no cartoon sedan */
+ if(!carGroup)return;
+ carGroup.children.forEach(c=>{if(c!==carBeam&&!(window.__carBeams252||[]).includes(c)&&c!==carLight&&(!carLight||c!==carLight.target))c.visible=false;});
+ if(window.__syncIndianCar)window.__syncIndianCar();
+ return;
  cineSedan.visible=true;
- carGroup.children.forEach(c=>{if(c!==carBeam&&c!==carLight&&(!carLight||c!==carLight.target))c.visible=false;});
+ carGroup.children.forEach(c=>{if(c!==carBeam&&!(window.__carBeams252||[]).includes(c)&&c!==carLight&&(!carLight||c!==carLight.target))c.visible=false;});
  cineSedan.position.copy(carGroup.position);cineSedan.position.y-=0.42;
  cineSedan.quaternion.copy(carGroup.quaternion).multiply(_qSedanYaw);
  const f=cineSedanScorched?0.42:1;
@@ -2024,11 +2103,15 @@ function animateEnvironment(dt){
 }
 
 /* ---------- mission beacon ---------- */
-const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.55,0.9,26,14,1,true),
- new THREE.MeshBasicMaterial({color:0xd8a94e,transparent:true,opacity:0.28,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
-beacon.position.y=13;scene.add(beacon);
-const beaconRing=new THREE.Mesh(new THREE.TorusGeometry(1.5,0.09,8,28),
- new THREE.MeshBasicMaterial({color:0xd8a94e,transparent:true,opacity:0.85}));
+/* v2.5.3: beacon was a 26m-tall, 1.8m-wide beige pillar (opacity
+   .28) standing on the Bend 10 sign, dwarfing car and bus in every
+   showcase frame. Now a slim 9m guide light that fades in only with
+   distance (see updateWorld), ring flat on the ground. */
+const beacon=new THREE.Mesh(new THREE.CylinderGeometry(0.10,0.18,9,12,1,true),
+ new THREE.MeshBasicMaterial({color:0xd8a94e,transparent:true,opacity:0.1,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
+beacon.position.y=4.5;scene.add(beacon);
+const beaconRing=new THREE.Mesh(new THREE.TorusGeometry(1.05,0.045,8,28),
+ new THREE.MeshBasicMaterial({color:0xd8a94e,transparent:true,opacity:0.55}));
 beaconRing.rotation.x=Math.PI/2;scene.add(beaconRing);
 
 ;
@@ -2966,7 +3049,7 @@ addAmbientNPC('Mitti','seller',61,91,-.4,
  {top:NPC_MAT.shirtE,mundu:true,bareLegs:true,sleeveSkin:true},
  [[61,91,'serve',3.5],[66,88,'serve',3],[70,92,'walk',1.2],[64,95,'serve',3]],1.05,'basket');
 addAmbientNPC('Wakikuttan','road',30,140,-.8,
- {top:NPC_MAT.shirtC,bottom:NPC_MAT.dark,beard:true},
+ {top:NPC_MAT.shirtC,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
  [[30,140,'walk',1],[45,124,'chat',2.5],[57,111,'walk',1],[45,124,'chat',2]],1.3,'basket');
 addAmbientNPC('Annan natholi','farmer',34,92,.7,
  {top:NPC_MAT.shirtA,mundu:true,bareLegs:true,sleeveSkin:true},
@@ -2977,6 +3060,185 @@ addAmbientNPC('mimmi','road',-18,72,-.6,
 addAmbientNPC('Siri','seller',-52,52,1.6,
  {top:NPC_MAT.shirtC,mundu:true,bareLegs:true,sleeveSkin:true,beard:true},
  [[-52,52,'serve',3.5],[-56,47,'serve',3],[-60,51,'walk',1.2],[-55,55,'serve',3]],1.05,'basket');
+/* ===== v2.4.0-preview CHURAM: NO WAY OUT Stage 1 (Ameen-approved
+   2026-12-31, revised original: bend 10 / 1978 loop / nilavilakku /
+   wet ones; no fallen tree, talisman, sheriff bell or smiling
+   visitors). Kerala look pass included. Cheap props only. ===== */
+const NWO={sign:{x:53.5,z:-120.5},oil:{x:-66,z:28},ticket:{x:-69.5,z:27.5},
+ lamp:{x:-13.6,z:-49.6},visitorT:0,visitor:null,flame:null,lampLight:null,
+ oilTin:null,ticketMesh:null,signMesh:null};
+function nwoCanvasTex(draw,w,h){const c=document.createElement('canvas');c.width=w||256;c.height=h||256;
+ draw(c.getContext('2d'),c.width,c.height);const tx=new THREE.CanvasTexture(c);
+ tx.colorSpace=THREE.SRGBColorSpace;return tx;}
+(function nwoProps(){
+ const g=new THREE.Group();g.name='nwoProps';scene.add(g);NWO.group=g;
+ /* bend-10 signboard */
+ const sign=new THREE.Group();sign.position.set(NWO.sign.x,groundY(NWO.sign.x,NWO.sign.z),NWO.sign.z);
+ sign.rotation.y=0.9;g.add(sign);NWO.signMesh=sign;
+ /* v2.5.3: board was 1.7x1.7m with top at 3.0m (taller than the
+    sedan, near bus height). Now 1.2m board on two grounded posts,
+    in line with the 1.05m bend 1-9 boards, stone base at ground. */
+ cyl(.045,.045,2.0,M.metal,-.38,1.0,-.1,sign,10);
+ cyl(.045,.045,2.0,M.metal,.38,1.0,-.1,sign,10);
+ box(.95,.2,.38,M.rock,0,.08,0,sign);
+ const boardTex=nwoCanvasTex((x,w,h)=>{x.fillStyle='#e8e0c8';x.fillRect(0,0,w,h);
+  x.strokeStyle='#3a2c1c';x.lineWidth=14;x.strokeRect(8,8,w-16,h-16);
+  x.fillStyle='#2c2114';x.textAlign='center';x.font='900 120px sans-serif';
+  x.fillText('10',w/2,140);x.font='700 34px sans-serif';x.fillText('വളവ് · BEND',w/2,205);
+  x.fillStyle='rgba(60,45,25,.35)';for(let i=0;i<26;i++)x.fillRect(Math.random()*w,Math.random()*h,3,18);});
+ const board=box(1.2,1.2,.07,new THREE.MeshStandardMaterial({map:boardTex,roughness:.85}),0,1.68,0,sign);
+ addCollider(NWO.sign.x,NWO.sign.z,.35);
+ /* lamp-oil tin beside tea shop */
+ const tin=new THREE.Group();tin.position.set(NWO.oil.x,groundY(NWO.oil.x,NWO.oil.z),NWO.oil.z);g.add(tin);
+ cyl(.22,.24,.55,new THREE.MeshStandardMaterial({color:0x8a6a2a,roughness:.45,metalness:.6}),0,.28,0,tin,12);
+ cyl(.07,.07,.14,M.red,0,.62,0,tin,8);
+ const glow=new THREE.PointLight(0xffc46b,4,6,1.8);glow.position.y=.8;tin.add(glow);
+ NWO.oilTin=tin;
+ /* KSRTC ticket board in tea shop */
+ const tb=new THREE.Group();tb.position.set(NWO.ticket.x,groundY(NWO.ticket.x,NWO.ticket.z)+1.45,NWO.ticket.z);
+ tb.rotation.y=.85;g.add(tb);NWO.ticketMesh=tb;
+ box(1.5,1.0,.06,M.woodDark,0,0,0,tb);
+ const tickTex=nwoCanvasTex((x,w,h)=>{x.fillStyle='#efe6cc';x.fillRect(0,0,w,h);
+  x.fillStyle='#7a2a1e';x.fillRect(0,0,w,44);x.fillStyle='#fff';x.textAlign='center';
+  x.font='900 30px sans-serif';x.fillText('KSRTC',w/2,33);
+  x.fillStyle='#2c2114';x.font='700 25px sans-serif';
+  x.fillText('CHURAM · 1978',w/2,92);x.fillText('9:47 PM',w/2,128);
+  x.font='900 27px sans-serif';x.fillText('K. NARAYANAN',w/2,172);
+  x.font='400 20px sans-serif';x.fillText('watchman · last bus',w/2,205);},256,256);
+ const tick=box(.95,.95,.03,new THREE.MeshStandardMaterial({map:tickTex,roughness:.9}),0,0,.06,tb);
+ /* nilavilakku at shelter door */
+ const lamp=new THREE.Group();lamp.position.set(NWO.lamp.x,groundY(NWO.lamp.x,NWO.lamp.z),NWO.lamp.z);g.add(lamp);
+ const brass=new THREE.MeshStandardMaterial({color:0xc9973f,roughness:.3,metalness:.85});
+ cyl(.3,.36,.1,brass,0,.05,0,lamp,14);cyl(.07,.1,.55,brass,0,.36,0,lamp,10);
+ cyl(.34,.2,.16,brass,0,.7,0,lamp,14);
+ const flame=new THREE.Mesh(new THREE.ConeGeometry(.09,.34,10),
+  new THREE.MeshBasicMaterial({color:0xffb84d,transparent:true,opacity:.95}));
+ flame.position.y=.95;flame.visible=false;lamp.add(flame);NWO.flame=flame;
+ const ll=new THREE.PointLight(0xffa64d,0,11,1.7);ll.position.y=1.1;lamp.add(ll);NWO.lampLight=ll;
+ NWO.lampMesh=lamp;addCollider(NWO.lamp.x,NWO.lamp.z,.45);
+ /* wet footprints uphill to shelter door */
+ const wet=new THREE.MeshStandardMaterial({color:0x1c1712,roughness:.25});
+ for(let i=0;i<9;i++){const fx=-11.5-i*.55,fz=-47.5-i*.5;
+  const fp=new THREE.Mesh(new THREE.CircleGeometry(.16,10),wet);
+  fp.rotation.x=-Math.PI/2;fp.scale.set(.7,1.5,1);
+  fp.position.set(fx+(i%2?.22:-.22),groundY(fx,fz)+.03,fz);g.add(fp);}
+ /* tea-shop Kerala props: banana leaves + steel glasses */
+ const leafMat=new THREE.MeshStandardMaterial({color:0x2e7d32,roughness:.8,side:THREE.DoubleSide});
+ for(let i=0;i<3;i++){const lx=-67.4+i*.55,lz=26.6-i*.3;
+  const leaf=box(.62,.02,.4,leafMat,lx,groundY(lx,lz)+.86,lz,g);leaf.rotation.y=i*.7;
+  cyl(.055,.045,.13,new THREE.MeshStandardMaterial({color:0xb8bcc2,roughness:.3,metalness:.8}),
+   lx+.18,groundY(lx,lz)+.94,lz+.1,g,10);}
+ /* wet visitor figure (hidden until mission 5 / cinematic) */
+ try{const v=makeDisguised();v.visible=false;scene.add(v);NWO.visitor=v;
+  v.traverse(o=>{if(o.isMesh&&o.material&&o.material.color){
+   o.material=o.material.clone();if(o.material.color)o.material.color.setHex(0x2e241a);
+   o.material.roughness=.25;}});}catch(e){}
+ /* ---- Kerala outfits ---- */
+ function sariWrap(n,main,border,blouse){
+  if(!n||n.mesh.getObjectByName('sariWrap'))return;
+  const w=new THREE.Group();w.name='sariWrap';n.mesh.add(w);
+  const mat=new THREE.MeshStandardMaterial({color:main,roughness:.85,side:THREE.DoubleSide});
+  const bmat=new THREE.MeshStandardMaterial({color:border,roughness:.6,side:THREE.DoubleSide});
+  const skirt=new THREE.Mesh(new THREE.CylinderGeometry(.23,.4,1.02,16,1,true),mat);
+  skirt.position.y=.56;skirt.castShadow=true;w.add(skirt);
+  const hem=new THREE.Mesh(new THREE.CylinderGeometry(.4,.42,.14,16,1,true),bmat);
+  hem.position.y=.13;w.add(hem);
+  const waist=new THREE.Mesh(new THREE.CylinderGeometry(.24,.25,.12,16,1,true),bmat);
+  waist.position.y=1.04;w.add(waist);
+  const drape=box(.2,.85,.035,mat,.02,1.32,.19,w);drape.rotation.z=.62;
+  const drapeEdge=box(.05,.85,.04,bmat,.1,1.32,.2,w);drapeEdge.rotation.z=.62;
+  const bl=box(.46,.34,.3,new THREE.MeshStandardMaterial({color:blouse,roughness:.85}),0,1.42,0,w);
+ }
+ sariWrap(npcs.find(n=>n.name==='Meenoli'),0xf2e6c8,0xc9973f,0x7a1e2e); /* Kerala settu sari */
+ sariWrap(npcs.find(n=>n.name==='Chutti'),0x1e6b6b,0xd8a94e,0x8a2a4a);
+ sariWrap(npcs.find(n=>n.name==='Mitti'),0x9c3a5a,0xe8c87a,0x2e4a6b);
+ /* Abbas Kai mundu wrap over western trousers */
+ const ab=npcs.find(n=>n.name==='Abbas Kai');
+ if(ab&&!ab.mesh.getObjectByName('sariWrap')){
+  const w=new THREE.Group();w.name='sariWrap';ab.mesh.add(w);
+  const mundu=new THREE.Mesh(new THREE.CylinderGeometry(.26,.34,.72,16,1,true),
+   new THREE.MeshStandardMaterial({color:0xf0e8d2,roughness:.9,side:THREE.DoubleSide}));
+  mundu.position.y=.68;mundu.castShadow=true;w.add(mundu);
+  const stripe=new THREE.Mesh(new THREE.CylinderGeometry(.345,.355,.08,16,1,true),
+   new THREE.MeshStandardMaterial({color:0x2e6b4a,roughness:.8,side:THREE.DoubleSide}));
+  stripe.position.y=.36;w.add(stripe);}
+})();
+function nwoSyncProps(){
+ if(NWO.oilTin)NWO.oilTin.visible=!(G.flags.nwoOil||G.flags.nwoLampLit);
+ if(NWO.flame)NWO.flame.visible=!!G.flags.nwoLampLit;
+ if(NWO.lampLight)NWO.lampLight.intensity=G.flags.nwoLampLit?14:0;
+}
+function nwoResetProps(){nwoSyncProps();if(NWO.visitor)NWO.visitor.visible=false;NWO.visitorT=0;}
+function nwoAdvance(stage,mission){G.flags.nwo=stage;setMission(mission);nwoSyncProps();writeSave(false);}
+function nwoInteract(add){
+ const st=G.flags.nwo;if(!st||st>=6)return;
+ if(st===1)add(NWO.sign.x,NWO.sign.z,4.2,'Examine the bend-10 signboard',()=>{
+  showDialogue('Bend 10',['The signboard is old. Rusted. “10 · വളവ് · BEND”.',
+   'But the churam has only nine bends. Every map says nine. Your phone still has no signal.',
+   'The old KSRTC bus tail-lights are gone. Below, a village in heavy rain. Your grandfather\'s brass key and 1978 ticket feel heavy in your bag.'],
+   ()=>{toast('🚌 The bus vanished','Village beyond bend 10. Reach the tea shop.');nwoAdvance(2,1);});});
+ if(st===3)add(LOC.shelter.x,LOC.shelter.z,4.6,'Unlock tharavadu with brass key',()=>{
+  G.flags.nwoPhoto=true;P.collectT=0;try{AudioSys.pickup();}catch(e){}
+  showDialogue('Tharavadu',['The brass key turns like it was used yesterday. Inside: grandfather\'s photo, and a diary page.',
+   'Photo: a young watchman at bend 9, 1978. Diary: “Hill cracking. Must warn village before 9:47.”',
+   'He knew. He ran. He failed. The loop wants his grandson to finish it.'],
+   ()=>{toast('+1 🖼️ Grandfather photo','Take lamp oil from the tea shop.');nwoAdvance(4,3);});});
+ if(st===4&&!G.flags.nwoOil)add(NWO.oil.x,NWO.oil.z,3.6,'Take lamp oil',()=>{
+  G.flags.nwoOil=true;P.collectT=0;try{AudioSys.pickup();}catch(e){}
+  toast('+1 🪔 Lamp oil','Light the nilavilakku at your shelter.');nwoSyncProps();updateMissionHUD();writeSave(false);});
+ if(st===4&&G.flags.nwoOil&&!G.flags.nwoLampLit)add(NWO.lamp.x,NWO.lamp.z,3.8,'Light the nilavilakku',()=>{
+  G.flags.nwoLampLit=true;P.collectT=0;try{AudioSys.bell();}catch(e){}
+  showDialogue('The Nilavilakku',['The brass lamp catches. The flame stands straight, even in the wind.',
+   'Somewhere above the bends, wet feet stop walking. For now.'],
+   ()=>{toast('🪔 Lamp lit','Rest before the rain-fog. Do not answer voices.');nwoAdvance(5,4);});});
+ if(st===5&&!G.flags.nwoNight)add(LOC.shelter.x,LOC.shelter.z,4.6,'Rest — wait for the rain-fog',nwoFirstNight);
+}
+function nwoFirstNight(){
+ fadeTransition(()=>{
+  G.time=21.2;G.flags.nwoNight=true;NWO.visitorT=30;
+  P.x=LOC.shelter.x;P.z=LOC.shelter.z;P.y=groundY(P.x,P.z);
+  if(!G.flags.nwoLampLit){G.flags.nwoLampLit=true;}
+  nwoSyncProps();updateMissionHUD();
+  chapterCard('9:32 PM','THE RAIN-FOG','വിളക്ക് കത്തി നിക്കണം. വാതിൽ തുറക്കരുത്.');
+  try{AudioSys.knock();setTimeout(()=>AudioSys.knock(),1600);}catch(e){}
+  showDialogue('A Wet Voice',['പുറത്ത് മഴ. നനഞ്ഞ കാൽപ്പാടുകൾ വാതിലിൽ നിന്നു.',
+   '“മോനേ… വാതിൽ തുറക്ക്…”',
+   'വിളക്ക് കത്തുന്നുണ്ട്. അകത്ത് നിക്കൂ. മറുപടി പറയരുത്.'],
+   ()=>{toast('🪔 Lamp burning','അകത്ത് നിക്കൂ. 9:47 വരെ.');});
+ });
+}
+function updateNWO(dt){
+ /* lamp flame flicker */
+ if(NWO.flame&&NWO.flame.visible){const tt=performance.now()*.001;
+  NWO.flame.scale.set(1+Math.sin(tt*11)*.15,1+Math.sin(tt*13)*.2,1);
+  if(NWO.lampLight)NWO.lampLight.intensity=13+Math.sin(tt*9)*2.5;}
+ if(G.state!=='playing')return;
+ if(G.mission===5&&G.flags.nwoNight&&NWO.visitorT>0){const L=loopState();L.oil=Math.max(8,L.oil-dt*1.4);updateLoopHUD();
+  const inside=Math.hypot(P.x-LOC.shelter.x,P.z-LOC.shelter.z)<5.5;
+  if(NWO.visitor){NWO.visitor.visible=true;
+   const a=performance.now()*.0004;
+   const vx=LOC.shelter.x+Math.sin(a)*6.5,vz=LOC.shelter.z+Math.cos(a)*6.5;
+   NWO.visitor.position.set(vx,groundY(vx,vz),vz);
+   NWO.visitor.rotation.y=Math.atan2(P.x-vx,P.z-vz);}
+  if(inside){NWO.visitorT-=dt;
+   if(NWO.visitorT<=0){
+    if(NWO.visitor)NWO.visitor.visible=false;
+    G.flags.nwoNight=false;G.flags.nwoSurvived=true;
+    const L2=loopState();const keepClues=L2.clues.slice(),keepInv=Object.assign({},L2.inv);
+    fadeTransition(()=>{L2.count++;L2.clues=keepClues;L2.inv=keepInv;L2.oil=Math.max(L2.oil,50);
+     G.time=18.0;G.day=L2.count;P.hp=100;P.x=LOC.tea.x+6;P.z=LOC.tea.z+6;P.y=groundY(P.x,P.z);
+     chapterCard('9:47 PM','THE LOOP RESETS','വീണ്ടും 6 മണി. പക്ഷേ നിനക്ക് ഓർമ്മയുണ്ട്.');
+     showDialogue('Same Evening',['ചായക്കട. അതേ മഴ. അതേ 6 മണി.',
+      'ജേണലിലെ തെളിവുകൾ പോയില്ല. നീ ഓർക്കുന്നുണ്ട്.',
+      'ലോലപ്പന്റെ അടുത്ത് പോയി നോക്ക്. ഓൻ അതേ വാക്ക് പറയും.'],
+      ()=>{loopAdvance(6);toast('🔁 Loop '+L2.count,'തെളിവുകൾ സുരക്ഷിതം.');});});
+   }}
+ }
+}
+window.__nwo={NWO:NWO,state:()=>({stage:G.flags.nwo,mission:G.mission,oil:!!G.flags.nwoOil,
+ lamp:!!G.flags.nwoLampLit,ticket:!!G.flags.nwoTicket,visitorT:NWO.visitorT})};
+
+
 function npcPlayAction(n,name){
  if(!n.actions||!n.actions[name]||n.currentAction===name)return;
  const next=n.actions[name],prev=n.actions[n.currentAction];
@@ -3109,7 +3371,7 @@ function updateLivingNPCs(dt,t){
     }
     const np=moveActor(n.x,n.z,mx,mz,.34,false,true,n);
     const moved=Math.hypot(np.x-n.x,np.z-n.z);
-    n.x=np.x;n.z=np.z;n.moving=moved>step*.12;
+    n.x=np.x;n.z=np.z;n.moving=moved>step*.12;n._actualSpeed=step>0?moved/step:0;
     n.phase+=step*speed*3.6;
     if(!n.moving){ /* route point blocked by a prop: skip ahead, never statue-stuck */
      n.stuckT=(n.stuckT||0)+step;
@@ -3123,6 +3385,9 @@ function updateLivingNPCs(dt,t){
   if(distP>82)continue;
   if(n.moving){
    if(n.mixer){npcPlayAction(n,'Walk_Loop');n.mesh.rotation.x=0;
+    const wa=n.actions&&n.actions['Walk_Loop'];
+    if(wa)wa.timeScale=clamp((n._actualSpeed||n.speed||1.2)/1.32,.55,1.35); /* v2.5 guard anti-glide: stride = ground speed */
+    n.mesh.position.y=groundY(n.x,n.z)+Math.abs(Math.sin(n.phase*1.9))*.035;
     if(n.tool&&!n.toolInHand){n.tool.rotation.x=n.toolKind==='hoe'?-1.15:-.2;n.tool.position.y=.78;}}
    else{
     animateHumanoid(n.mesh,n.phase,.58,{headYaw:Math.sin(t*.7+n.phase)*.14});
@@ -3286,11 +3551,11 @@ function addTrafficCar(route,dir,sFrac,cruise,lane,kind,color){
  car.lane=lane;car.speed=cruise*.8;car.x=0;car.z=0;
  trafficCars.push(car);return car;
 }
-addTrafficCar(_mainRoute, 1,.16,7.2,1.55,'car',0x2e7d86);
-addTrafficCar(_mainRoute, 1,.58,5.6,1.5,'auto');
-addTrafficCar(_mainRoute,-1,.38,6.9,1.55,'car',0x7e2a30);
-addTrafficCar(_mainRoute,-1,.82,6.0,1.45,'bus');
-addTrafficCar(_hairpinRoute,1,.30,4.3,1.32,'car',0xc47d2e);
+/* v2.5.1 cartoon traffic removed: addTrafficCar(_mainRoute, 1,.16,7.2,1.55,'car',0x2e7d86); */
+/* v2.5.1 cartoon traffic removed: addTrafficCar(_mainRoute, 1,.58,5.6,1.5,'auto'); */
+/* v2.5.1 cartoon traffic removed: addTrafficCar(_mainRoute,-1,.38,6.9,1.55,'car',0x7e2a30); */
+/* v2.5.1 cartoon traffic removed: addTrafficCar(_mainRoute,-1,.82,6.0,1.45,'bus'); */
+/* v2.5.1 cartoon traffic removed: addTrafficCar(_hairpinRoute,1,.30,4.3,1.32,'car',0xc47d2e); */
 function placeTrafficCar(car){
  const p=routePoint(car.route,car.s,_rpScratch);
  let fx=p.dx*car.dir,fy=p.dy*car.dir,fz=p.dz*car.dir;
@@ -4463,7 +4728,7 @@ const PH=(()=>{
     const mat=p.mat;
     mat.color=new THREE.Color(0xffffff);mat.roughness=.95;mat.metalness=0;mat.envMapIntensity=.3;
     if(opts.alpha){mat.alphaTest=.32;mat.side=THREE.DoubleSide;mat.transparent=false;}
-    const inst=new THREE.InstancedMesh(p.geo,mat,spots.length);
+    const inst=new THREE.InstancedMesh(p.geo,mat,spots.length);inst.userData.modelName='ph-'+name;
     spots.forEach((sp,i)=>{
      e.set(sp.rx||0,sp.r,sp.rz||0);qt.setFromEuler(e);
      v.set(sp.x,groundY(sp.x,sp.z)+(sp.y!==undefined?sp.y:-0.08),sp.z);
@@ -4566,7 +4831,7 @@ const CS=(()=>{
    modelParts(root).forEach(p=>{
     const mat=p.mat;mat.color=new THREE.Color(0xffffff);mat.roughness=.95;mat.metalness=0;mat.envMapIntensity=.3;
     if(opts.alpha){mat.alphaTest=.3;mat.side=THREE.DoubleSide;mat.transparent=false;}
-    const inst=new THREE.InstancedMesh(p.geo,mat,spots.length);
+    const inst=new THREE.InstancedMesh(p.geo,mat,spots.length);inst.userData.modelName='ph-'+name;
     spots.forEach((sp,i)=>{
      e.set(sp.rx||0,sp.r,sp.rz||0);qt.setFromEuler(e);
      v.set(sp.x,groundY(sp.x,sp.z)+(sp.y!==undefined?sp.y:-0.06),sp.z);
@@ -4638,7 +4903,7 @@ const CS=(()=>{
     const t=new THREE.Texture(img);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=MAX_ANISO;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(1,1);t.needsUpdate=true;
     const cardGeo=new THREE.PlaneGeometry(1.15,1.15);
     const cardMat=new THREE.MeshStandardMaterial({map:t,alphaTest:.32,side:THREE.DoubleSide,roughness:.95,envMapIntensity:.25});
-    const per=48,inst=new THREE.InstancedMesh(cardGeo,cardMat,treeSpotsCS.length*per);
+    const per=48,inst=new THREE.InstancedMesh(cardGeo,cardMat,treeSpotsCS.length*per);inst.userData.modelName='ph-tree_small_02';
     const m4=new THREE.Matrix4(),qt=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
     let idx=0;
     treeSpotsCS.forEach(sp=>{
@@ -4886,7 +5151,7 @@ function mxNPCApply(n){
     elsewhere and keep their own visibility */
  n.mesh.children.forEach(c=>{
   if(c===n.mx.root||c===n.oldRoot||c===n.tool||
-     c.name==='nameLabel'||c.name==='guardTorch')return;
+     c.name==='nameLabel'||c.name==='guardTorch'||c.name==='sariWrap')return;
   c.visible=!want;});
  const wantMixer=want?n.mx.mixer:(n.oldMixer||null);
  try{attachGuardTorch(n);}catch(e){}
@@ -4921,7 +5186,7 @@ MX.stats=function(){
 (function loadMixamo(){
  const jobs=[
   ['brian',gltf=>{
-    hero.mx=mxSetup(gltf,1.02);
+    hero.mx=mxSetup(gltf,1.02);try{indianHero(hero.mx.root,hero.mx.bones);}catch(e){}
     /* survivor backpack on the Mixamo spine, same as old hero */
     if(hero.mx.spine){
      const pack=new THREE.Group();pack.position.set(0,0.02,-0.27);hero.mx.spine.add(pack);
@@ -5571,20 +5836,17 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 
 /* ================= missions ================= */
 const MISSIONS=[
- {title:'1 · The Journey',text:()=>'You survived the crash. Follow the forest path below the Churam road.',target:()=>({x:26,z:-84})},
- {title:'2 · The Discovery',text:()=>'Something is glowing in the stone circle. Examine the ancient object.',target:()=>LOC.ritual},
- {title:'3 · The Awakening',text:()=>'IT KNOWS YOUR NAME. Defeat the Shadow — or run to the old shelter site!',target:()=>LOC.shelter},
- {title:'4 · The First Night',text:()=>'Reach the ruined shelter before dark.',target:()=>LOC.shelter},
- {title:'4 · The First Night',text:()=>'Collect wood for shelter walls ('+Math.min(P.inv.wood,5)+'/5). Glowing rings mark supplies.',target:()=>nearestPickupTarget('wood')||LOC.shelter},
- {title:'4 · The First Night',text:()=>'Build the shelter — stand at the frame and press USE.',target:()=>LOC.shelter},
- {title:'4 · The First Night',text:()=>'Rest at your shelter. Survive whatever knocks.',target:()=>LOC.shelter},
- {title:'5 · The Abandoned Village',text:()=>'Ask lolappan at the tea shop about the curse. Follow the road west.',target:()=>LOC.tea},
- {title:'6 · The Old Records',text:()=>'Search the abandoned village for the missing diary.',target:()=>({x:LOC.oldVillage.x+3.2,z:LOC.oldVillage.z+3.6})},
- {title:'7 · The Hidden Cave',text:()=>'Find the carved record inside the hidden cave, east in the deep forest.',target:()=>LOC.cave},
- {title:'8 · The Ritual',text:()=>'Return the cursed object to the ritual altar.',target:()=>LOC.ritual},
- {title:'9 · The Truth',text:()=>'THE GUARDIAN HAS COME. Destroy it!',target:()=>LOC.ritual},
- {title:'10 · The Final Choice',text:()=>'Decide the fate of the curse.',target:()=>LOC.ritual},
- {title:'Free Roam',text:()=>'Explore Wayanad, Kozhikode and Malappuram. Survive the nights.',target:()=>null}
+ {title:'1 · Rain Drive · Bend 10',text:()=>'മഴയാ. സിഗ്നൽ പോയി. പഴയ ബസിന്റെ പുറകേ പോയി. പത്താമത്തെ വളവിന്റെ ബോർഡ് നോക്ക്.',target:()=>({x:53.5,z:-120.5})},
+ {title:'2 · Tea Shop · 6 PM',text:()=>!G.flags.nwoTea?'ചായക്കടയിലേക്ക് പോ. ലോലപ്പനെ കാണൂ. ഫോണിൽ തീയതി തെറ്റാ.':'പപ്പുവിനെ കാണൂ. ഓന് ഇന്നലെ ഓർമ്മയുണ്ട്.',target:()=>!G.flags.nwoTea?LOC.tea:(()=>{const n=npcs.find(v=>v.name==='Pappu');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};})()},
+ {title:'3 · Tharavadu Key',text:()=>'അപ്പൂപ്പന്റെ താക്കോൽ കൊണ്ട് തറവാട് തുറക്ക്. ഫോട്ടോയും ഡയറിയും എടുക്കൂ.',target:()=>LOC.shelter},
+ {title:'4 · Lamp Oil',text:()=>!G.flags.nwoOil?'ചായക്കടയുടെ അടുത്ത് നിന്ന് വിളക്കെണ്ണ എടുക്കൂ.':'മൂടൽ വരുന്നതിന് മുമ്പ് നിലവിളക്ക് കത്തിക്കൂ.',target:()=>!G.flags.nwoOil?({x:-66,z:28}):LOC.shelter},
+ {title:'5 · Wet Footprints',text:()=>{const n=(G.flags.loop&&G.flags.loop.foot)||0;return 'നനഞ്ഞ കാൽപ്പാടുകൾ നോക്ക്. മൂന്നെണ്ണം കണ്ടെത്ത്. ('+n+'/3)';},target:()=>loopFootTarget()},
+ {title:'6 · First Night Voice',text:()=>G.flags.nwoNight?'വിളക്ക് കത്തി നിക്കണം. വാതിൽ തുറക്കരുത്. 9:47 വരെ അകത്ത് നിക്കൂ.':'രാത്രി ആകുന്നതിന് മുമ്പ് തറവാട്ടിൽ വിശ്രമിക്കൂ. വിളക്ക് കത്തിച്ച് വെക്കൂ.',target:()=>LOC.shelter},
+ {title:'7 · 9:47 · Same Evening Again',text:()=>!G.flags.loopTea2?'വീണ്ടും 6 മണി. ചായക്കടയിൽ പോയി നോക്ക്. എല്ലാം അതേ പോലെ.':'പപ്പുവിന്റെ അടുത്ത് പോ. ഡയറി കാണിക്കൂ.',target:()=>!G.flags.loopTea2?LOC.tea:(()=>{const n=npcs.find(v=>v.name==='Pappu');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};})()},
+ {title:'8 · Prove the Loop',text:()=>'പപ്പുവിന് ഫോട്ടോയും ഡയറിയും കാണിക്കൂ. ഓൻ വിശ്വസിക്കും.',target:()=>{const n=npcs.find(v=>v.name==='Pappu');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};}},
+ {title:'9 · Three Clues',text:()=>{const c=(G.flags.loop&&G.flags.loop.clues)||[];return 'മൂന്ന് തെളിവ് എടുക്കൂ: ബസ് ടിക്കറ്റ് ബോർഡ്, സ്കൂൾ പേപ്പർ, കുട്ടികളുടെ ചിത്രം. ('+c.filter(x=>['ticket','paper','drawing'].includes(x)).length+'/3)';},target:()=>loopClueTarget()},
+ {title:'10 · Warning Plan',text:()=>!G.flags.loopOil2?'വിളക്കെണ്ണ വീണ്ടും എടുക്കൂ. വിളക്ക് നിറക്കൂ.':'സ്കൂൾ കുന്നിലേക്ക് പോ. പപ്പുവിനോട് പറയൂ: നാളെ എല്ലാവരെയും മാറ്റണം.',target:()=>!G.flags.loopOil2?({x:-66,z:28}):LOC.academy},
+ {title:'Chapter 1 Complete · The Loop',text:()=>'ഒരേ രാത്രി വീണ്ടും വരും. പക്ഷേ ഇപ്പോ നിനക്ക് ഓർമ്മയുണ്ട്. ജേണൽ നോക്ക്. Chapter 2 അടുത്തത്.',target:()=>null}
 ];
 function nearestPickupTarget(type){
  let best=null,bd=1e9;
@@ -5634,20 +5896,20 @@ function hurtPlayer(dmg,srcName){
 }
 function die(srcName){
  P.dead=true;G.state='dead';
- $('deathText').textContent=(srcName?srcName+' dragged you into the trees.':'The darkness took you.')+
-  ' You survived to Day '+G.day+', mission '+(Math.min(G.mission+1,10))+' of 10.';
+ $('deathText').textContent='9:47 ആയി. വീണ്ടും 6 മണി. തെളിവുകൾ ജേണലിൽ ഉണ്ട്.';
  setTimeout(()=>{if(P.dead&&G.state==='dead')$('deathOverlay').classList.remove('hidden');},900);
 }
 
 /* ================= interactables ================= */
 function nearestInteract(){
  const cands=[];
- function add(x,z,r,label,fn){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn});}
+ function add(x,z,r,label,fn,prio){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn,prio:prio||0});}
  for(const p of pickups){if(p.taken)continue;
   add(p.x,p.z,3.1,'Collect '+ITEMS[p.type].name+(p.amount>1?' ×'+p.amount:''),()=>collectPickup(p));}
- for(const n of npcs){if(isNight()&&n.name!=='Pappu')continue;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n));}
- if(G.mission===1&&!G.flags.hasObject)add(LOC.ritual.x,LOC.ritual.z,4,'Take the cursed object',takeCursedObject);
- if(G.mission===10)add(LOC.ritual.x,LOC.ritual.z,4.2,'Place the object on the altar',placeObject);
+ for(const n of npcs){if(isNight()&&n.name!=='Pappu')continue;const qp=(G.flags.nwo===2&&(n.name==='Pappu'||n.name.indexOf('lolappan')===0))?-1:0;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n),qp);}
+ /* v2.5 old mode removed */
+ 
+ try{nwoInteract((x,z,r,l,f)=>add(x,z,r,l,f,-2));}catch(e){}
  add(LOC.shelter.x,LOC.shelter.z,4.6,shelterInteractLabel(),shelterInteract);
  add(LOC.car.x,LOC.car.z,4,'Examine your vehicle',()=>{
   showDialogue('Your Vehicle',['Dead. No signal, no crank, nothing. The hairpin road behind you is empty.',
@@ -5657,7 +5919,7 @@ function nearestInteract(){
  if(G.mission!==9)add(LOC.cave.x+1,LOC.cave.z+2,4.4,'Examine the carved stone',()=>{
   showDialogue('Carved Stone',['Spirals. A red circle. A figure with horns standing over a village.',
    G.flags.hasObject?'The object in your pack grows warm. It recognises this place.':'You cannot read it — but something about it feels like a warning.']);});
- cands.sort((a,b)=>a.d-b.d);
+ cands.sort((a,b)=>(a.prio-b.prio)||(a.d-b.d));
  return cands[0]||null;
 }
 function collectPickup(p){
@@ -5666,7 +5928,7 @@ function collectPickup(p){
  P.inv[p.type]+=p.amount;G.collected+=p.amount;P.collectT=0;
  AudioSys.pickup();
  toast('+'+p.amount+' '+ITEMS[p.type].icon+' '+ITEMS[p.type].name);
- if(G.mission===4){updateMissionHUD();if(P.inv.wood>=5){setMission(5);toast('Enough wood','Return to the shelter frame and build.');}}
+ if(G.mission===4&&!(G.flags.nwo&&G.flags.nwo<6)){updateMissionHUD();if(P.inv.wood>=5){setMission(5);toast('Enough wood','Return to the shelter frame and build.');}}
 }
 function shelterInteractLabel(){
  if(G.mission===5)return 'Build shelter (5 wood)';
@@ -5750,6 +6012,22 @@ function firstNightEvent(){
 }
 function talkNPC(n){
  n.talkHold=true;
+ if(G.flags.nwo===2&&G.flags.nwoTea&&n.name==='Pappu'&&!G.flags.nwoPappu){
+  try{playNpcVoice(n);}catch(e){}
+  showDialogue('Pappu — Village Guard',['“You again. No — do not look shocked. You came yesterday also. And the day before. Only you and I remember.”',
+   '“This village is stuck in one evening in 1978. The landslide night. At 9:47 the rain-fog comes, and the day starts again. Everyone else forgets.”',
+   '“Your grandfather knew the hill would fall. He ran to warn us — and failed. The loop recognised his blood, so it pulled you back. Use his brass key. Open the tharavadu.”'],
+   ()=>{G.flags.nwoPappu=true;nwoAdvance(3,2);toast('🗝️ Tharavadu key','Open grandfather\'s house. Take his photo.');});
+  return;
+ }
+ if(G.flags.nwo===2&&!G.flags.nwoTea&&n.name.indexOf('lolappan')===0){
+  try{playNpcVoice(n);}catch(e){}
+  showDialogue('lolappan — Tea Shop Owner',['“Sit, mone. Tea. Steel glass, hot. You came behind the old bus, yes?”',
+   '“Your phone? No network here. And check the date — 1978. This evening never finishes. Rain, fog, and at 9:47 the hill falls.”',
+   '“Meenoli, give him banana leaf. Mone, find Pappu. He is the only one who remembers yesterday. And that ticket in your bag — keep it safe.”'],
+   ()=>{G.flags.nwoTea=true;updateMissionHUD();writeSave(false);toast('☕ Tea shop · 6 PM','Find Pappu. He remembers.');});
+  return;
+ }
  try{playNpcVoice(n);}catch(e){}
  const m=G.mission;
  if(n.name.indexOf('lolappan')===0){
@@ -6238,20 +6516,20 @@ renderer.domElement.addEventListener('pointermove',e=>{
 });
 renderer.domElement.addEventListener('pointerup',e=>{
  if(camDrag&&e.pointerId===camDrag.id){
-  if(G.state==='playing'&&camDrag.moved<7&&performance.now()-camDrag.t<280&&e.pointerType==='mouse')doAttack();
+  
   camDrag=null;
  }
 });
 renderer.domElement.addEventListener('wheel',e=>{G.camDist=clamp(G.camDist+e.deltaY*0.01,4.5,13);},{passive:true});
 addEventListener('contextmenu',e=>e.preventDefault());
 function bindBtn(id,fn){const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();AudioSys.init();fn();});}
-bindBtn('btnAtk',doAttack);bindBtn('btnUse',doInteract);
+bindBtn('btnUse',doInteract);
 (function(){const b=$('btnJump');
  b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();AudioSys.init();doJump();});
  const rel=e=>{e.preventDefault();doJumpRelease();};
  b.addEventListener('pointerup',rel);b.addEventListener('pointercancel',rel);
  b.addEventListener('pointerleave',rel);})();
-bindBtn('btnRun',toggleRun);bindBtn('btnCrouch',toggleCrouch);bindBtn('btnTorch',toggleTorch);
+bindBtn('btnRun',toggleRun);bindBtn('btnTorch',toggleTorch);
 $('btnMap').addEventListener('click',()=>{AudioSys.init();openMap();});
 $('btnInv').addEventListener('click',()=>{AudioSys.init();openInventory();});
 $('btnPause').addEventListener('click',()=>{AudioSys.init();writeSave(false);openOverlay('pauseOverlay');});
@@ -6264,7 +6542,7 @@ function toggleTorch(){
 }
 function syncToggles(){
  $('btnRun').classList.toggle('on',P.sprinting);
- $('btnCrouch').classList.toggle('on',P.crouch);
+ 
  $('btnTorch').classList.toggle('on',P.flashlight);
 }
 /* v2.2.5 jump skills: input buffering + coyote time + variable
@@ -6341,8 +6619,8 @@ const SKY_STOPS=[
  {h:7.6,sky:0xa8cdd8,fog:0xaecabd,hemi:0.92,sun:2.2,near:55,far:240},
  {h:12,sky:0x86bcd8,fog:0x9fc4b8,hemi:1.02,sun:2.7,near:60,far:260},
  {h:16.6,sky:0x9fc0cf,fog:0xa9bda6,hemi:0.9,sun:2.1,near:52,far:230},
- {h:18,sky:0xe87f42,fog:0xc08a5e,hemi:0.52,sun:0.85,near:36,far:170},
- {h:19.2,sky:0x101a2c,fog:0x0d1714,hemi:0.2,sun:0,near:18,far:105},
+ {h:18,sky:0x3a3f4a,fog:0x2c3436,hemi:0.34,sun:0.32,near:24,far:125},
+ {h:19.2,sky:0x0a1220,fog:0x0a1412,hemi:0.17,sun:0,near:15,far:92},
  {h:24,sky:0x070d18,fog:0x0a1210,hemi:0.16,sun:0,near:16,far:95}
 ];
 const _c1=new THREE.Color(),_c2=new THREE.Color();
@@ -6416,7 +6694,7 @@ function updateDayNight(){
  if(clockTxt!==updateDayNight._ct){updateDayNight._ct=clockTxt;$('clockTime').textContent=clockTxt;}
  const phase=t<5.6?'Deep Night':t<7?'Dawn':t<11?'Morning':t<15?'Midday':t<17.6?'Afternoon':t<19?'Dusk':'Night';
  const phaseTxt='Day '+G.day+' · '+phase+(G.weather==='rain'?' · 🌧️ Rain':'');
- if(phaseTxt!==updateDayNight._cp){updateDayNight._cp=phaseTxt;$('clockPhase').textContent=phaseTxt;}
+ if(phaseTxt!==updateDayNight._cp){updateDayNight._cp=phaseTxt;}try{updateLoopHUD();}catch(e){}
 }
 
 /* ================= update: player ================= */
@@ -6710,9 +6988,9 @@ function updatePlayer(dt){
  }
  // survival drain
  if(G.state==='playing'){
-  P.hunger=clamp(P.hunger-dt*(100/660),0,100);
+  P.hunger=100;P.thirst=100;P.hp=100;
   P.thirst=clamp(P.thirst-dt*(100/540),0,100);
-  if(P.hunger<=0||P.thirst<=0){P.hp-=dt*1.1;if(P.hp<=0){P.hp=0;die(P.thirst<=0?'Thirst':'Starvation');}}
+  
   if(P.hp<100&&P.hunger>55&&P.thirst>55)P.hp=clamp(P.hp+dt*0.55,0,P.maxHp);
  }
  updateVitals();
@@ -6859,7 +7137,7 @@ function updateWorld(dt){
   for(const c of cullables){
    const dx=c.x-_cx,dz=c.z-_cz;
    const _r=(G.state==='cinematic')?Math.min(c.r,95):c.r;
-   c.obj.visible=(dx*dx+dz*dz)<_r*_r;
+   c.obj.visible=!c.obj.userData.forceHidden&&(dx*dx+dz*dz)<_r*_r;
   }
   // point lights far away still cost every fragment; gate them (with the
   // cull check, not per frame) so only nearby lights are in the shader
@@ -6869,10 +7147,10 @@ function updateWorld(dt){
    diaryMesh.visible=Math.hypot(LOC.oldVillage.x-P.x,LOC.oldVillage.z-P.z)<90;
  }
  // time: full cycle 12 real minutes
- if(G.state==='playing'||G.state==='dialogue')G.time+=dt*(24/720);
+ if(G.state==='playing'||G.state==='dialogue'){G.time+=dt*(3.78/720);if(G.mission<5&&G.time>21.35)G.time=21.35;if(G.mission>=10&&G.time>=21.78)loopReset(false);}
  // autosave every ~12s of play (cheap JSON, never per frame)
  if(G.state==='playing'&&!P.dead){_saveTimer-=dt;if(_saveTimer<=0){_saveTimer=12;writeSave(false);}}
- if(G.time>=24){G.time-=24;G.day++;toast('🌅 Day '+G.day,'You are still alive.');}
+ if(G.time>=24){G.time=18.0;}
  // weather
  G.weatherTimer-=dt;
  if(G.weatherTimer<=0){
@@ -6904,7 +7182,7 @@ function updateWorld(dt){
  }
  // ambient enemy spawns
  G.spawnTimer-=dt;
- if(G.flags.awakened&&G.state==='playing'&&G.spawnTimer<=0){
+ if(false&&G.state==='playing'&&G.spawnTimer<=0){ // v2.5 no old enemies
   G.spawnTimer=isNight()?13:34;
   const cap=isNight()?Math.min(2+G.day,5):1;
   const ambient=enemies.filter(e=>!e.scripted&&!e.dead).length;
@@ -6966,23 +7244,24 @@ function updateWorld(dt){
   if(s.position.y>groundY(LOC.car.x,LOC.car.z)+5.4){s.position.y=groundY(LOC.car.x,LOC.car.z)+1.7;s.position.x=LOC.car.x+1.8;}});
  if(waterfallTex)waterfallTex.offset.y-=dt*0.85;
  fireflies.rotation.y=t*0.014;
+ try{updateNWO(dt);updateLightning(dt);if(MODELS250.zombieMixer&&NWO.visitor&&NWO.visitor.visible)MODELS250.zombieMixer.update(dt);}catch(e){}
  // mission reach checks
  if(G.state==='playing'){
-  if(G.mission===0&&Math.hypot(P.x-26,P.z+84)<8){
+  if(false){
    setMission(1);
    showDialogue('The Stone Circle',['Standing stones. Old candles. And in the centre, on a rock altar — a small black idol with red eyes.',
     'Someone left it here. Someone wanted it found.']);
   }
-  if(G.mission===2&&Math.hypot(P.x-LOC.shelter.x,P.z-LOC.shelter.z)<9){
+  if(false){
    setMission(3);toast('You escaped the Shadow','For now. It will return after dark.');
   }
-  if(G.mission===3&&Math.hypot(P.x-LOC.shelter.x,P.z-LOC.shelter.z)<8){
+  if(false){
    chapterCard('Chapter 4','THE FIRST NIGHT','Build walls before the sun dies.');
    setMission(P.inv.wood>=5?5:4);
    showDialogue('Ruined Shelter',['An abandoned forest shelter. The frame stands; the walls are gone.',
     'Collect 5 wood 🪵 (glowing rings), then build here. Craft a stick and torch from your backpack 🎒 too.']);
   }
-  if(G.mission===6&&G.hideTimer!==undefined&&G.hideTimer>0){
+  if(false){
    const inside=Math.hypot(P.x-LOC.shelter.x,P.z-LOC.shelter.z)<3.6;
    if(inside){G.hideTimer-=dt;
     if(G.hideTimer<=0){
@@ -6999,7 +7278,7 @@ function updateWorld(dt){
   for(const k in LOC){
    if(G.discovered[k])continue;
    const L=LOC[k];
-   if(Math.hypot(P.x-L.x,P.z-L.z)<24){
+   if(['car','tea','shelter','academy'].includes(k)&&Math.hypot(P.x-L.x,P.z-L.z)<24){
     G.discovered[k]=true;
     if(G.state==='playing')toast(L.icon+' '+L.name,'Location discovered · marked on your map 🗺️');
    }
@@ -7009,9 +7288,10 @@ function updateWorld(dt){
  const target=missionTarget();
  if(target&&G.state!=='menu'){
   const d=Math.hypot(target.x-P.x,target.z-P.z);
-  beacon.visible=beaconRing.visible=d>7;
-  beacon.position.set(target.x,groundY(target.x,target.z)+13,target.z);
-  beaconRing.position.set(target.x,groundY(target.x,target.z)+0.5,target.z);
+  beacon.visible=beaconRing.visible=d>5;
+  beacon.material.opacity=0.02+0.10*clamp((d-6)/34,0,1); /* faint near, guide far */
+  beacon.position.set(target.x,groundY(target.x,target.z)+4.5,target.z);
+  beaconRing.position.set(target.x,groundY(target.x,target.z)+0.16,target.z);
   beaconRing.scale.setScalar(1+Math.sin(t*3)*0.16);
   const mdTxt='◆ '+Math.round(d)+' m';
   if(mdTxt!==updateWorld._md){updateWorld._md=mdTxt;$('missionDist').textContent=mdTxt;}
@@ -7035,7 +7315,7 @@ function updateWorld(dt){
 }
 
 /* ================= camera ================= */
-function updateCamera(dt){
+function updateCamera(dt){if(window.__freezeCam)return;
  if(G.state==='cinematic'||G.state==='transition')return;
  if(G.state==='menu'){
   G.menuAngle+=dt*(reducedMotion?0.006:0.022);
@@ -7196,15 +7476,21 @@ function applySave(s){
  if(s.owned)P.owned=Object.assign({fists:true},s.owned);
  P.weapon=(s.weapon&&WEAPONS[s.weapon]&&P.owned[s.weapon])?s.weapon:'fists';
  G.mission=s.mission;G.flags=s.flags||{};G.discovered=s.discovered||{car:true};
- G.time=isFinite(s.time)?s.time:6.05;G.day=isFinite(s.day)?s.day:1;
+ /* v2.5 migration: old save -> loop mode, never crash */
+ if(!G.flags.loop){const oldM=G.mission;G.mission=clamp(oldM,0,10);
+  G.flags.loop={count:Math.max(1,G.day||1),oil:100,clues:[],inv:{key:true,ticket:true,photo:!!G.flags.nwoPhoto,oil:!!G.flags.nwoOil},foot:0};
+  if(G.flags.nwoPhoto)G.flags.loop.clues.push('photo','diary');
+  if(G.flags.nwoLampLit)G.flags.loop.clues.push('lamp');}
+ loopState();G.flags.nwo=G.mission+1;G.time=clamp(isFinite(s.time)?s.time:18,18,21.7);G.day=G.flags.loop.count;
+ try{nwoSyncProps();updateLoopHUD();}catch(e){}
+ /* loop time set in migration above */
  G.weather=s.weather==='rain'?'rain':'clear';G.weatherTimer=70;G.freeRoam=!!s.freeRoam;
  G.kills=s.kills||0;G.collected=s.collected||0;G.hideTimer=undefined;
  if(shelterLevel!==(s.shelterLevel||0)){shelterLevel=s.shelterLevel||0;buildShelterVisual();}
  if(Array.isArray(s.pickupsTaken))pickups.forEach((p,i)=>{
-  p.taken=!!s.pickupsTaken[i];p.mesh.visible=!p.taken;p.respawn=p.taken?150:0;
+  p.taken=true;p.mesh.visible=false;p.respawn=9999;
  });
- cursedObj.visible=!G.flags.hasObject||G.flags.placed;
- diaryMesh.visible=!G.flags.diary;
+ cursedObj.visible=false;diaryMesh.visible=false;clearEnemies();
  setWeaponVisual(P.weapon);syncToggles();updateMissionHUD();updateVitals();
  playerMesh.position.set(P.x,P.y,P.z);playerMesh.rotation.y=P.heading;
  return true;
@@ -7221,11 +7507,11 @@ function refreshResumeButton(){
  if(s){
   cont.classList.remove('hidden');
   const m=MISSIONS[s.mission];
-  $('continueSub').textContent='Day '+(s.day||1)+' · '+(m?m.title:'Continue')+' · tap to resume';
+  $('continueSub').textContent='Loop '+((s.flags&&s.flags.loop&&s.flags.loop.count)||1)+' · '+(m?m.title:'Continue')+' · tap to resume';
   start.querySelector('.lbl').innerHTML='NEW GAME<small>Start again · story intro (erases save)</small>';
  }else{
   cont.classList.add('hidden');
-  start.querySelector('.lbl').innerHTML='START GAME<small>Story intro · Malayalam narration</small>';
+  start.querySelector('.lbl').innerHTML='START GAME<small>Bend 10 · Kozhikode Malayalam story</small>';
  }
  return s;
 }
@@ -7256,10 +7542,10 @@ addEventListener('beforeunload',()=>writeSave(false));
 /* ================= reset / start / menus ================= */
 function resetGame(){
  clearEnemies();restoreCar();playerMesh.visible=true;
- for(const p of pickups){p.taken=false;p.mesh.visible=true;}
+ for(const p of pickups){p.taken=true;p.mesh.visible=false;}
  shelterLevel=0;buildShelterVisual();
- cursedObj.visible=true;curseLight.intensity=14;diaryMesh.visible=true;
- G.time=6.05;G.day=1;G.mission=0;G.flags={};G.discovered={car:true};
+ cursedObj.visible=false;curseLight.intensity=0;diaryMesh.visible=false;clearEnemies();
+ G.time=18.0;G.day=1;G.mission=0;G.flags={nwo:1,loop:{count:1,oil:100,clues:[],inv:{key:true,ticket:true,photo:false,oil:false},foot:0}};G.discovered={car:true,tea:true,shelter:true,academy:true};try{nwoResetProps();}catch(e){}try{updateLoopHUD();}catch(e){}
  G.kills=0;G.collected=0;G.weather='clear';G.weatherTimer=80;G.freeRoam=false;
  G.hideTimer=undefined;G.startClock=performance.now();
  P.x=42;P.z=-112;P.y=groundY(P.x,P.z);P.vy=0;P.heading=2.75;   // facing the hairpin mountain + wreck
@@ -7298,42 +7584,50 @@ const CINE_DRIVE=(()=>{const pts=CHURAM_PTS.slice().reverse().slice(0,-2)
  return path;})();
 /* v2.3.0-preview: "The Counting" in-engine story cinematic (Ameen
    rejected the AI-video opening; story film is rendered by the game
-   itself). 9 scenes, ~77s, Manikandan narration + scary bed under it. */
+   itself). v2.5.5: 11 scenes, 79s, 77.65s Manikandan narration (approved 22s exact first) + scary bed under it. */
 const CINE_SHOTS=[
- {dur:11,mode:'drive',carFrom:0.52,carTo:0.88,t0:23.15,t1:23.4,sound:'drive',voice:'n1-drive.mp3',bed:'night',
-  mal:'ആ രാത്രി, ചുരത്തിലെ വളവിൽ, അവന്റെ വണ്ടി നിന്നു. പക്ഷേ അവനെ നിർത്തിയത് വണ്ടിയല്ല... ആരോ അവനെ എണ്ണിത്തുടങ്ങിയിരുന്നു.',
-  en:'That night, on the Churam bend, his vehicle stopped. But it was not the vehicle that stopped him... someone had begun counting him.',
-  camOffA:[-21,15,25],camOffB:[16,9,21]},
- {dur:9,mode:'tea',t0:7.1,t1:7.35,sound:'tea',voice:'n2-tea.mp3',bed:'day',lookNPC:'lolappan',
-  mal:'ഈ ഗ്രാമത്തിൽ എല്ലാവരും എണ്ണുന്നു. ചായക്കടയിലെ ആദ്യത്തെ ഗ്ലാസ്... അത് ആർക്കും വേണ്ടിയല്ല.',
-  en:'In this village, everyone counts. The first glass at the tea shop... is for no one.',
-  camA:[-63.6,1.85,28.6],camB:[-64.5,1.65,27.4],lookA:[-68.0,1.15,25.0],lookB:[-68.0,1.1,25.0]},
- {dur:9,mode:'school',t0:8.0,t1:8.25,sound:'school',voice:'n3-school.mp3',bed:'day',
-  mal:'കുട്ടികൾ റോഡ് കടക്കുമ്പോൾ അധ്യാപകൻ എണ്ണും. പന്ത്രണ്ട്... പക്ഷേ ചില ദിവസങ്ങളിൽ, പതിമൂന്ന്.',
-  en:'When the children cross, the teacher counts. Twelve... but some days, thirteen.',
-  camA:[-16,3.6,54],camB:[-19,2.8,50],lookA:[-30,1.2,37],lookB:[-30,1.2,37]},
- {dur:8,mode:'football',t0:16.4,t1:16.65,sound:'football',voice:'n4-football.mp3',bed:'day',
-  mal:'ഫുട്ബോൾ കളിയിൽ ഗോളുകൾ എണ്ണും. എണ്ണം തെറ്റിയാൽ, പന്ത് തനിയെ നിൽക്കും.',
-  en:'At football they count the goals. If the count goes wrong, the ball stops by itself.',
-  camA:[16,4.6,78],camB:[12,3.6,74],lookA:[2,1,62],lookB:[2,1,62]},
- {dur:9,mode:'pappu',t0:23.6,t1:23.85,sound:'pappu',voice:'n5-pappu.mp3',bed:'night',lookNPC:'Pappu',
-  mal:'രാത്രി പപ്പു ചുവടുകൾ എണ്ണി നടക്കും. എണ്ണം തെറ്റാതിരിക്കാൻ... അവൾ കേൾക്കാതിരിക്കാൻ.',
-  en:'At night Pappu counts his steps. So the count never breaks... so she never hears.',
-  camA:[-37.8,1.9,28.6],camB:[-38.6,1.7,27.4],lookA:[-40.9,1.25,24.5],lookB:[-40.9,1.25,24.5]},
- {dur:8,mode:'village',t0:10.2,t1:10.45,sound:'village',voice:'n6-village.mp3',bed:'day',lookNPC:'Meenoli',
-  mal:'പകൽ ഗ്രാമം സാധാരണമാണ്. പക്ഷേ എല്ലാ ചിരിക്കും പിന്നിൽ, ഒരു എണ്ണം ഒളിഞ്ഞിരിക്കുന്നു.',
-  en:'By day the village looks normal. But behind every smile, a count is hiding.',
-  camA:[-61.8,1.9,37.6],camB:[-62.6,1.7,36.4],lookA:[-65,1.25,34],lookB:[-65,1.25,34]},
- {dur:8,mode:'crash',t0:23.45,t1:23.6,sound:'crash',voice:'n7-crash.mp3',bed:'duck',shake:0.7,
-  mal:'ആ രാത്രി വണ്ടി നിന്നത് അപകടം കൊണ്ടല്ല. എണ്ണം അവനെ തിരഞ്ഞെടുത്തിരുന്നു.',
-  en:'That night the vehicle did not stop by accident. The count had chosen him.',
-  camA:[66,3.2,-116],camB:[60.5,1.7,-122.5],lookA:[56,1,-126],lookB:[56,1,-126]},
- {dur:9,mode:'ghost',t0:23.7,t1:23.95,sound:'ghost',bed:'silence',
-  mal:'അവൾ എണ്ണുന്നു...',en:'She is counting...',
-  whisperMal:'ഞാൻ നിന്നെ കണ്ടു... നീ... അടുത്തതാണ്...',whisperEn:'“I saw you... you are next...”',whisperLatin:'Njan ninne kandu... nee aduthathaanu...',
-  camA:[60.5,1.9,-122.5],camB:[58.8,1.6,-124],lookA:[47,1.6,-117],lookB:[44,1.7,-114]},
- {dur:6,mode:'title',t0:23.95,t1:24.1,sound:'title',voice:'n9-title.mp3',bed:'night',
-  mal:'ചുരം. ഇരുളിന്റെ ശാപം.',en:'CHURAM. The Curse of Darkness.',
+ {dur:8,mode:'drive',carFrom:0.52,carTo:0.74,t0:23.15,t1:23.32,sound:'drive',bed:'night',silentNarration:false,
+  mal:'ഇത് ചുരം റോഡാ. രാത്രിയാ. നല്ല മഴേം ഉണ്ട്. ഓൻ അപ്പൂപ്പന്റെ പഴയ വീട്ടിലേക്കാ പോന്നത്.',
+  en:'Rain on the churam road. He was driving to his grandfather\'s old house.'},
+ {dur:7,mode:'bend10',t0:23.32,t1:23.48,sound:'crash',bed:'duck',silentNarration:false,
+  mal:'ഈ റോഡിൽ ഒമ്പത് വളവേ ഉള്ളൂ. പക്ഷേ ഇന്ന് പത്താമത്തെ വളവ് കണ്ടു. ആ വളവ് കഴിഞ്ഞാ, സമയം പുറകോട്ട് പോകും.',
+  en:'Nine bends only. But tonight, bend ten. Past it, time goes backwards.',
+  camA:[61,2.4,-116.5],camB:[58.5,1.9,-118],lookA:[53.5,1.6,-120.5],lookB:[53.5,1.6,-120.5]},
+ {dur:7.5,mode:'tea',t0:18.05,t1:18.3,sound:'tea',bed:'day',lookNPC:'lolappan',silentNarration:false,
+  mal:'ഈ ഗ്രാമത്തിൽ എല്ലാ ദിവസോം ഒരേ രാത്രി തന്നെയാ വീണ്ടും വരുന്നത്. വിളക്ക് കത്തി നിക്കണം.',
+  en:'The same night returns in this village. The lamp must stay lit.',
+  camA:[-65.2,1.65,28.2],camB:[-65.8,1.5,27.6],lookA:[-68.0,1.15,25.0],lookB:[-68.0,1.1,25.0]},
+ {dur:6.5,mode:'key',t0:18.3,t1:18.55,sound:'lamp',bed:'night',silentNarration:false,
+  mal:'ഓന്റെ ബാഗിൽ അപ്പൂപ്പന്റെ പിച്ചള താക്കോൽ ഉണ്ടായിരുന്നു. കൂടെ ഒരു പഴയ ബസ് ടിക്കറ്റും. 1978-ലെ ടിക്കറ്റ്.',
+  en:'In his bag: grandfather\'s brass key, and a 1978 bus ticket. The tharavadu waited.',
+  camA:[-6,2.6,-40],camB:[-9,2.0,-43],lookA:[-16,1.6,-52],lookB:[-16,1.4,-52]},
+ {dur:8.5,mode:'bus',t0:23.48,t1:23.66,sound:'drive',bed:'night',silentNarration:false,
+  mal:'ഒമ്പതാമത്തെ വളവിൽ സിഗ്നൽ പോയി. മുന്നിൽ ഒരു പഴയ ബസ്. ആ ബസ് ഈ കാലത്തുള്ളതല്ല.',
+  en:'At bend nine the signal died. An old bus ahead — not from this time. He followed it to bend ten.',
+  camA:[63,2.8,-115],camB:[59,2.0,-117.5],lookA:[50,1.5,-123],lookB:[50,1.5,-123]},
+ {dur:8.5,mode:'tea',t0:18.05,t1:18.3,sound:'tea',bed:'day',lookNPC:'lolappan',silentNarration:false,
+  mal:'വളവ് കഴിഞ്ഞപ്പോ ബസ് കാണാനില്ല. താഴെ ഒരു ഗ്രാമം. വൈകുന്നേരം ആറ് മണി. ലൊലാപ്പൻ ചായ ഒഴിക്കുന്നു.',
+  en:'The bus vanished. A village below, 6 PM. lolappan pours the first glass — for nobody.',
+  camA:[-64.9,1.6,28.6],camB:[-65.9,1.45,27.3],lookA:[-68.0,1.1,25.0],lookB:[-68.0,1.05,25.0]},
+ {dur:6.5,mode:'pappu',t0:18.4,t1:18.7,sound:'lamp',bed:'night',lookNPC:'Pappu',silentNarration:false,
+  mal:'പപ്പു മാത്രം പറഞ്ഞു... നീ വീണ്ടും വന്നല്ലോ. എല്ലാരും ഇന്നലെ മറക്കും. പപ്പുവിന് കുറച്ച് ഓർമ്മയുണ്ട്.',
+  en:'Only Pappu said it: you came again. Everyone forgets yesterday. Pappu remembers a little.',
+  camA:[-38.4,1.75,27.2],camB:[-39.0,1.6,26.6],lookA:[-40.9,1.25,24.5],lookB:[-40.9,1.25,24.5]},
+ {dur:4,mode:'lamp',t0:18.7,t1:19.1,sound:'lamp',bed:'night',silentNarration:false,
+  mal:'രാത്രി ആകുന്നതിന് മുന്നേ വിളക്ക് കത്തിക്കണം. എണ്ണ തീരാൻ പാടില്ല.',
+  en:'Before night, light the nilavilakku. The oil must not finish.',
+  camA:[-5,2.4,-41],camB:[-7,2.0,-43],lookA:[-15,1.2,-51],lookB:[-15,1.2,-51]},
+ {dur:5,mode:'foot',t0:21.2,t1:21.5,sound:'knock',bed:'silence',silentNarration:false,
+  mal:'ജനലിന്റെ അടുത്ത് നനഞ്ഞ കാലടികൾ. ആ കാലടികൾ വീട്ടിലേക്കല്ല... വീട്ടിൽ നിന്ന് പുറത്തേക്കാ.',
+  en:'Wet footprints by the window — not coming in. Going out.',
+  camA:[-5.5,2.2,-42],camB:[-7.5,1.8,-44],lookA:[-14.5,0.8,-50],lookB:[-14.5,0.8,-50]},
+ {dur:10,mode:'visitor',t0:21.5,t1:21.9,sound:'knock',bed:'silence',silentNarration:false,
+  mal:'അപ്പോഴാ പുറത്ത് നിന്ന് ഒരു വിളി കേട്ടത്. സ്വന്തം ആളുടെ ശബ്ദത്തിൽ. വാതിൽ തുറക്കരുത്.',
+  en:'Then a call from outside, in a loved one\'s voice. Do not open the door.',
+  whisperMal:'മോനേ… വാതിൽ തുറക്ക്… ഞാനാ…',whisperEn:'“Mone... open the door... it is me...”',whisperLatin:'Mone... vaathil thurakku... njaanaa...',
+  camA:[-5,2.3,-41.5],camB:[-7,1.9,-43.5],lookA:[-14,1.2,-50],lookB:[-16,1.4,-52]},
+ {dur:7.5,mode:'title',t0:23.95,t1:24.1,sound:'title',bed:'night',silentNarration:false,
+  mal:'ഒമ്പത് നാൽപ്പത്തേഴിന് മുന്നേ എല്ലാരെയും രക്ഷിക്കണം. ചുരം. പത്താമത്തെ വളവ്.',en:'Warn everyone before 9:47. CHURAM. BEND 10.',
   camA:[58.8,1.8,-124],camB:[66,7,-112],lookA:[56,1.2,-126],lookB:[52,1,-122]}
 ];
 const CINE_TOTAL=CINE_SHOTS.reduce((a,sh)=>a+sh.dur,0);
@@ -7421,7 +7715,7 @@ const CineBed={els:{},timers:[],fadeTimer:null,
    const pr=music.play();if(pr)pr.catch(()=>{});}
   if(shot.mode==='ghost'){this.fadeMusic(0.35,1.6);
    this.timers.push(setTimeout(()=>this.fadeMusic(0.8,2.5),6200));}
-  else if(shot.mode==='title'){this.fadeMusic(1.0,2.0);}
+  else if(shot.mode==='title'){this.fadeMusic(0.6,2.0);} /* narration tail still speaking */
   else if(shot.mode==='crash'){this.fadeMusic(0.4,1.2);}
   else{this.fadeMusic(1.0,0.8);
    this.timers.push(setTimeout(()=>this.fadeMusic(0.55,0.6),400));}
@@ -7438,7 +7732,7 @@ const CineBed={els:{},timers:[],fadeTimer:null,
 /* title card overlay for final cinematic scene */
 const cineTitle=document.createElement('div');
 cineTitle.style.cssText='position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;transition:opacity 1.4s;background:radial-gradient(ellipse at center,transparent 30%,rgba(0,0,0,.72) 100%)';
-cineTitle.innerHTML='<div style="font-size:min(10cqw,84px);font-weight:900;letter-spacing:.18em;color:#f3e9d2;text-shadow:0 4px 34px #000">CHURAM</div><div style="font-size:min(3.2cqw,22px);letter-spacing:.5em;color:#d8a94e;font-weight:800;margin-top:6px">THE CURSE OF DARKNESS</div><div style="font-size:min(3.8cqw,26px);color:#cfd8cf;margin-top:14px">ചുരം: ഇരുളിന്റെ ശാപം</div><div style="font-size:13px;letter-spacing:.34em;color:#9fb3a4;margin-top:26px">AMEEN WAKIF</div>';
+cineTitle.innerHTML='<div style="font-size:min(10cqw,84px);font-weight:900;letter-spacing:.18em;color:#f3e9d2;text-shadow:0 4px 34px #000">CHURAM</div><div style="font-size:min(3.2cqw,22px);letter-spacing:.5em;color:#d8a94e;font-weight:800;margin-top:6px" >BEND 10</div><div style="font-size:min(3.8cqw,26px);color:#cfd8cf;margin-top:14px">ചുരം: പത്താമത്തെ വളവ്</div><div style="font-size:13px;letter-spacing:.34em;color:#9fb3a4;margin-top:26px">AMEEN WAKIF</div>';
 document.getElementById('cine').appendChild(cineTitle);
 /* first tea glass + steam, placed for nobody (tea scene prop) */
 const cineTeaProp=new THREE.Group();
@@ -7500,6 +7794,8 @@ function cineSound(kind){
   AudioSys.heartbeatPair(3.5,0.38);AudioSys.whisperNoise(2.6,4.6);
   AudioSys.tone(65,3.4,'sine',0.2,50,1);}
  else if(kind==='tea'){AudioSys.engineStop(0.8);}
+ else if(kind==='lamp'){AudioSys.engineStop(0.5);}
+ else if(kind==='knock'){AudioSys.engineStop(0.5);setTimeout(()=>AudioSys.knock(),1200);setTimeout(()=>AudioSys.knock(),2600);}
  else if(kind==='school'||kind==='football'){}
  else if(kind==='pappu'){}
  else if(kind==='village'){}
@@ -7909,6 +8205,15 @@ function scheduleRecordedWhisper(cfg,sceneNum,onError){
    A recorded clip replaces its TTS line; anything not recorded yet
    keeps the existing TTS behaviour. */
 function speakCineLines(shot,idx){
+ const note0=$('cineVoiceNote');
+ if(note0){note0.textContent='🎙️ Kozhikode Malayalam — Manikandan';note0.classList.remove('hidden');}
+ if(idx===0&&window.CHURAM_BEND10_VOICE&&G.narrationOn&&AudioSys.enabled){
+  stopRecordedVoice();
+  playRecordedVoice(window.CHURAM_BEND10_VOICE,1,'narration',null,null,{volumeScale:1});
+  try{CineBed.fadeMusic(0.32,0.8);}catch(e){}
+  return;
+ }
+ if(idx>0){return;} // v2.5.5: one 77.65s narration file from scene 1 (approved 22s exact at start); music stays ducked, no TTS
  /* a new scene never inherits the previous scene's recorded clip */
  stopRecordedVoice();
  const sceneNum=(typeof idx==='number'?idx:cine.shot)+1;
@@ -8054,9 +8359,9 @@ function updateTransition(dt){
  if(trans.setup&&!trans.cardShown&&T>=tCard){
   trans.cardShown=true;
   $('chapterKicker').textContent='Chapter 1';
-  $('chapterTitle').textContent='THE VILLAGE THAT SMILES WRONG';
-  $('chapterSub').textContent='Wayanad · Churam road · Dawn';
-  const mal=$('chapterMal');if(mal)mal.textContent='ചിരി തെറ്റായ ഗ്രാമം';
+  $('chapterTitle').textContent='BEND 10';
+  $('chapterSub').textContent='1978 · 6:00 PM · The loop begins';
+  const mal=$('chapterMal');if(mal)mal.textContent='പത്താമത്തെ വളവ്';
   clearTimeout(chapterTimer);
   $('chapterCard').classList.add('show');
  }
@@ -8099,14 +8404,14 @@ function updateTransition(dt){
   $('fadeBlack').style.opacity=0;
   playerMesh.rotation.y=P.heading;
   G.state='playing';
-  showDialogue('You',['You wake beside the wreck on the Churam hairpins. Head bleeding. No signal. No other vehicles. Just mist, forest, and birdsong.',
-   'There must be a village below. Follow the gold marker down the forest path — and gather supplies on the way.']);
+  showDialogue('You',['Evening again. Same light. Same mist. Your car is dead on the churam. No signal.',
+   'Bends are numbered 1 to 9. Follow the gold marker — find the signboard that should not exist.']);
  }
  window.__churamTransition=log;
 }
 function advanceCinematic(){
  if(cine.done)return;
- stopNarration();
+ /* v2.5.5 tap skips the picture, narration keeps telling the story; SKIP button stops all */
  let acc=0;
  for(let i=0;i<CINE_SHOTS.length;i++){acc+=CINE_SHOTS[i].dur;if(cine.t<acc-0.01){cine.t=acc+0.001;break;}}
  if(cine.t>=CINE_TOTAL)finishCinematic(true);
@@ -8278,6 +8583,9 @@ function updateCinematic(dt){
   if(p>0.55)placeCineFigure(1,36,-93.5,P.x,P.z);
  }else if(shot.mode==='school'&&p>0.45){
   {const Z=_zebraC||{x:-42,z:42,ex:1,ez:0,tx:0,tz:1};placeCineFigure(0,Z.x+Z.ex*6.8+Z.tx*1.6,Z.z+Z.ez*6.8+Z.tz*1.6,Z.x,Z.z);}
+ }else if((shot.mode==='visitor'||shot.mode==='foot')&&p>0.15){
+  placeCineFigure(0,-13.2,-49.2,-16,-52);cineFigures[0].traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&!o.userData.eye){o.material=o.material.clone();o.material.color.setHex(0x2e241a);o.material.roughness=.25;}});
+  cineFigures[0].scale.set(1.05,1.25,1.05);
  }else if(shot.mode==='ghost'&&p>0.18){
   placeCineFigure(0,44,-114,carGroup.position.x,carGroup.position.z);
   cineFigures[0].scale.set(1.15,1.5,1.15);
@@ -8475,7 +8783,7 @@ $('btnContinue').addEventListener('click',()=>{
   $('menu').classList.add('hidden');
   $('hud').classList.remove('hidden');
   G.state='playing';
-  chapterCard('CHURAM','WELCOME BACK','Day '+G.day+' · '+(MISSIONS[G.mission]?MISSIONS[G.mission].title:''));
+  chapterCard('CHURAM · BEND 10','WELCOME BACK','Loop '+loopState().count+' · '+(MISSIONS[G.mission]?MISSIONS[G.mission].title:''));
   toast('▶️ Resumed','You are back where you left the Churam.');
  }else{
   toast('No saved game found','Tap START GAME to begin.');
@@ -8500,7 +8808,7 @@ $('btnRetry').addEventListener('click',()=>{
 });
 $('btnFreeRoam').addEventListener('click',()=>{
  $('endingOverlay').classList.add('hidden');
- G.freeRoam=true;G.time=7.2;setMission(13);G.state='playing';
+ G.freeRoam=true;G.time=18.0;setMission(10);G.state='playing';
  toast('Free Roam','Three regions. One forest. Survive.');
 });
 /* settings */
@@ -8615,6 +8923,725 @@ function onResize(){
 addEventListener('resize',onResize);
 addEventListener('orientationchange',()=>setTimeout(onResize,120));
 if(window.visualViewport)visualViewport.addEventListener('resize',onResize);
+
+
+/* ===== v2.5.0-preview ENTIRE GAME-MODE REWORK: LOOP survival mystery.
+   Old missions/idol/Guardian/crafting/survival removed from player
+   experience. Journal clues persist across 9:47 loop reset. ===== */
+const LOOP_CLUES={
+ ticket:{icon:'🎫',name:'1978 KSRTC ticket',line:'ടിക്കറ്റിൽ അപ്പൂപ്പന്റെ പേര്. അവസാന ബസ് 9:47.'},
+ photo:{icon:'🖼️',name:'Grandfather photo',line:'ഫോട്ടോയിൽ അപ്പൂപ്പൻ. 1978. ഒമ്പതാം വളവ്.'},
+ diary:{icon:'📓',name:'Diary page',line:'ഡയറിയിൽ എഴുതി: കുന്ന് പൊട്ടും. 9:47-ന് മുമ്പ് പറയണം.'},
+ foot:{icon:'👣',name:'Wet footprints',line:'നനഞ്ഞ കാൽപ്പാടുകൾ മുകളിലേക്ക്. പിന്നെ ഒന്നുമില്ല.'},
+ paper:{icon:'📰',name:'Old newspaper',line:'പേപ്പറിൽ ഉരുൾപൊട്ടൽ. അതേ രാത്രി. അതേ സമയം.'},
+ drawing:{icon:'🎨',name:'Kids drawing',line:'കുട്ടികൾ വരച്ചത്: മണ്ണ് പറ്റിയ ആളുകൾ.'},
+ lamp:{icon:'🪔',name:'Nilavilakku rule',line:'വിളക്ക് കെട്ടാ, ഓല് വീട്ടിനുള്ളിൽ കേറും.'}
+};
+function loopState(){
+ if(!G.flags.loop||typeof G.flags.loop!=='object')
+  G.flags.loop={count:1,oil:100,clues:[],inv:{key:true,ticket:true,photo:false,oil:false},foot:0};
+ const L=G.flags.loop;
+ if(!Array.isArray(L.clues))L.clues=[];
+ if(!L.inv)L.inv={key:true,ticket:true,photo:false,oil:false};
+ if(!isFinite(L.count))L.count=1;
+ if(!isFinite(L.oil))L.oil=100;
+ if(!isFinite(L.foot))L.foot=0;
+ return L;
+}
+function loopClue(id){
+ const L=loopState();
+ if(!L.clues.includes(id)){L.clues.push(id);
+  const c=LOOP_CLUES[id];if(c)toast(c.icon+' Clue · '+c.name,c.line);}
+ updateLoopHUD();writeSave(false);
+}
+function loopFootTarget(){
+ const pts=[[-11.5,-47.5],[-13.7,-49.5],[-16,-52]];
+ const L=loopState();const p=pts[Math.min(L.foot,2)];return {x:p[0],z:p[1]};
+}
+function loopClueTarget(){
+ const L=loopState();
+ if(!L.clues.includes('ticket'))return {x:NWO.ticket.x,z:NWO.ticket.z};
+ if(!L.clues.includes('paper'))return LOC.academy;
+ if(!L.clues.includes('drawing'))return LOC.football;
+ return LOC.academy;
+}
+function loopAdvance(mission){
+ G.flags.nwo=mission+1;setMission(mission);updateLoopHUD();nwoSyncProps();writeSave(false);
+}
+function loopReset(manual){
+ const L=loopState();const clues=L.clues.slice();const inv=Object.assign({},L.inv);
+ fadeTransition(()=>{
+  L.count++;L.clues=clues;L.inv=inv;L.oil=Math.max(L.oil,45);
+  G.time=18.0;G.day=L.count;G.weather='rain';
+  P.x=LOC.tea.x+6;P.z=LOC.tea.z+6;P.y=groundY(P.x,P.z);P.hp=100;
+  if(NWO.visitor)NWO.visitor.visible=false;NWO.visitorT=0;G.flags.nwoNight=false;
+  clearEnemies();updateLoopHUD();updateMissionHUD();writeSave(false);
+  chapterCard('LOOP '+L.count,'9:47 · SAME EVENING AGAIN','വീണ്ടും 6 മണി. പക്ഷേ നിനക്ക് ഓർമ്മയുണ്ട്.');
+ });
+}
+function updateLoopHUD(){
+ const L=loopState();
+ const el=$('loopHud');if(!el)return;
+ const t=G.time,hh=Math.floor(t),mm=Math.floor((t-hh)*60);
+ const ap=hh>=12?'PM':'AM';let h12=hh%12;if(h12===0)h12=12;
+ el.innerHTML='<div class="loopClock">'+h12+':'+(mm<10?'0':'')+mm+' '+ap+
+  ' <span>· 9:47 വരെ</span></div>'+
+  '<div class="loopRow">🔁 Loop '+L.count+' · Chapter 1</div>'+
+  '<div class="loopRow">🪔 Lamp oil <span class="oilBar"><i style="width:'+clamp(L.oil,0,100)+'%"></i></span> '+Math.round(L.oil)+'%</div>'+
+  '<div class="loopRow">📓 Clues '+L.clues.length+' · 🎒 '+
+  [L.inv.key?'🗝️':'',L.inv.ticket?'🎫':'',L.inv.photo?'🖼️':'',L.inv.oil?'🪔':''].filter(Boolean).join(' ')+'</div>';
+ const cp=$('clockPhase');if(cp)cp.textContent='Loop '+L.count+' · 1978 · Rain';
+}
+function renderJournal(){
+ const L=loopState();const grid=$('invGrid');if(!grid)return;
+ grid.innerHTML='';
+ const items=[['🗝️','Brass key',L.inv.key],['🎫','1978 ticket',L.inv.ticket],
+  ['🖼️','Grandfather photo',L.inv.photo],['🪔','Lamp oil',L.inv.oil]];
+ for(const it of items){
+  const d=document.createElement('div');d.className='invItem';
+  d.innerHTML='<div class="ic">'+it[0]+'</div><div class="nm">'+it[1]+'</div><div class="ct">'+(it[2]?'✓':'—')+'</div>';
+  grid.appendChild(d);
+ }
+ const cl=$('craftList');cl.innerHTML='<h3 style="margin:6px 2px">📓 Clue Journal · Loop '+L.count+'</h3>';
+ if(!L.clues.length)cl.innerHTML+='<div class="craftRow"><div class="info"><b>No clues yet</b><div>കണ്ടത് എടുക്കൂ. ഇവിടെ വരും.</div></div></div>';
+ for(const id of L.clues){const c=LOOP_CLUES[id];if(!c)continue;
+  const r=document.createElement('div');r.className='craftRow';
+  r.innerHTML='<div class="ic">'+c.icon+'</div><div class="info"><b>'+c.name+'</b><div>'+c.line+'</div></div>';
+  cl.appendChild(r);
+ }
+ const bl=$('buildList');bl.innerHTML='<div class="craftRow"><div class="ic">🪔</div><div class="info"><b>Lamp oil '+Math.round(L.oil)+'%</b><div>വിളക്ക് കെട്ടാ, ഓല് വീട്ടിനുള്ളിൽ കേറും.</div></div></div>';
+ $('invSub').textContent='Loop '+L.count+' · Clues stay after 9:47 reset · Key, ticket, photo, oil';
+}
+function drawLoopMap(){
+ const c=$('mapCanvas'),g=c.getContext('2d'),S=c.width;
+ const mx=x=>(x+HALF)/WORLD*S,mz=z=>(z+HALF)/WORLD*S;
+ g.fillStyle='#14231a';g.fillRect(0,0,S,S);
+ g.strokeStyle='#3d8fb5';g.lineWidth=5;g.beginPath();
+ [[118,-104],[104,-70],[96,-30],[88,14],[92,58],[104,104]].forEach((p,i)=>i?g.lineTo(mx(p[0]),mz(p[1])):g.moveTo(mx(p[0]),mz(p[1])));g.stroke();
+ g.strokeStyle='#e8e2d2';g.lineWidth=5;g.beginPath();
+ roadSamples.forEach((p,i)=>i?g.lineTo(mx(p.x),mz(p.z)):g.moveTo(mx(p.x),mz(p.z)));g.stroke();
+ g.strokeStyle='#f2ead8';g.lineWidth=5;g.beginPath();
+ CHURAM_PTS.forEach((p,i)=>i?g.lineTo(mx(p[0]),mz(p[1])):g.moveTo(mx(p[0]),mz(p[1])));g.stroke();
+ const marks=[
+  {x:NWO.sign.x,z:NWO.sign.z,icon:'10',name:'Bend 10'},
+  {x:LOC.tea.x,z:LOC.tea.z,icon:'☕',name:'Tea Shop'},
+  {x:LOC.shelter.x,z:LOC.shelter.z,icon:'🏠',name:'Tharavadu'},
+  {x:LOC.academy.x,z:LOC.academy.z,icon:'🏫',name:'School Hill'}];
+ g.textAlign='center';
+ for(const m of marks){
+  g.fillStyle='#f2ead8';g.beginPath();g.arc(mx(m.x),mz(m.z),7,0,7);g.fill();
+  g.font='bold 20px sans-serif';g.fillText(m.icon,mx(m.x),mz(m.z)-12);
+  g.font='bold 15px Manrope,sans-serif';g.fillText(m.name,mx(m.x),mz(m.z)+26);
+ }
+ const target=missionTarget();
+ if(target){g.strokeStyle='#d8a94e';g.lineWidth=3.4;g.beginPath();
+  g.arc(mx(target.x),mz(target.z),16,0,7);g.stroke();
+  g.fillStyle='#d8a94e';g.font='bold 24px sans-serif';g.fillText('◆',mx(target.x),mz(target.z)+8);}
+ g.save();g.translate(mx(P.x),mz(P.z));
+ g.rotate(Math.atan2(Math.sin(P.heading),-Math.cos(P.heading))+Math.PI);
+ g.fillStyle='#fff';g.strokeStyle='#7e1d17';g.lineWidth=2;
+ g.beginPath();g.moveTo(0,-14);g.lineTo(9,10);g.lineTo(0,5);g.lineTo(-9,10);g.closePath();g.fill();g.stroke();g.restore();
+ g.textAlign='left';g.fillStyle='#f2ead8';g.font='bold 19px Manrope,sans-serif';g.fillText('N ↑',S-58,34);
+ const L=loopState();
+ $('mapLegend').innerHTML='<span>◆ mission</span><span>10 Bend 10</span><span>☕ Tea Shop</span><span>🏠 Tharavadu</span><span>🏫 School Hill</span><span>Loop '+L.count+'</span>';
+}
+/* wet road extras: puddles, reflection streaks, moss rocks, bend boards 1-9 */
+(function wetRoadExtras(){
+ try{
+  const spots=[];
+  for(let i=6;i<roadSamples.length-6;i+=7){
+   const p=roadSamples[i],q=roadSamples[i+1];
+   let dx=q.x-p.x,dz=q.z-p.z;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;
+   spots.push({x:p.x-dz*rr(-1.6,1.6),z:p.z+dx*rr(-1.6,1.6),y:roadH(p.x,p.z)+0.17,r:Math.atan2(dx,dz),s:rr(.7,1.7)});
+  }
+  for(let i=0;i<CHURAM_PTS.length-1;i++){
+   const a=CHURAM_PTS[i],b=CHURAM_PTS[i+1];
+   for(let k=1;k<=3;k++){const t=k/4;
+    spots.push({x:a[0]+(b[0]-a[0])*t+rr(-1.4,1.4),z:a[1]+(b[1]-a[1])*t+rr(-1,1),
+     y:a[2]+(b[2]-a[2])*t+0.18,r:Math.atan2(b[0]-a[0],b[1]-a[1]),s:rr(.8,1.9)});}
+  }
+  const pud=new THREE.InstancedMesh(new THREE.CircleGeometry(1,18),
+   new THREE.MeshStandardMaterial({color:0x9fc4dc,roughness:.05,metalness:.1,envMapIntensity:1.8,transparent:true,opacity:.42}),spots.length);
+  const streak=new THREE.InstancedMesh(new THREE.PlaneGeometry(.32,3.4),
+   new THREE.MeshBasicMaterial({color:0xcfe4f2,transparent:true,opacity:.16,depthWrite:false}),spots.length);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),v=new THREE.Vector3(),sc=new THREE.Vector3();
+  spots.forEach((p,i)=>{
+   e.set(-Math.PI/2,0,p.r);q.setFromEuler(e);v.set(p.x,p.y,p.z);sc.set(p.s,p.s*.55,1);
+   m4.compose(v,q,sc);pud.setMatrixAt(i,m4);
+   v.y+=0.012;sc.set(1,p.s,1);m4.compose(v,q,sc);streak.setMatrixAt(i,m4);
+  });
+  pud.receiveShadow=true;scene.add(pud);scene.add(streak);
+  registerDetail(pud);registerDetail(streak);window.__wetPuddles=pud;
+  /* moss rocks along shoulders */
+  const moss=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(.42,0),
+   new THREE.MeshStandardMaterial({map:TEX.rock,color:0x5f7a4c,roughness:.85,flatShading:true}),90);
+  for(let i=0;i<90;i++){
+   const p=roadSamples[8+Math.floor(rand()*(roadSamples.length-16))];
+   const side=rand()<.5?-1:1,x=p.x+side*rr(4.2,5.6),z=p.z+rr(-3,3);
+   e.set(rand()*3,rand()*3,rand()*3);q.setFromEuler(e);
+   v.set(x,groundY(x,z)+.12,z);const ss=rr(.5,1.5);sc.set(ss,ss*.7,ss);
+   m4.compose(v,q,sc);moss.setMatrixAt(i,m4);
+  }
+  moss.castShadow=moss.receiveShadow=true;scene.add(moss);registerDetail(moss);
+  /* hairpin bend boards 1-9 (10 is the story board) */
+  const bendPts=[[58,-125],[80,-127],[88,-139],[58,-146],[34,-148],[22,-156],[52,-160],[84,-162],[88,-174]];
+  bendPts.forEach((p,i)=>{
+   const tex=canvasTex(160,160,(c,w,h)=>{c.fillStyle='#e8e0c8';c.fillRect(0,0,w,h);
+    c.strokeStyle='#3a2c1c';c.lineWidth=10;c.strokeRect(6,6,w-12,h-12);
+    c.fillStyle='#2c2114';c.textAlign='center';c.font='900 82px sans-serif';
+    c.fillText(String(i+1),w/2,96);c.font='700 24px sans-serif';c.fillText('വളവ്',w/2,134);});
+   const grp=new THREE.Group();const gx=p[0]+4.6,gz=p[1]+1.5;
+   if(distToChuram(gx,gz)<3.9)return;
+   grp.position.set(gx,groundY(gx,gz),gz);grp.rotation.y=.8;
+   cyl(.05,.06,1.9,M.woodDark,0,.95,-.09,grp,8);
+   const bd=box(1.05,1.05,.06,new THREE.MeshStandardMaterial({map:tex,roughness:.7}),0,1.75,0,grp);
+   scene.add(grp);
+  });
+  window.__bendBoards=9;
+ }catch(err){window.__wetRoadErr=String(err&&err.message||err);}
+})();
+window.__loop={state:()=>{const L=loopState();return {mission:G.mission,loop:L.count,oil:Math.round(L.oil),
+ clues:L.clues.slice(),inv:Object.assign({},L.inv),foot:L.foot,time:+G.time.toFixed(2),
+ hud:!!document.getElementById('loopHud'),puddles:window.__wetPuddles?window.__wetPuddles.count:0,
+ bendBoards:window.__bendBoards||0,voice:!!window.CHURAM_BEND10_VOICE};},
+ advance:loopAdvance,clue:loopClue,reset:loopReset};
+
+
+/* v2.5 overrides: journal/map/vitals/interact/talk/reset/save migration */
+function updateVitals(){updateLoopHUD();}
+function renderInventory(){renderJournal();}
+function drawMap(){drawLoopMap();}
+function nearestInteract(){
+ const cands=[];
+ function add(x,z,r,label,fn,prio){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn,prio:prio||0});}
+ const L=loopState(),m=G.mission;
+ for(const n of npcs){if(isNight()&&n.name!=='Pappu'&&m!==5)continue;
+  const qp=((m===1&&(n.name==='Pappu'||n.name.indexOf('lolappan')===0))||m===6||m===7)?-1:0;
+  add(n.x,n.z,3.8,'Talk to '+n.name,()=>talkNPC(n),qp);}
+ if(m===0)add(NWO.sign.x,NWO.sign.z,4.4,'ബോർഡ് നോക്ക് · Bend 10',()=>{
+  loopClue('ticket');
+  showDialogue('Bend 10',['ബോർഡിൽ പത്ത്. പക്ഷേ ഈ റോഡിൽ ഒമ്പത് വളവേ ഉള്ളൂ.',
+   'ബസ് കാണാനില്ല. താഴെ ഗ്രാമം. മഴ നല്ലതാ.',
+   'ബാഗിൽ അപ്പൂപ്പന്റെ താക്കോലും പഴയ ടിക്കറ്റും ഉണ്ട്. ചായക്കടയിലേക്ക് പോ.'],
+   ()=>loopAdvance(1));},-2);
+ if(m===2)add(LOC.shelter.x,LOC.shelter.z,4.8,'തറവാട് തുറക്ക് · Brass key',()=>{
+  L.inv.photo=true;G.flags.nwoPhoto=true;loopClue('photo');loopClue('diary');
+  showDialogue('Tharavadu',['താക്കോൽ തിരിഞ്ഞു. അകത്ത് അപ്പൂപ്പന്റെ ഫോട്ടോ.',
+   'ഡയറിയിൽ എഴുതി: കുന്ന് പൊട്ടും. 9:47-ന് മുമ്പ് എല്ലാവരോടും പറയണം.',
+   'ഓൻ പറയാൻ ഓടി. പക്ഷേ വൈകി. ഇനി നീ പറയണം.'],
+   ()=>loopAdvance(3));},-2);
+ if(m===3&&!G.flags.nwoOil)add(NWO.oil.x,NWO.oil.z,3.8,'വിളക്കെണ്ണ എടുക്കൂ',()=>{
+  G.flags.nwoOil=true;L.inv.oil=true;L.oil=100;loopClue('lamp');
+  toast('🪔 Lamp oil','തറവാട്ടിൽ നിലവിളക്ക് കത്തിക്കൂ.');nwoSyncProps();updateLoopHUD();writeSave(false);},-2);
+ if(m===3&&G.flags.nwoOil&&!G.flags.nwoLampLit)add(NWO.lamp.x,NWO.lamp.z,4,'നിലവിളക്ക് കത്തിക്കൂ',()=>{
+  G.flags.nwoLampLit=true;L.oil=100;try{AudioSys.bell();}catch(e){}
+  showDialogue('Nilavilakku',['വിളക്ക് കത്തി. കാറ്റിലും തീ നേരെ നിക്കും.',
+   'വിളക്ക് കെട്ടാ, ഓല് വീട്ടിനുള്ളിൽ കേറും. അതാ നിയമം.'],
+   ()=>loopAdvance(4));},-2);
+ if(m===4){const t=loopFootTarget();
+  add(t.x,t.z,3.6,'നനഞ്ഞ കാൽപ്പാട് നോക്ക് ('+(L.foot+1)+'/3)',()=>{
+   L.foot++;try{AudioSys.pickup();}catch(e){}
+   if(L.foot>=3){loopClue('foot');
+    showDialogue('Wet Footprints',['കാൽപ്പാടുകൾ മുകളിലേക്ക് പോകും. പിന്നെ പെട്ടെന്ന് ഒന്നുമില്ല.',
+     'ആരോ ഇവിടെ നിന്നു. നനഞ്ഞ മണ്ണ് മാത്രം ബാക്കി.',
+     'രാത്രി ആകും. വിളക്ക് കത്തിച്ച് അകത്ത് നിക്കൂ.'],
+     ()=>loopAdvance(5));
+   }else{toast('👣 Wet footprint '+L.foot+'/3','അടുത്തത് നോക്ക്.');updateMissionHUD();writeSave(false);}
+  },-2);}
+ if(m===5&&!G.flags.nwoNight)add(LOC.shelter.x,LOC.shelter.z,4.8,'വിശ്രമിക്കൂ · രാത്രി വരട്ടെ',nwoFirstNight,-2);
+ if(m===8){
+  if(!L.clues.includes('ticket'))add(NWO.ticket.x,NWO.ticket.z,3.8,'ടിക്കറ്റ് ബോർഡ് നോക്ക്',()=>{
+   loopClue('ticket');showDialogue('KSRTC Ticket',['ബോർഡിൽ പഴയ ടിക്കറ്റ്. 1978. അവസാന ബസ് 9:47.',
+    'അപ്പൂപ്പന്റെ പേരും ഉണ്ട്. ഓൻ ആ രാത്രി ഇവിടെ ഉണ്ടായിരുന്നു.'],
+    ()=>{updateMissionHUD();if(L.clues.filter(x=>['ticket','paper','drawing'].includes(x)).length>=3)loopAdvance(9);});},-2);
+  if(!L.clues.includes('paper'))add(LOC.academy.x,LOC.academy.z,5,'സ്കൂളിൽ പേപ്പർ നോക്ക്',()=>{
+   loopClue('paper');showDialogue('Old Newspaper',['പഴയ പേപ്പർ. ഉരുൾപൊട്ടൽ. അതേ രാത്രി.',
+    'സമയം 9:47. ഗ്രാമം മണ്ണിനടിയിൽ. പക്ഷേ ഇവിടെ എല്ലാവരും ജീവനോടെ ഉണ്ട്.'],
+    ()=>{updateMissionHUD();if(L.clues.filter(x=>['ticket','paper','drawing'].includes(x)).length>=3)loopAdvance(9);});},-2);
+  if(!L.clues.includes('drawing'))add(LOC.football.x,LOC.football.z,5.5,'കുട്ടികളുടെ ചിത്രം നോക്ക്',()=>{
+   loopClue('drawing');showDialogue('Kids Drawing',['കുട്ടികൾ വരച്ച ചിത്രം. മണ്ണ് പറ്റിയ ആളുകൾ.',
+    'ഒരു കുട്ടി പറഞ്ഞു: രാത്രി ഓല് വാതിലിൽ മുട്ടും. തുറക്കരുത്.'],
+    ()=>{updateMissionHUD();if(L.clues.filter(x=>['ticket','paper','drawing'].includes(x)).length>=3)loopAdvance(9);});},-2);
+ }
+ if(m===9&&!G.flags.loopOil2)add(NWO.oil.x,NWO.oil.z,3.8,'വിളക്കെണ്ണ വീണ്ടും എടുക്കൂ',()=>{
+  G.flags.loopOil2=true;L.inv.oil=true;L.oil=100;G.flags.nwoLampLit=true;nwoSyncProps();
+  toast('🪔 Lamp full','സ്കൂൾ കുന്നിലേക്ക് പോ.');updateMissionHUD();updateLoopHUD();writeSave(false);},-2);
+ if(m===9&&G.flags.loopOil2)add(LOC.academy.x,LOC.academy.z,5.5,'സ്കൂൾ കുന്ന് · Warning plan',()=>{
+  showDialogue('School Hill',['ഇവിടെ ഉയരം ഉണ്ട്. മണ്ണ് ഇവിടെ എത്തില്ല.',
+   'പപ്പു പറഞ്ഞു: നാളെ 9:47-ന് മുമ്പ് എല്ലാവരെയും ഇവിടെ കൊണ്ടുവരണം.',
+   'നീ ഓർക്കും. ഞാനും ഓർക്കും. ഇത്തവണ വൈകില്ല.'],
+   ()=>{chapterCard('CHAPTER 1 · BEND 10 COMPLETE','THE LOOP','ഒരേ രാത്രി വീണ്ടും വരും. പക്ഷേ നിനക്ക് ഓർമ്മയുണ്ട്.');
+    loopAdvance(10);toast('📓 Journal','തെളിവുകൾ ജേണലിൽ ഉണ്ട്.');});},-2);
+ add(LOC.tea.x,LOC.tea.z,4.2,'ചായക്കട നോക്ക്',()=>{
+  showDialogue('Tea Shop',['ചൂട് ചായ. സ്റ്റീൽ ഗ്ലാസ്. വാഴയില.',
+   'മീനോളി സാരി ഉടുത്ത് നിക്കും. എല്ലാം പഴയ കേരളം പോലെ.']);});
+ add(LOC.car.x,LOC.car.z,4.2,'കാർ നോക്ക്',()=>{
+  showDialogue('Your Car',['കാർ നിന്നു. സിഗ്നൽ ഇല്ല.',
+   'പത്താമത്തെ വളവ് കഴിഞ്ഞാ, പുറകോട്ട് പോകാൻ പറ്റില്ല.']);});
+ cands.sort((a,b)=>(a.prio-b.prio)||(a.d-b.d));
+ return cands[0]||null;
+}
+function talkNPC(n){
+ n.talkHold=true;try{playNpcVoice(n);}catch(e){}
+ const m=G.mission,L=loopState();
+ if(m===1&&!G.flags.nwoTea&&n.name.indexOf('lolappan')===0){
+  showDialogue('lolappan',['“ഇരിക്ക് മോനേ. ചായ കുടിക്ക്. പഴയ ബസിന്റെ പുറകേ വന്നതാ?”',
+   '“ഫോൺ നോക്ക്. സിഗ്നൽ ഇല്ല. തീയതി 1978. ഈ രാത്രി തീരില്ല.”',
+   '“പപ്പുവിനെ കാണൂ. ഓന് മാത്രം ഇന്നലെ ഓർമ്മയുണ്ട്.”'],
+   ()=>{G.flags.nwoTea=true;updateMissionHUD();writeSave(false);toast('☕ Tea Shop','പപ്പുവിനെ കാണൂ.');});
+  return;
+ }
+ if(m===1&&G.flags.nwoTea&&n.name==='Pappu'){
+  showDialogue('Pappu',['“നീ വീണ്ടും വന്നു. ഇന്നലെയും വന്നു. എനിക്ക് ഓർമ്മയുണ്ട്.”',
+   '“ഈ ഗ്രാമം ഒരേ രാത്രിയിൽ കുടുങ്ങി. 9:47-ന് മണ്ണ് വീഴും. പിന്നെ വീണ്ടും 6 മണി.”',
+   '“അപ്പൂപ്പന്റെ താക്കോൽ കൊണ്ട് തറവാട് തുറക്ക്. ഫോട്ടോ എടുക്കൂ.”'],
+   ()=>loopAdvance(2));
+  return;
+ }
+ if(m===6&&!G.flags.loopTea2&&n.name.indexOf('lolappan')===0){
+  showDialogue('lolappan',['“ഇരിക്ക് മോനേ. ചായ കുടിക്ക്. പഴയ ബസിന്റെ പുറകേ വന്നതാ?”',
+   'അതേ വാക്ക്. അതേ ചായ. ഓന് ഒന്നും ഓർമ്മയില്ല.',
+   'പക്ഷേ നിനക്ക് ഓർമ്മയുണ്ട്. ഡയറി പപ്പുവിന് കാണിക്കൂ.'],
+   ()=>{G.flags.loopTea2=true;updateMissionHUD();writeSave(false);toast('🔁 Same evening','പപ്പുവിന്റെ അടുത്ത് പോ.');});
+  return;
+ }
+ if((m===6&&G.flags.loopTea2&&n.name==='Pappu')||(m===7&&n.name==='Pappu')){
+  if(m===6){showDialogue('Pappu',['“നീ ഓർക്കുന്നുണ്ട്. നല്ലത്.”',
+    '“ഫോട്ടോയും ഡയറിയും കാണിക്കൂ. എന്നാ ഞാൻ വിശ്വസിക്കും.”'],
+    ()=>loopAdvance(7));return;}
+  showDialogue('Pappu',['ഡയറി വായിച്ചു. പപ്പു മിണ്ടാതെ നിന്നു.',
+   '“അപ്പൂപ്പൻ പറയാൻ ഓടി. വൈകി. ഇത്തവണ നമ്മൾ വൈകില്ല.”',
+   '“മൂന്ന് തെളിവ് കൂടി എടുക്കൂ. ടിക്കറ്റ്, പേപ്പർ, കുട്ടികളുടെ ചിത്രം.”'],
+   ()=>loopAdvance(8));
+  return;
+ }
+ if(n.name==='Meenoli'){
+  showDialogue('Meenoli',['“രാത്രി ആയാ പുറത്ത് പോകരുത്.”',
+   '“വിളക്ക് കത്തിച്ച് വെക്കൂ. വാതിൽ തുറക്കരുത്.”']);return;
+ }
+ if(n.name==='Pappu'){
+  showDialogue('Pappu',['“9:47 ഓർക്കൂ. അതിന് മുമ്പ് എല്ലാം ചെയ്യണം.”',
+   '“വിളക്ക് കെട്ടാ, ഓല് വീട്ടിനുള്ളിൽ കേറും.”']);return;
+ }
+ if(n.name.indexOf('lolappan')===0){
+  showDialogue('lolappan',['“ചായ കുടിക്ക് മോനേ. മഴ നല്ലതാ.”',
+   '“രാത്രി ആരെങ്കിലും വിളിച്ചാ, വാതിൽ തുറക്കരുത്.”']);return;
+ }
+ const lines={
+  farmer:['“വയലിൽ വെള്ളം നിറഞ്ഞു. കുന്ന് പൊട്ടുമോ എന്ന് പേടിയാ.”'],
+  seller:['“ഇരുട്ട് ആകുന്നതിന് മുമ്പ് വീട്ടിൽ പോകണം.”'],
+  road:['“റോഡിൽ നനഞ്ഞ കാൽപ്പാടുകൾ കണ്ടു. ആരും ഇല്ലായിരുന്നു.”'],
+  villager:['“വിളക്ക് കത്തിച്ച് വാതിൽ അടച്ച് ഇരിക്കും ഞങ്ങൾ.”'],
+  guard:['“9:47 ഓർക്കൂ.”']};
+ showDialogue(n.name,lines[n.role]||lines.villager);
+}
+
+
+/* ===== v2.5 Poly Haven CC0 realistic look, ROAD + BEND 10 ONLY =====
+   asphalt_02 / aerial_mud_1 / brown_mud_leaves_01 / rocks_ground_02
+   1K PBR, clarens_night_02 sky. Low quality keeps simpler materials. */
+const PH250={ready:false,lightningT:6,flash:0,sky:null,bolt:null};
+function phTex(src,srgb,rx,ry){
+ const t=new THREE.TextureLoader().load(src);
+ t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);
+ t.anisotropy=4;if(srgb&&THREE.SRGBEncoding!==undefined)t.encoding=THREE.SRGBEncoding;
+ return t;
+}
+(function applyPH250(){
+ const PH=window.CHURAM_PH250;if(!PH)return;
+ const low=()=>typeof G!=='undefined'&&G.quality==='low';
+ const img=new Image();
+ img.onload=()=>{
+  try{
+   /* composite: real asphalt + worn painted lines + wet streaks */
+   const c=document.createElement('canvas');c.width=c.height=2048;
+   const g=c.getContext('2d');g.drawImage(img,0,0,2048,2048);g.scale(2,2);
+   g.fillStyle='rgba(4,8,13,.62)';g.fillRect(0,0,1024,1024); /* v2.5.4 wet dark asphalt, not brown dirt */
+   g.fillStyle='rgba(38,52,68,.28)';g.fillRect(0,0,1024,1024); /* blue-grey night cast */
+   for(let i=0;i<160;i++){const x=Math.random()*1024;
+    g.strokeStyle='rgba(195,220,238,'+(0.04+Math.random()*0.13)+')';
+    g.lineWidth=1+Math.random()*4;g.beginPath();
+    g.moveTo(x,Math.random()*360);g.lineTo(x+(Math.random()*10-5),1024);g.stroke();}
+   for(let i=0;i<900;i++){g.fillStyle='rgba(16,20,26,'+(0.2+Math.random()*0.5)+')';
+    g.beginPath();g.arc(Math.random()*1024,Math.random()*1024,1+Math.random()*5,0,7);g.fill();}
+   for(let i=0;i<120;i++){const side=Math.random()<.5?0:1024;
+    g.fillStyle='rgba(70,56,38,'+(0.10+Math.random()*0.25)+')';
+    g.beginPath();g.arc(side+(Math.random()*34)*(side?-1:1),Math.random()*1024,1+Math.random()*5,0,7);g.fill();}
+   /* v2.5.4 painted lines LAST so speckle/mud cannot bury them */
+   g.fillStyle='rgba(248,250,252,.97)';
+   g.fillRect(88,0,54,1024);g.fillRect(882,0,54,1024);      /* edge lines */
+   g.fillRect(490,26,44,430);                                /* centre dash */
+   const roadMap=new THREE.CanvasTexture(c);
+   roadMap.wrapS=roadMap.wrapT=THREE.RepeatWrapping;roadMap.anisotropy=Math.min(8,MAX_ANISO);window.__roadTexSize=2048;
+   if(THREE.SRGBEncoding!==undefined)roadMap.encoding=THREE.SRGBEncoding;
+   const nor=phTex(PH.asphalt_nor,false,1,1),rough=phTex(PH.asphalt_rough,false,1,1);
+   [window.__wetRoadMat,window.__wetChuramMat].forEach(m=>{
+    if(!m)return;m.map=roadMap;m.bumpMap=null;
+    m.normalMap=low()?null:nor;m.normalScale=new THREE.Vector2(.65,.65);
+    m.roughnessMap=low()?null:rough;m.roughness=.30;m.metalness=.05;
+    m.envMapIntensity=1.55;m.color.set(0xaebfd2); /* v2.5.4 dark wet sheen */m.needsUpdate=true;});
+   /* wet mud shoulders */
+   if(window.__mudShoulderMat){const m=window.__mudShoulderMat;
+    m.map=phTex(PH.mud_diff,true,2,8);m.bumpMap=null;
+    m.normalMap=low()?null:phTex(PH.mud_nor,false,2,8);
+    m.roughnessMap=low()?null:phTex(PH.mud_rough,false,2,8);
+    m.roughness=.6;m.envMapIntensity=.55;m.color.set(0x6f6252);m.needsUpdate=true;}
+   /* forest floor patches around Bend 10 / car only */
+   const leafMat=new THREE.MeshStandardMaterial({map:phTex(PH.leaves_diff,true,3,3),
+    normalMap:low()?null:phTex(PH.leaves_nor,false,3,3),
+    roughnessMap:low()?null:phTex(PH.leaves_rough,false,3,3),
+    roughness:.9,envMapIntensity:.22,color:0x5f5546});
+   const patchGeo=new THREE.PlaneGeometry(34,34,24,24);
+   patchGeo.rotateX(-Math.PI/2);
+   const pp=patchGeo.attributes.position;
+   for(let i=0;i<pp.count;i++){
+    const wx=pp.getX(i)+54,wz=pp.getZ(i)-122;
+    /* v2.5.4: never cover the asphalt ribbon */
+    const onRoad=Math.min(distToChuram(wx,wz),distToRoad(wx,wz))<5.6;
+    pp.setY(i,onRoad?groundY(wx,wz)-2.5:groundY(wx,wz)+.02);}
+   patchGeo.computeVertexNormals();
+   const patch=new THREE.Mesh(patchGeo,leafMat);
+   patch.position.set(54,0,-122);patch.receiveShadow=true;scene.add(patch);
+   /* moss/rock material -> rocks_ground_02 */
+   if(window.__wetPuddles&&window.__wetPuddles.material){
+    window.__wetPuddles.material.envMapIntensity=2.2;
+    window.__wetPuddles.material.roughness=.04;}
+   PH250.ready=true;window.__ph250=PH250;
+  }catch(e){window.__ph250Err=String(e&&e.message||e);}
+ };
+ img.src=PH.asphalt_diff;
+ /* clarens night sky dome (visible at night, fog-proof) */
+ try{
+  const skyTex=new THREE.TextureLoader().load(PH.night_sky);
+  if(THREE.SRGBEncoding!==undefined)skyTex.encoding=THREE.SRGBEncoding;
+  PH250.sky=new THREE.Mesh(new THREE.SphereGeometry(420,24,14),
+   new THREE.MeshBasicMaterial({map:skyTex,color:0x5a6a7d,side:THREE.BackSide,fog:false,transparent:true,opacity:0,depthWrite:false}));
+  PH250.sky.renderOrder=-10;scene.add(PH250.sky);
+  PH250.bolt=new THREE.DirectionalLight(0xcfe0ff,0);
+  PH250.bolt.position.set(60,90,-140);scene.add(PH250.bolt);
+ }catch(e){}
+})();
+/* lightning + thunder in rain; headlights reflect on wet road */
+function thunderSound(){
+ try{
+  if(!AudioSys.ctx||!AudioSys.enabled)return;
+  const ctx=AudioSys.ctx,dur=2.6,buf=ctx.createBuffer(1,ctx.sampleRate*dur,ctx.sampleRate);
+  const d=buf.getChannelData(0);let lp=0;
+  for(let i=0;i<d.length;i++){const t=i/d.length;
+   lp=lp*.94+(Math.random()*2-1)*.06;
+   d[i]=lp*3.2*Math.pow(1-t,1.6)*(t<.03?t/.03:1);}
+  const src=ctx.createBufferSource();src.buffer=buf;
+  const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=220;
+  const gn=ctx.createGain();gn.gain.value=.5;
+  src.connect(f);f.connect(gn);gn.connect(AudioSys.master||ctx.destination);src.start();
+ }catch(e){}
+}
+function updateLightning(dt){
+ const night=isNight()||G.time>=18;
+ if(PH250.sky)PH250.sky.material.opacity=lerp(PH250.sky.material.opacity,night?.92:0,Math.min(1,dt*1.5));
+ /* car headlights on in evening rain: wet-road reflection source */
+ if(carLight&&G.state==='playing'){carLight.visible=night;carLight.intensity=night?2.6:0;
+  if(carBeam)carBeam.material.opacity=night?.10:0;}
+ if(PH250.flash>0){
+  PH250.flash=Math.max(0,PH250.flash-dt*3.2);
+  const v=PH250.flash*(Math.random()<.35?.35:1);
+  if(PH250.bolt)PH250.bolt.intensity=v*.85; /* v2.5.4 no washed frame */
+  renderer.toneMappingExposure=1.02+v*.26;
+  if(PH250.flash===0&&PH250.bolt)PH250.bolt.intensity=0;
+  return;
+ }
+ if(G.state==='playing'&&G.weather==='rain'&&night){
+  PH250.lightningT-=dt;
+  if(PH250.lightningT<=0){
+   PH250.flash=1;PH250.lightningT=rr(9,22);
+   setTimeout(thunderSound,rr(500,1600));
+  }
+ }
+}
+window.__strike=()=>{PH250.flash=1;return 'struck';};
+
+
+/* ===== v2.5 Sketchfab/Mint models, staged Bend 10 first =====
+   Zombie Aiden Studios CC-BY · Kerala Bus rmxdesignz CC-BY ·
+   Nilavilakku connect2vineeth CC-BY · Kerala Style House Mint CC0.
+   Jeswinpv Old Kerala House NOT used (Standard licence). */
+const MODELS250={zombieMixer:null,loaded:{}};
+function loadModel250(name,cb){
+ try{
+  if(!window.CHURAM_MODELS250||!CHURAM_MODELS250[name]||!THREE.GLTFLoader)return;
+  new THREE.GLTFLoader().parse(b64ToBuffer(CHURAM_MODELS250[name]),'',g=>{
+   try{MODELS250.loaded[name]=true;cb(g);}catch(e){window.__modelErr=name+':'+e.message;}
+  },e=>{window.__modelErr=name+' load';});
+ }catch(e){}
+}
+function normalizeModel(root,targetH){
+ const box3=new THREE.Box3().setFromObject(root);
+ const size=new THREE.Vector3();box3.getSize(size);
+ const sc=targetH/Math.max(size.y,.001);root.scale.setScalar(sc);
+ const box2=new THREE.Box3().setFromObject(root);
+ root.position.y-=box2.min.y;
+ return size.multiplyScalar(sc);
+}
+(function stageModels250(){
+ /* Kerala bus: faded red 1978 KSRTC ghost bus near Bend 10 */
+ setTimeout(()=>loadModel250('bus',g=>{
+  const root=g.scene;const size=normalizeModel(root,3.1);
+  root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
+   const mats=Array.isArray(o.material)?o.material:[o.material];
+   mats.forEach(m=>{if(!m)return;
+     m.side=THREE.DoubleSide; /* v2.5.4 cab/front faces never see-through */
+     if(m.transparent&&m.opacity<.85){m.opacity=.88;m.depthWrite=true;}
+     if(m.color){const c=m.color;
+     if(c.r>.45&&c.g>.4&&c.b>.35)c.setRGB(c.r*.8+.22,c.g*.36,c.b*.32); /* faded red */
+     m.roughness=Math.max(m.roughness||.6,.58);}});}});
+  root.scale.x*=1.18;root.scale.z*=1.06;size.x*=1.18;size.z*=1.06;
+  {const bb=new THREE.Box3().setFromObject(root),ct=new THREE.Vector3();
+   bb.getCenter(ct);root.position.x-=ct.x;root.position.z-=ct.z;
+   const bb2=new THREE.Box3().setFromObject(root);root.position.y-=bb2.min.y;}
+   const grp=new THREE.Group();grp.add(root);
+   /* v2.5.2 bus in the road lane, aligned to level-1 centreline
+      (34,-122)->(58,-125), grounded on road height, pitched with
+      the slope; old pose crossed the road sunk 0.3m at y=5.05. */
+   grp.position.set(47,(churamInfo(47,-123.6)||{h:5.23}).h,-123.6);
+   grp.rotation.order='YXZ';grp.rotation.set(-0.033,1.695,0);MODELS250.busSize=size;
+  /* v2.5.4 front fascia: downloaded bus cab is open/missing its
+      front face; close it with faded-red panel + windshield + lamps
+      in bus-local space (length Z, front +Z, width 2.6, height 3.1) */
+   try{
+    const fascia=new THREE.Group();
+    const paint=new THREE.MeshStandardMaterial({color:0x7e2f26,roughness:.52,metalness:.08,envMapIntensity:.6});
+    const panel=new THREE.Mesh(new THREE.BoxGeometry(2.42,2.72,.14),paint);
+    panel.position.set(0,1.52,4.58);panel.castShadow=true;fascia.add(panel);
+    const shield=new THREE.Mesh(new THREE.BoxGeometry(2.08,.92,.06),
+     new THREE.MeshPhysicalMaterial({color:0x18242e,roughness:.08,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:2.2}));
+    shield.position.set(0,2.18,4.67);fascia.add(shield);
+    const grille=new THREE.Mesh(new THREE.BoxGeometry(1.5,.42,.06),
+     new THREE.MeshStandardMaterial({color:0x2b2b2e,roughness:.6,metalness:.4}));
+    grille.position.set(0,.78,4.67);fascia.add(grille);
+    const lampM=new THREE.MeshStandardMaterial({color:0xfff0c0,emissive:0xffd98a,emissiveIntensity:2.4});
+    [-.82,.82].forEach(x=>{const l=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.07,18),lampM);
+     l.rotation.x=Math.PI/2;l.position.set(x,1.12,4.68);fascia.add(l);});
+    const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.5,.3,.18),
+     new THREE.MeshStandardMaterial({color:0x3a3d40,roughness:.45,metalness:.55,envMapIntensity:1.1}));
+    bumper.position.set(0,.32,4.66);fascia.add(bumper);
+    grp.add(fascia);MODELS250.busFascia=fascia;
+   }catch(e){}
+   scene.add(grp);MODELS250.bus=grp;
+  window.__busSize=[+size.x.toFixed(1),+size.y.toFixed(1),+size.z.toFixed(1)];
+ }),600);
+ /* nilavilakku lamp model at tharavadu */
+ setTimeout(()=>loadModel250('lamp',g=>{
+  const root=g.scene;normalizeModel(root,.62);
+  root.traverse(o=>{if(o.isMesh){o.castShadow=true;
+   if(o.material&&o.material.color)o.material.color.set(0x8a6420);}});
+  const grp=new THREE.Group();grp.add(root);
+  grp.position.set(NWO.lamp.x,groundY(NWO.lamp.x,NWO.lamp.z)+.02,NWO.lamp.z);
+  scene.add(grp);MODELS250.lamp=grp;
+ }),900);
+ /* Mint CC0 Kerala house = tharavadu (old shelter shell hidden) */
+ setTimeout(()=>loadModel250('house',g=>{
+  const root=g.scene;const size=normalizeModel(root,6.8);MODELS250.houseTemplate=root;
+  root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});
+  const grp=new THREE.Group();grp.add(root);
+  grp.position.set(LOC.shelter.x,groundY(LOC.shelter.x,LOC.shelter.z),LOC.shelter.z);
+   grp.rotation.y=2.65;
+   if(window.__addPlinth252){const b=new THREE.Box3().setFromObject(root),sz=new THREE.Vector3(),ct=new THREE.Vector3();
+    b.getSize(sz);b.getCenter(ct);
+    window.__addPlinth252(grp,LOC.shelter.x,LOC.shelter.z,2.65,sz.x*.94,sz.z*.94,ct.x,ct.z);}
+   scene.add(grp);MODELS250.house=grp;registerCull(grp,LOC.shelter.x,LOC.shelter.z,130);
+  shelterGroup.children.forEach(c=>c.visible=false);
+  window.__houseSize=[+size.x.toFixed(1),+size.y.toFixed(1),+size.z.toFixed(1)];
+ }),1200);
+ /* zombie wet visitor, slow Walk1, replaces disguised figure */
+ setTimeout(()=>loadModel250('zombie',g=>{
+  const root=g.scene;normalizeModel(root,1.78);
+  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
+   const mats=Array.isArray(o.material)?o.material:[o.material];
+   mats.forEach(m=>{if(m&&m.color){m.color.multiplyScalar(.62); /* wet muddy dark */
+     m.roughness=.48;m.envMapIntensity=.9;}});}});
+  if(NWO.visitor){
+   NWO.visitor.children.forEach(c=>c.visible=false);
+   NWO.visitor.add(root);
+  }
+  MODELS250.zombieMixer=new THREE.AnimationMixer(root);
+  const walk=g.animations.find(a=>a.name==='Walk1')||g.animations[0];
+  if(walk){const act=MODELS250.zombieMixer.clipAction(walk);
+   act.timeScale=.45;act.play();MODELS250.zombieWalk=walk.name;}
+ }),1500);
+})();
+window.__models250=()=>({loaded:MODELS250.loaded,bus:window.__busSize||null,
+ house:window.__houseSize||null,zombieWalk:MODELS250.zombieWalk||null,
+ err:window.__modelErr||null});
+
+/* ===== v2.5.1 NO CARTOON showcase: downloaded models directly =====
+   Ameen: stop cartoon, same red car/place. Code car, Kenney sedan,
+   cartoon traffic, code houses, cone/canopy trees and Kenney props
+   are hidden in the showcase; Mint/Sketchfab/Poly Haven models are
+   the visible world. Quality first: 1K textures, 2K road, gentle
+   decimation; smoothness via culling/density/shadow tiers. */
+const MODELS251={clones:[],hidden:{houses:0,cones:0,kenney:0,detail:0}};
+(function hideCartoon251(){
+ try{
+  (window.__codeHouses||[]).forEach(g=>{g.userData.forceHidden=true;g.visible=false;MODELS251.hidden.houses++;});
+  if(typeof shelterGroup!=='undefined'){shelterGroup.userData.forceHidden=true;shelterGroup.visible=false;}
+  const kenney=window.__hideKenney251=new Set(['sedan','tree-oak','tree-pine','tree-pine-tall','palm-tall','palm-bend','rock-a','rock-c','bush','campfire','log-stack','stump','tent','sign','fence','house-a','house-small','house-wide','shop-tea','awning','tea-table','tea-chair','lantern','street-lamp','lamp-post','power-pole','highway-sign','road-sign','bench','barrier','guard-rail','gravestone','iron-fence','ghost','waterfall-rocks','waterfall-top','stone-wall-model','palm-detailed','palm-detailed-short','pine-crooked','rock-tall','rocks','grass-leafs','plant-flat-tall','ph-tree_small_02']);
+  const sweep=()=>{
+   scene.traverse(o=>{
+    if(o.userData&&kenney.has(o.userData.modelName)){o.userData.forceHidden=true;o.visible=false;MODELS251.hidden.kenney++;}
+    if(o.isMesh&&o.geometry&&o.geometry.type==='ConeGeometry'){
+     const m=o.material;const beam=m&&m.transparent&&m.blending===THREE.AdditiveBlending;
+     if(!beam&&o.visible){o.visible=false;MODELS251.hidden.cones++;}}
+    if(o.isInstancedMesh&&o.geometry&&(o.geometry.type==='ConeGeometry'||o.geometry.type==='SphereGeometry')){
+     if(o.visible){o.visible=false;MODELS251.hidden.detail++;}}
+   });
+   if(typeof crashOldTrees!=='undefined')crashOldTrees.forEach(e=>{if(e.mesh)e.mesh.visible=false;});
+  };
+  sweep();[2500,7000,14000,22000,35000,50000].forEach(t=>setTimeout(sweep,t));
+ }catch(e){window.__hide251Err=String(e&&e.message||e);}
+})();
+window.__addPlinth252=addPlinth251;
+function addPlinth251(grp,x,z,rotY,w,d,cx,cz){
+ try{const cs=Math.cos(rotY),sn=Math.sin(rotY);let mn=1e9;
+  [[-w/2,-d/2],[w/2,-d/2],[-w/2,d/2],[w/2,d/2],[0,0]].forEach(c=>{
+   const lx=(cx||0)+c[0],lz=(cz||0)+c[1];
+   mn=Math.min(mn,groundY(x+lx*cs+lz*sn,z-lx*sn+lz*cs));});
+  const top=grp.position.y+0.04,bot=mn-0.3,h=Math.max(top-bot,0.25);
+  const pl=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),
+   new THREE.MeshStandardMaterial({color:0x5d564c,roughness:.95}));
+  pl.position.set(cx||0,(top+bot)/2-grp.position.y,cz||0);
+  pl.castShadow=pl.receiveShadow=true;grp.add(pl);}catch(e){}
+}
+function cloneModel251(template,x,z,rotY,targetH,cullR){
+ const root=template.clone(true);
+ const box3=new THREE.Box3().setFromObject(root);const size=new THREE.Vector3();box3.getSize(size);
+ const sc=targetH/Math.max(size.y,.001);root.scale.multiplyScalar(sc);
+ const box2=new THREE.Box3().setFromObject(root);root.position.y-=box2.min.y;
+ root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+ const grp=new THREE.Group();grp.add(root);
+ grp.position.set(x,groundY(x,z),z);grp.rotation.y=rotY;
+ if(targetH>5){const sz=new THREE.Vector3();box2.getSize(sz);
+  const ctr=new THREE.Vector3();box2.getCenter(ctr);
+  addPlinth251(grp,x,z,rotY,sz.x*.94,sz.z*.94,ctr.x,ctr.z);}
+ scene.add(grp);registerCull(grp,x,z,cullR||125);MODELS251.clones.push(grp);return grp;
+}
+function wetDark251(root,tint,rough){
+ root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+  const mats=Array.isArray(o.material)?o.material:[o.material];
+  mats.forEach(m=>{if(m&&m.color){m.color.multiply(new THREE.Color(tint));m.roughness=rough;m.metalness=Math.max(m.metalness||0,.18);m.envMapIntensity=1.25;}});}});
+}
+/* hero car: Mint Classic Indian Sedan CC0, dark wet navy, mirrors carGroup */
+setTimeout(()=>loadModel250('car',g=>{
+ const root=g.scene;const size=normalizeModel(root,1.52);
+ root.scale.x*=1.16;root.scale.y*=0.97;root.scale.z*=1.28;
+ size.x*=1.16;size.y*=0.97;size.z*=1.28; /* real sedan proportions */
+ wetDark251(root,0x35455e,.3); /* white classic -> dark wet navy */
+ const grp=new THREE.Group();grp.add(root);scene.add(grp);
+ MODELS251.car=grp;MODELS251.carSize=[+size.x.toFixed(2),+size.y.toFixed(2),+size.z.toFixed(2)];
+ const hl=new THREE.MeshStandardMaterial({color:0xfff2c4,emissive:0xffdf8a,emissiveIntensity:2.2});
+ MODELS251.lamps=[];
+ [-.62,.62].forEach(x=>{const h=new THREE.Mesh(new THREE.SphereGeometry(.11,12,10),hl);
+  h.position.set(x,.62,size.z/2+.02);grp.add(h);MODELS251.lamps.push(h);});
+ const tl=new THREE.MeshStandardMaterial({color:0x7e1d17,emissive:0xd8231a,emissiveIntensity:1.4});
+ [-.62,.62].forEach(x=>{const t=new THREE.Mesh(new THREE.SphereGeometry(.09,12,10),tl);
+  t.position.set(x,.66,-size.z/2-.03);grp.add(t);});
+ window.__syncIndianCar=()=>{
+  if(!carGroup)return;
+  grp.visible=carGroup.visible;
+  grp.position.copy(carGroup.position);grp.position.y-=0.60;
+  grp.quaternion.copy(carGroup.quaternion);
+  grp.rotateY(Math.PI/2); /* car length Z -> carGroup forward X */
+ };
+ window.__syncIndianCar();
+ window.__headlightAudit252=()=>{try{window.__syncIndianCar();
+  scene.updateMatrixWorld(true);
+  return MODELS251.lamps.map((lamp,i)=>{
+   const lp=new THREE.Vector3();lamp.getWorldPosition(lp);
+   const beam=window.__carBeams252[i];
+   const apex=new THREE.Vector3(2.12,0.02,i?-.62:.62);
+   carGroup.localToWorld(apex);
+   const sp=new THREE.Vector3();carLight.getWorldPosition(sp);
+   return {lamp:lp.toArray().map(v=>+v.toFixed(2)),
+    beamApex:apex.toArray().map(v=>+v.toFixed(2)),
+    lampToApex:+lp.distanceTo(apex).toFixed(3),
+    spot:sp.toArray().map(v=>+v.toFixed(2))};});}catch(e){return String(e&&e.message||e)}};
+}),400);
+/* traditional Kerala house = tea shop + village houses (both Mint houses) */
+setTimeout(()=>loadModel250('house2',g=>{
+ const root=g.scene;normalizeModel(root,6.4);MODELS251.house2Template=root;
+ root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});
+ const grp=new THREE.Group();grp.add(root);
+ grp.position.set(LOC.tea.x,groundY(LOC.tea.x,LOC.tea.z),LOC.tea.z);grp.rotation.y=2.5;
+ {const b=new THREE.Box3().setFromObject(root),sz=new THREE.Vector3(),ct=new THREE.Vector3();
+  b.getSize(sz);b.getCenter(ct);
+  addPlinth251(grp,LOC.tea.x,LOC.tea.z,2.5,sz.x*.94,sz.z*.94,ct.x,ct.z);}
+ scene.add(grp);registerCull(grp,LOC.tea.x,LOC.tea.z,130);MODELS251.teaHouse=grp;
+ /* tea sign + steel glasses on a wood counter in front */
+ const signTex=canvasTex(512,128,(c,w,h)=>{c.fillStyle='#5e1a14';c.fillRect(0,0,w,h);
+  c.strokeStyle='#d8a94e';c.lineWidth=6;c.strokeRect(8,8,w-16,h-16);
+  c.fillStyle='#fff3d6';c.textAlign='center';c.font='bold 54px sans-serif';c.fillText('ചായക്കട',w/2,62);
+  c.font='bold 32px sans-serif';c.fillStyle='#d8a94e';c.fillText('TEA SHOP · ചായ · കടി',w/2,106);});
+ const sign=new THREE.Mesh(new THREE.PlaneGeometry(5.2,1.3),
+  new THREE.MeshStandardMaterial({map:signTex,roughness:.65,side:THREE.DoubleSide}));
+ const sx=LOC.tea.x+4.6,sz=LOC.tea.z+4.2;
+ sign.position.set(sx,groundY(sx,sz)+3.1,sz);sign.rotation.y=2.5;sign.castShadow=true;scene.add(sign);
+ const counter=new THREE.Group();counter.position.set(sx,groundY(sx,sz),sz);counter.rotation.y=2.5;
+ box(3.4,.12,1.0,M.wood,0,.95,0,counter);box(3.2,.85,.85,M.woodDark,0,.45,0,counter);
+ for(let i=0;i<6;i++)cyl(.055,.045,.13,M.metal,-1.3+i*.5,1.08,.18,counter,10);
+ const kettle=cyl(.17,.21,.36,M.metal,1.25,1.2,-.15,counter,14);kettle.castShadow=true;
+ scene.add(counter);registerCull(counter,sx,sz,110);
+ /* village: Mint houses where code houses stood */
+ const spots=[[-88,44,.4],[-99,52,-.3],[-78,54,.15],[-96,34,.9],[-80,36,-.5],[-66,74,.6],[-34,-38,.7]];
+ spots.forEach((p,i)=>{
+  const t=(i%2&&MODELS250.houseTemplate)?MODELS250.houseTemplate:root;
+  cloneModel251(t,p[0],p[1],p[2]+2.2,6.0+i%3*.5,125);});
+}),1600);
+/* coconut palms (Mint CC0) around Bend 10 / tea / tharavadu, culled */
+setTimeout(()=>loadModel250('palm',g=>{
+ const root=g.scene;normalizeModel(root,8.5);MODELS251.palmTemplate=root;
+ const spots=[[46,-112],[71,-111],[40,-132], /* v2.5.3: was [63,-116], trunk filled Bend 10 wide frame */[66,-134],[52,-104],[-64,14],[-80,30],[-62,34],
+  [-8,-44],[-24,-58],[-26,-44],[-58,44],[-92,58],[58,-140],[36,-120]];
+ spots.forEach((p,i)=>cloneModel251(root,p[0],p[1],i*1.7,7.6+(i%4)*.9,120));
+}),2000);
+window.__models251=()=>({car:MODELS251.carSize||null,clones:MODELS251.clones.length,
+ hidden:MODELS251.hidden,traffic:typeof trafficCars!=='undefined'?trafficCars.length:-1,
+ codeHousesVisible:(window.__codeHouses||[]).filter(g=>g.visible).length,
+ roadTex:window.__roadTexSize||null,err:window.__modelErr||null});
+
+/* Indian hero rework on existing Mixamo rig (no suitable free Indian
+   rigged model found licence-checked; honest retexture + hair/beard) */
+function indianHero(root,bones){
+ const seen=new Set();
+ root.traverse(o=>{
+  if(!o.isMesh||!o.material)return;
+  const mats=Array.isArray(o.material)?o.material:[o.material];
+  o.material=mats.map(m=>{
+   if(seen.has(m))return m;seen.add(m);
+   const c=m.clone();
+   if(c.color){
+    const hsl={};c.color.getHSL(hsl);
+    if(hsl.l>.42&&hsl.s<.55)c.color.set(0x8a5a3b);        /* Indian brown skin */
+    else if(hsl.l<=.42&&hsl.s<.4)c.color.set(0x2c3e63);   /* jeans */
+    else c.color.set(0x1f6f6b);                            /* present-day shirt */
+    c.roughness=.72;
+   }
+   return c;
+  });
+  if(o.material.length===1)o.material=o.material[0];
+ });
+ const head=bones&&bones['mixamorigHead'];
+ if(head){
+  const hairMat=new THREE.MeshStandardMaterial({color:0x11100f,roughness:.85});
+  const hair=new THREE.Mesh(new THREE.SphereGeometry(.118,18,14),hairMat);
+  hair.name='indianHair';hair.scale.set(.96,1.02,1.02);
+  hair.position.set(0,.045,-.012);hair.castShadow=true;head.add(hair);
+  const fringe=new THREE.Mesh(new THREE.SphereGeometry(.112,18,10),hairMat);
+  fringe.scale.set(.98,.55,.98);fringe.position.set(0,.085,.028);head.add(fringe);
+  const beard=new THREE.Mesh(new THREE.SphereGeometry(.095,16,12),hairMat);
+  beard.name='indianBeard';beard.scale.set(.82,.62,.6);
+  beard.position.set(0,-.07,.058);head.add(beard);
+ }
+ window.__indianHero=true;
+}
 
 /* ================= main loop ================= */
 loadSettings();
@@ -8754,3 +9781,345 @@ function startFrameLoop(){
 }
 addEventListener('DOMContentLoaded',startFrameLoop);
 setTimeout(startFrameLoop,900);
+
+
+
+/* ===== v2.5.3 GLAZING vehicles (Ameen: glazing vehicle effects) =====
+   Glossy wet paint on the downloaded sedan + Kerala bus:
+   MeshPhysicalMaterial clearcoat, low-roughness wet panels,
+   PMREM environment from the clarens_night_02 sky already in the
+   package (composited with warm lamp / moon glints), rain-droplet
+   clearcoat-normal detail, wet tyre sheen, reflective glass,
+   sprite headlight glow (no full-screen bloom pass: 30 FPS cap
+   and iPhone heat matter more), wet-road reflection streaks,
+   lightning env pulse, nilavilakku warm point light.
+   Quality tiers: Low = clearcoat/glow/streaks off, Medium =
+   reduced, High = full. Auto-quality scales gloss only, never
+   vehicle identity. Quality kept, no over-compression. */
+const GLAZE253={ready:false,enabled:true,quality:null,mats:[],halos:[],streaks:[],
+ envNight:null,envDay:null,lampLight:null,counts:{},err:null};
+(function glaze253(){
+ try{
+  const PH=window.CHURAM_PH250;
+  /* --- rain droplet normal detail (one shared 256px canvas) --- */
+  function dropletTex(){
+   const c=document.createElement('canvas');c.width=c.height=256;
+   const g=c.getContext('2d');g.fillStyle='rgb(128,128,255)';g.fillRect(0,0,256,256);
+   let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+   for(let i=0;i<420;i++){
+    const x=rnd()*256,y=rnd()*256,r=1+rnd()*3.4;
+    const gr=g.createRadialGradient(x-r*.4,y-r*.4,0,x,y,r);
+    gr.addColorStop(0,'rgba(190,190,255,.95)');
+    gr.addColorStop(.55,'rgba(128,128,255,.55)');
+    gr.addColorStop(1,'rgba(96,96,235,0)');
+    g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+   }
+   /* a few run-down streaks */
+   for(let i=0;i<46;i++){
+    const x=rnd()*256,y=rnd()*200,l=18+rnd()*46;
+    const gr=g.createLinearGradient(x,y,x,y+l);
+    gr.addColorStop(0,'rgba(170,170,255,.8)');gr.addColorStop(1,'rgba(128,128,255,0)');
+    g.fillStyle=gr;g.fillRect(x-1,y,2,l);
+   }
+   const t=new THREE.CanvasTexture(c);
+   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,3);t.anisotropy=4;
+   return t;
+  }
+  const dropTex=dropletTex();
+  /* --- radial glow sprite texture (fake bloom, no post pass) --- */
+  function glowTex(){
+   const c=document.createElement('canvas');c.width=c.height=128;
+   const g=c.getContext('2d');
+   const gr=g.createRadialGradient(64,64,0,64,64,64);
+   gr.addColorStop(0,'rgba(255,244,205,1)');
+   gr.addColorStop(.25,'rgba(255,224,150,.55)');
+   gr.addColorStop(.6,'rgba(255,200,110,.16)');
+   gr.addColorStop(1,'rgba(255,190,90,0)');
+   g.fillStyle=gr;g.fillRect(0,0,128,128);
+   return new THREE.CanvasTexture(c);
+  }
+  const glowT=glowTex();
+  function addHalo(parent,x,y,z,scale,color,opacity){
+   const m=new THREE.SpriteMaterial({map:glowT,color:color||0xffe9bb,
+    transparent:true,opacity:opacity||.85,depthWrite:false,
+    blending:THREE.AdditiveBlending});
+   const s=new THREE.Sprite(m);s.position.set(x,y,z);
+   s.scale.set(scale,scale,1);s.renderOrder=20;parent.add(s);
+   GLAZE253.halos.push(s);return s;
+  }
+  /* --- wet road reflection streak texture --- */
+  function streakTex(){
+   const c=document.createElement('canvas');c.width=64;c.height=256;
+   const g=c.getContext('2d');
+   const gr=g.createLinearGradient(0,0,0,256);
+   gr.addColorStop(0,'rgba(255,238,190,.95)');
+   gr.addColorStop(.35,'rgba(255,220,150,.42)');
+   gr.addColorStop(1,'rgba(255,205,120,0)');
+   g.fillStyle=gr;
+   /* broken wet streak: vertical dashes with soft edges */
+   let seed=13;const rnd=()=>{seed=(seed*48271)%2147483647;return seed/2147483647;};
+   for(let y=0;y<256;y+=4){
+    const w=34*(1-y/300)*(0.55+rnd()*0.7);
+    g.globalAlpha=.35+rnd()*.65;
+    g.fillRect(32-w/2+(rnd()*6-3),y,w,3);
+   }
+   const t=new THREE.CanvasTexture(c);return t;
+  }
+  const streakT=streakTex();
+  function addStreak(parent,x,y,z,len,wid,rotY,color,opacity){
+   const m=new THREE.Mesh(new THREE.PlaneGeometry(wid,len),
+    new THREE.MeshBasicMaterial({map:streakT,color:color||0xffdf9e,
+     transparent:true,opacity:opacity||.5,depthWrite:false,
+     blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+   m.rotation.order='YXZ';m.rotation.y=rotY||0;m.rotation.x=-Math.PI/2;
+   m.position.set(x,y,z);m.renderOrder=6;parent.add(m);
+   GLAZE253.streaks.push(m);return m;
+  }
+  /* --- PMREM night environment from clarens_night_02 --- */
+  function buildEnv(){
+   if(!PH||!PH.night_sky)return;
+   const img=new Image();
+   img.onload=()=>{
+    try{
+     const c=document.createElement('canvas');c.width=1024;c.height=512;
+     const g=c.getContext('2d');
+     g.drawImage(img,0,0,1024,512);
+     g.fillStyle='rgba(8,14,24,.12)';g.fillRect(0,0,1024,512);
+     /* warm lamp / tea-shop glints low on the horizon */
+     [[180,300,150,'255,178,92'],[760,315,120,'255,166,80'],[520,330,90,'255,196,120']]
+      .forEach(p=>{
+       const gr=g.createRadialGradient(p[0],p[1],0,p[0],p[1],p[2]);
+       gr.addColorStop(0,'rgba('+p[3]+',.95)');
+       gr.addColorStop(.3,'rgba('+p[3]+',.38)');
+       gr.addColorStop(1,'rgba('+p[3]+',0)');
+       g.fillStyle=gr;g.fillRect(0,0,1024,512);});
+     /* cool moon / lightning glint high */
+     const mg=g.createRadialGradient(660,90,0,660,90,190);
+     mg.addColorStop(0,'rgba(215,232,255,1)');
+     mg.addColorStop(.22,'rgba(170,200,240,.45)');
+     mg.addColorStop(1,'rgba(150,185,235,0)');
+     g.fillStyle=mg;g.fillRect(0,0,1024,512);
+     /* wet ground bounce */
+     const bg=g.createLinearGradient(0,330,0,512);
+     bg.addColorStop(0,'rgba(40,52,44,0)');bg.addColorStop(1,'rgba(16,24,20,.85)');
+     g.fillStyle=bg;g.fillRect(0,330,1024,182);
+     const tex=new THREE.CanvasTexture(c);
+     tex.mapping=THREE.EquirectangularReflectionMapping;
+     tex.colorSpace=THREE.SRGBColorSpace;
+     const pm=new THREE.PMREMGenerator(renderer);
+     pm.compileEquirectangularShader();
+     const rt=pm.fromEquirectangular(tex);
+     GLAZE253.envDay=scene.environment;
+     GLAZE253.envNight=rt.texture;
+     if(GLAZE253.enabled&&GLAZE253.quality!=='low')scene.environment=rt.texture;
+     GLAZE253.envReady=true;
+     tex.dispose();pm.dispose();
+    }catch(e){GLAZE253.err='env:'+(e&&e.message||e);}
+   };
+   img.src=PH.night_sky;
+  }
+  /* --- material classification + physical upgrade --- */
+  function classify(mesh,mat){
+   const n=((mesh.name||'')+' '+(mat.name||'')).toLowerCase();
+   if(/glass|window|windshield|windscreen|mirror/.test(n))return 'glass';
+   if(/tyre|tire|wheel|rubber/.test(n))return 'tyre';
+   if(/chrome|metal|rim|hub|steel|aluminium|aluminum/.test(n))return 'chrome';
+   if(/light|lamp|head|tail|indicator|bulb|lens/.test(n))return 'lamp';
+   const c=mat.color;
+   if(mat.transparent&&mat.opacity<.92)return 'glass';
+   if(c){
+    const mx=Math.max(c.r,c.g,c.b),mn=Math.min(c.r,c.g,c.b);
+    if(mx<.09&&!mat.map)return 'tyre';            /* near-black, no map */
+    if((mat.metalness||0)>.55&&mx-mn<.12)return 'chrome';
+    if(mx<.22&&c.b>c.r*1.25&&!mat.map)return 'glass'; /* dark blue-grey */
+   }
+   return 'paint';
+  }
+  function upgrade(root,kind){
+   if(!root)return 0;
+   const cache=new Map();let changed=0;
+   root.traverse(o=>{
+    if(!o.isMesh||!o.material)return;
+    if(o.userData.glazeUp){o.material=o.userData.glazeUp;return;}
+    const mats=Array.isArray(o.material)?o.material:[o.material];
+    const out=mats.map(mat=>{
+     if(cache.has(mat))return cache.get(mat);
+     if(mat.userData&&mat.userData.glaze253){cache.set(mat,mat);return mat;}
+     const cls=classify(o,mat);
+     let nm;
+     if(cls==='lamp'){
+      nm=mat; /* keep emissive lamp mats; glow sprites do the bloom */
+     }else{
+      nm=new THREE.MeshPhysicalMaterial({
+       color:mat.color?mat.color.clone():new THREE.Color(0xffffff),
+       map:mat.map||null,
+       normalMap:mat.normalMap||null,
+       normalScale:mat.normalScale?mat.normalScale.clone():new THREE.Vector2(1,1),
+       roughnessMap:mat.roughnessMap||null,
+       metalnessMap:mat.metalnessMap||null,
+       aoMap:mat.aoMap||null,
+       emissive:mat.emissive?mat.emissive.clone():new THREE.Color(0),
+       emissiveMap:mat.emissiveMap||null,
+       emissiveIntensity:mat.emissiveIntensity||1,
+       transparent:!!mat.transparent,opacity:mat.opacity===undefined?1:mat.opacity,
+       side:kind==='bus'?THREE.DoubleSide:mat.side,alphaTest:mat.alphaTest||0,
+       vertexColors:!!mat.vertexColors
+      });
+      const bus=kind==='bus';
+      if(cls==='paint'){
+       nm.roughness=bus?.48:.16;
+       nm.metalness=Math.min(mat.metalness||0,.15);
+       nm.clearcoat=bus?.55:1;nm.clearcoatRoughness=bus?.34:.05;
+       nm.clearcoatNormalMap=dropTex;
+       nm.clearcoatNormalScale=new THREE.Vector2(.4,.4);
+       nm.envMapIntensity=bus?.55:2.6; /* v2.5.4 bus faded, car glazing */
+       if(!bus&&nm.color)nm.color.multiplyScalar(1.65);
+       nm.specularIntensity=bus?.7:1.35;
+      }else if(cls==='glass'){
+       nm.roughness=.05;nm.metalness=0;
+       nm.clearcoat=1;nm.clearcoatRoughness=.05;
+       nm.normalMap=dropTex;nm.normalScale=new THREE.Vector2(.18,.18);
+       nm.envMapIntensity=2.5;nm.specularIntensity=1.2;if(kind==='bus'){nm.opacity=Math.max(nm.opacity,.88);nm.depthWrite=true;}
+       if(nm.color)nm.color.multiplyScalar(.72);
+      }else if(cls==='tyre'){
+       nm.roughness=.36;nm.metalness=0;      /* wet tyre sheen */
+       nm.clearcoat=.55;nm.clearcoatRoughness=.32;
+       nm.envMapIntensity=1.15;
+      }else{ /* chrome */
+       nm.roughness=.13;nm.metalness=1;
+       nm.clearcoat=.6;nm.clearcoatRoughness=.12;
+       nm.envMapIntensity=2.3;
+      }
+      nm.userData.glaze253={cls:cls,kind:kind,
+       env:nm.envMapIntensity,coat:nm.clearcoat,rough:nm.roughness};
+      GLAZE253.mats.push(nm);
+      GLAZE253.counts[kind+':'+cls]=(GLAZE253.counts[kind+':'+cls]||0)+1;
+      changed++;
+     }
+     cache.set(mat,nm);
+     if(!o.userData.glazeOrig)o.userData.glazeOrig=o.material;
+     return nm;
+    });
+    o.material=Array.isArray(o.material)?out:out[0];o.userData.glazeUp=o.material;
+   });
+   return changed;
+  }
+  function restore(root){
+   if(!root)return;
+   root.traverse(o=>{
+    if(o.isMesh&&o.userData.glazeOrig){o.material=o.userData.glazeOrig;}
+   });
+  }
+  /* --- dynamic holders: car streaks follow carGroup, bus static --- */
+  const carStreaks=new THREE.Group();scene.add(carStreaks);
+  addStreak(carStreaks,7.6,-.52,.62,11,.85,Math.PI/2,0xffdf9e,.5);
+  addStreak(carStreaks,7.6,-.52,-.62,11,.85,Math.PI/2,0xffdf9e,.5);
+  addStreak(carStreaks,-4.6,-.52,.62,5,.6,-Math.PI/2,0xff5a3c,.34);
+  addStreak(carStreaks,-4.6,-.52,-.62,5,.6,-Math.PI/2,0xff5a3c,.34);
+  let busStreaks=null,carDone=false,busDone=false;
+  function tryUpgrade(){
+   if(!carDone&&typeof MODELS251!=='undefined'&&MODELS251.car){
+    upgrade(MODELS251.car,'car');carDone=true;
+    /* headlight + tail glow sprites at the lamp spheres */
+    const size=MODELS251.carSize||[1.77,1.47,4.33];
+    addHalo(MODELS251.car,-.62,.62,size[2]/2+.1,1.05,0xffe9bb,.9);
+    addHalo(MODELS251.car,.62,.62,size[2]/2+.1,1.05,0xffe9bb,.9);
+    addHalo(MODELS251.car,-.62,.66,-size[2]/2-.08,.6,0xff6a4a,.7);
+    addHalo(MODELS251.car,.62,.66,-size[2]/2-.08,.6,0xff6a4a,.7);
+    if(MODELS251.lamps)MODELS251.lamps.forEach(l=>{
+     if(l.material&&l.material.emissiveIntensity!==undefined)
+      l.material.emissiveIntensity=3.4;});
+   }
+   if(!busDone&&typeof MODELS250!=='undefined'&&MODELS250.bus){
+    upgrade(MODELS250.bus,'bus');busDone=true;
+    /* warm reflection pool + streaks along the bus on wet road */
+    busStreaks=new THREE.Group();
+    busStreaks.position.copy(MODELS250.bus.position);
+    busStreaks.rotation.y=MODELS250.bus.rotation.y; /* v2.5.4 align to bus */
+    scene.add(busStreaks);
+    addStreak(busStreaks,.8,.07,8.0,6,.75,0,0xffe9bb,.4);
+    addStreak(busStreaks,-.8,.07,8.0,6,.75,0,0xffe9bb,.4);
+    addHalo(busStreaks,.82,1.12,4.78,1.1,0xffe9bb,.75);
+    addHalo(busStreaks,-.82,1.12,4.78,1.1,0xffe9bb,.75);
+   }
+   if(carDone&&busDone&&!GLAZE253.ready){
+    GLAZE253.ready=true;
+    /* nilavilakku warm point light: lamp reflection source */
+    try{
+     const lp=new THREE.PointLight(0xffb85c,14,11,1.8);
+     lp.position.set(NWO.lamp.x,groundY(NWO.lamp.x,NWO.lamp.z)+1.1,NWO.lamp.z);
+     scene.add(lp);GLAZE253.lampLight=lp;
+    }catch(e){}
+    applyGlazeQuality(true);
+   }
+  }
+  function applyGlazeQuality(force){
+   let q='medium';try{q=effectiveQuality();}catch(e){}
+   if(!force&&q===GLAZE253.quality)return;
+   GLAZE253.quality=q;
+   const f=q==='high'?1:q==='medium'?.78:.4;
+   GLAZE253.mats.forEach(m=>{
+    const u=m.userData.glaze253;if(!u)return;
+    m.envMapIntensity=u.env*f*(GLAZE253.enabled?1:.45);
+    m.clearcoat=q==='low'||!GLAZE253.enabled?0:u.coat*(q==='medium'?.75:1);
+    m.needsUpdate=true;
+   });
+   const glowOn=GLAZE253.enabled&&q!=='low';
+   GLAZE253.halos.forEach(h=>h.visible=glowOn);
+   GLAZE253.streaks.forEach(s=>s.visible=glowOn);
+   if(GLAZE253.envNight)
+    scene.environment=(GLAZE253.enabled&&q!=='low')?GLAZE253.envNight:GLAZE253.envDay;
+   if(GLAZE253.lampLight)GLAZE253.lampLight.visible=q!=='low';
+  }
+  buildEnv();
+  const poll=setInterval(()=>{tryUpgrade();applyGlazeQuality(false);
+   if(GLAZE253.ready&&GLAZE253.envReady)clearInterval(poll);},600);
+  setTimeout(()=>clearInterval(poll),45000);
+  /* per-frame: streak holder follows car, lightning env pulse,
+     lamp flicker. Cheap: one transform copy + few uniforms. */
+  let lastQ=0;
+  function tick(now){
+   requestAnimationFrame(tick);
+   if(now-lastQ>700){lastQ=now;applyGlazeQuality(false);tryUpgrade();}
+   if(typeof carGroup!=='undefined'&&carGroup){
+    carStreaks.visible=GLAZE253.enabled&&GLAZE253.quality!=='low'&&
+     carGroup.visible&&(isNight()||G.time>=17.6);
+    carStreaks.position.copy(carGroup.position);
+    carStreaks.quaternion.copy(carGroup.quaternion);
+   }
+   const flash=(typeof PH250!=='undefined'&&PH250.flash)||0;
+   if(flash>0&&GLAZE253.quality!=='low'){
+    const boost=1+flash*.65; /* v2.5.4 */
+    GLAZE253.mats.forEach(m=>{const u=m.userData.glaze253;
+     if(u)m.envMapIntensity=u.env*(GLAZE253.quality==='high'?1:.78)*boost;});
+   }
+   if(GLAZE253.lampLight&&GLAZE253.lampLight.visible)
+    GLAZE253.lampLight.intensity=13+Math.sin(now*.011)*1.6+Math.sin(now*.037)*1.1;
+  }
+  requestAnimationFrame(tick);
+  window.__glaze253={
+   audit:()=>({ready:GLAZE253.ready,enabled:GLAZE253.enabled,
+    quality:GLAZE253.quality,envNight:!!GLAZE253.envNight,
+    envApplied:scene.environment===GLAZE253.envNight,
+    counts:GLAZE253.counts,mats:GLAZE253.mats.length,
+    halos:GLAZE253.halos.length,streaks:GLAZE253.streaks.length,
+    lampLight:!!GLAZE253.lampLight,err:GLAZE253.err,
+    sample:GLAZE253.mats.slice(0,6).map(m=>({cls:m.userData.glaze253.cls,
+     kind:m.userData.glaze253.kind,coat:m.clearcoat,
+     coatRough:m.clearcoatRoughness,rough:m.roughness,
+     env:+m.envMapIntensity.toFixed(2),
+     drop:!!(m.clearcoatNormalMap||m.normalMap)}))}),
+   setEnabled:on=>{
+    GLAZE253.enabled=!!on;
+    if(on){tryUpgrade();
+     if(typeof MODELS251!=='undefined'&&MODELS251.car)upgrade(MODELS251.car,'car');
+     if(typeof MODELS250!=='undefined'&&MODELS250.bus)upgrade(MODELS250.bus,'bus');
+    }else{
+     if(typeof MODELS251!=='undefined')restore(MODELS251.car);
+     if(typeof MODELS250!=='undefined')restore(MODELS250.bus);
+    }
+    GLAZE253.quality=null;applyGlazeQuality(true);
+    return GLAZE253.enabled;}
+  };
+ }catch(e){GLAZE253.err=String(e&&e.message||e);window.__glaze253={audit:()=>({err:GLAZE253.err})};}
+})();
