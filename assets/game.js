@@ -1644,15 +1644,15 @@ function _pumpModels(){
     ()=>{_modelBusy=false;_pumpModels();});
   }catch(e){_modelBusy=false;_pumpModels();}
  };
- if(window.requestIdleCallback)requestIdleCallback(run,{timeout:400});
- else setTimeout(run,60);
+ if(window.requestIdleCallback)requestIdleCallback(run,{timeout:2500});
+ else setTimeout(run,160);
 }
 function _queueModel(name,cb,full){
  if(!THREE.GLTFLoader||!MODEL_B64[name])return;
  const prio=(name==='hero-survivor'||name==='sedan')?0:1;
  const job={name:name,cb:cb,full:full};
  if(prio===0)_modelQueue.unshift(job);else _modelQueue.push(job);
- setTimeout(_pumpModels,30);
+ setTimeout(_pumpModels,120);
 }
 function loadModel(name,cb){_queueModel(name,cb,false);}
 function loadModelFull(name,cb){_queueModel(name,cb,true);}
@@ -5208,7 +5208,7 @@ MX.stats=function(){
     if(n.tool)n.toolHome={pos:n.tool.position.clone(),rot:n.tool.rotation.clone()};
     n.mx=mxSetup(gltf,0.96);n.mesh.add(n.mx.root);MX.ready.sophie=true;mxNPCApply(n);}]
  ];
- jobs.forEach((job,i)=>setTimeout(()=>mxLoad(job[0],job[1]),350*i+150));
+ jobs.forEach((job,i)=>setTimeout(()=>mxLoad(job[0],job[1]),650*i+400));
 })();
 
 /* ---------- collectible resources ---------- */
@@ -7584,7 +7584,7 @@ const CINE_DRIVE=(()=>{const pts=CHURAM_PTS.slice().reverse().slice(0,-2)
  return path;})();
 /* v2.3.0-preview: "The Counting" in-engine story cinematic (Ameen
    rejected the AI-video opening; story film is rendered by the game
-   itself). v2.5.5: 11 scenes, 79s, 77.65s Manikandan narration (approved 22s exact first) + scary bed under it. */
+   itself). v2.5.5: 11 scenes, 88.5s, 87.04s natural-pace Manikandan narration (approved 22s exact first) + scary bed under it. */
 const CINE_SHOTS=[
  {dur:8,mode:'drive',carFrom:0.52,carTo:0.74,t0:23.15,t1:23.32,sound:'drive',bed:'night',silentNarration:false,
   mal:'ഇത് ചുരം റോഡാ. രാത്രിയാ. നല്ല മഴേം ഉണ്ട്. ഓൻ അപ്പൂപ്പന്റെ പഴയ വീട്ടിലേക്കാ പോന്നത്.',
@@ -7597,36 +7597,36 @@ const CINE_SHOTS=[
   mal:'ഈ ഗ്രാമത്തിൽ എല്ലാ ദിവസോം ഒരേ രാത്രി തന്നെയാ വീണ്ടും വരുന്നത്. വിളക്ക് കത്തി നിക്കണം.',
   en:'The same night returns in this village. The lamp must stay lit.',
   camA:[-65.2,1.65,28.2],camB:[-65.8,1.5,27.6],lookA:[-68.0,1.15,25.0],lookB:[-68.0,1.1,25.0]},
- {dur:6.5,mode:'key',t0:18.3,t1:18.55,sound:'lamp',bed:'night',silentNarration:false,
+ {dur:7.59,mode:'key',t0:18.3,t1:18.55,sound:'lamp',bed:'night',silentNarration:false,
   mal:'ഓന്റെ ബാഗിൽ അപ്പൂപ്പന്റെ പിച്ചള താക്കോൽ ഉണ്ടായിരുന്നു. കൂടെ ഒരു പഴയ ബസ് ടിക്കറ്റും. 1978-ലെ ടിക്കറ്റ്.',
   en:'In his bag: grandfather\'s brass key, and a 1978 bus ticket. The tharavadu waited.',
   camA:[-6,2.6,-40],camB:[-9,2.0,-43],lookA:[-16,1.6,-52],lookB:[-16,1.4,-52]},
- {dur:8.5,mode:'bus',t0:23.48,t1:23.66,sound:'drive',bed:'night',silentNarration:false,
+ {dur:9.93,mode:'bus',t0:23.48,t1:23.66,sound:'drive',bed:'night',silentNarration:false,
   mal:'ഒമ്പതാമത്തെ വളവിൽ സിഗ്നൽ പോയി. മുന്നിൽ ഒരു പഴയ ബസ്. ആ ബസ് ഈ കാലത്തുള്ളതല്ല.',
   en:'At bend nine the signal died. An old bus ahead — not from this time. He followed it to bend ten.',
   camA:[63,2.8,-115],camB:[59,2.0,-117.5],lookA:[50,1.5,-123],lookB:[50,1.5,-123]},
- {dur:8.5,mode:'tea',t0:18.05,t1:18.3,sound:'tea',bed:'day',lookNPC:'lolappan',silentNarration:false,
+ {dur:9.93,mode:'tea',t0:18.05,t1:18.3,sound:'tea',bed:'day',lookNPC:'lolappan',silentNarration:false,
   mal:'വളവ് കഴിഞ്ഞപ്പോ ബസ് കാണാനില്ല. താഴെ ഒരു ഗ്രാമം. വൈകുന്നേരം ആറ് മണി. ലൊലാപ്പൻ ചായ ഒഴിക്കുന്നു.',
   en:'The bus vanished. A village below, 6 PM. lolappan pours the first glass — for nobody.',
   camA:[-64.9,1.6,28.6],camB:[-65.9,1.45,27.3],lookA:[-68.0,1.1,25.0],lookB:[-68.0,1.05,25.0]},
- {dur:6.5,mode:'pappu',t0:18.4,t1:18.7,sound:'lamp',bed:'night',lookNPC:'Pappu',silentNarration:false,
+ {dur:7.59,mode:'pappu',t0:18.4,t1:18.7,sound:'lamp',bed:'night',lookNPC:'Pappu',silentNarration:false,
   mal:'പപ്പു മാത്രം പറഞ്ഞു... നീ വീണ്ടും വന്നല്ലോ. എല്ലാരും ഇന്നലെ മറക്കും. പപ്പുവിന് കുറച്ച് ഓർമ്മയുണ്ട്.',
   en:'Only Pappu said it: you came again. Everyone forgets yesterday. Pappu remembers a little.',
   camA:[-38.4,1.75,27.2],camB:[-39.0,1.6,26.6],lookA:[-40.9,1.25,24.5],lookB:[-40.9,1.25,24.5]},
- {dur:4,mode:'lamp',t0:18.7,t1:19.1,sound:'lamp',bed:'night',silentNarration:false,
+ {dur:4.67,mode:'lamp',t0:18.7,t1:19.1,sound:'lamp',bed:'night',silentNarration:false,
   mal:'രാത്രി ആകുന്നതിന് മുന്നേ വിളക്ക് കത്തിക്കണം. എണ്ണ തീരാൻ പാടില്ല.',
   en:'Before night, light the nilavilakku. The oil must not finish.',
   camA:[-5,2.4,-41],camB:[-7,2.0,-43],lookA:[-15,1.2,-51],lookB:[-15,1.2,-51]},
- {dur:5,mode:'foot',t0:21.2,t1:21.5,sound:'knock',bed:'silence',silentNarration:false,
+ {dur:5.84,mode:'foot',t0:21.2,t1:21.5,sound:'knock',bed:'silence',silentNarration:false,
   mal:'ജനലിന്റെ അടുത്ത് നനഞ്ഞ കാലടികൾ. ആ കാലടികൾ വീട്ടിലേക്കല്ല... വീട്ടിൽ നിന്ന് പുറത്തേക്കാ.',
   en:'Wet footprints by the window — not coming in. Going out.',
   camA:[-5.5,2.2,-42],camB:[-7.5,1.8,-44],lookA:[-14.5,0.8,-50],lookB:[-14.5,0.8,-50]},
- {dur:10,mode:'visitor',t0:21.5,t1:21.9,sound:'knock',bed:'silence',silentNarration:false,
+ {dur:11.68,mode:'visitor',t0:21.5,t1:21.9,sound:'knock',bed:'silence',silentNarration:false,
   mal:'അപ്പോഴാ പുറത്ത് നിന്ന് ഒരു വിളി കേട്ടത്. സ്വന്തം ആളുടെ ശബ്ദത്തിൽ. വാതിൽ തുറക്കരുത്.',
   en:'Then a call from outside, in a loved one\'s voice. Do not open the door.',
   whisperMal:'മോനേ… വാതിൽ തുറക്ക്… ഞാനാ…',whisperEn:'“Mone... open the door... it is me...”',whisperLatin:'Mone... vaathil thurakku... njaanaa...',
   camA:[-5,2.3,-41.5],camB:[-7,1.9,-43.5],lookA:[-14,1.2,-50],lookB:[-16,1.4,-52]},
- {dur:7.5,mode:'title',t0:23.95,t1:24.1,sound:'title',bed:'night',silentNarration:false,
+ {dur:8.77,mode:'title',t0:23.95,t1:24.1,sound:'title',bed:'night',silentNarration:false,
   mal:'ഒമ്പത് നാൽപ്പത്തേഴിന് മുന്നേ എല്ലാരെയും രക്ഷിക്കണം. ചുരം. പത്താമത്തെ വളവ്.',en:'Warn everyone before 9:47. CHURAM. BEND 10.',
   camA:[58.8,1.8,-124],camB:[66,7,-112],lookA:[56,1.2,-126],lookB:[52,1,-122]}
 ];
@@ -8046,6 +8046,11 @@ function decodeRecordedVoice(src){
    never blocks scene 1 — a clip whose buffer is not ready yet is
    decoded on demand by playRecordedVoice and plays as soon as it
    is ready, provided its scene is still current. */
+let _bend10Preloaded=false;
+function preloadBend10Voice(){if(_bend10Preloaded||!window.CHURAM_BEND10_VOICE||!AudioSys.ctx)return;_bend10Preloaded=true;
+ const go=()=>{try{decodeRecordedVoice(window.CHURAM_BEND10_VOICE).catch(()=>{_bend10Preloaded=false;});}catch(e){_bend10Preloaded=false;}};
+ if(window.requestIdleCallback)requestIdleCallback(go,{timeout:4000});else setTimeout(go,800);}
+window.__preloadBend10Voice=preloadBend10Voice;
 function preloadRecordedVoice(){
  if(!AudioSys.ctx)return null;
  if(recordedVoicePreloadPromise)return recordedVoicePreloadPromise;
@@ -8213,7 +8218,7 @@ function speakCineLines(shot,idx){
   try{CineBed.fadeMusic(0.32,0.8);}catch(e){}
   return;
  }
- if(idx>0){return;} // v2.5.5: one 77.65s narration file from scene 1 (approved 22s exact at start); music stays ducked, no TTS
+ if(idx>0){return;} // v2.5.5: one 87.04s natural-pace narration file from scene 1 (approved 22s exact at start); music stays ducked, no TTS
  /* a new scene never inherits the previous scene's recorded clip */
  stopRecordedVoice();
  const sceneNum=(typeof idx==='number'?idx:cine.shot)+1;
@@ -8275,7 +8280,7 @@ function stopNarration(){
 }
 function startCinematic(){
  try{fpsCooldown=Math.max(fpsCooldown,4);fpsFrames=0;fpsTime=0;fpsBadWindows=0;}catch(e){} /* v2.3.4 hitch grace */
- preloadRecordedVoice();
+ preloadRecordedVoice();preloadBend10Voice();
  AudioSys.stopMenuMusic(1.8);
  /* v2.3.2 clear smooth story: Ameen music from its best part at
     scene 1 start; synth wind/rain/insect/traffic peep sources muted */
@@ -8719,7 +8724,7 @@ function updateSoundHint(){
  }
 }
 function onAudioUnlocked(){
- preloadRecordedVoice();
+ preloadRecordedVoice();preloadBend10Voice();
  updateSoundHint();
  if(G.state==='menu'&&!$('menu').classList.contains('hidden'))AudioSys.startMenuMusic();
  updateSoundHint();
@@ -8883,16 +8888,16 @@ function applyQuality(){
  const q=effectiveQuality();
  /* v2.3.3 cooling tiers (Ameen iPhone heating): lower pixel ratio
     + shadow size per tier; DOM UI stays crisp at native res */
- const shadowSize=q==='high'?(IS_ANDROID?1024:1536):q==='medium'?1024:512;
+ const shadowSize=q==='high'?1024:q==='medium'?768:512;
  if(q==='high'){
-  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1.15:1.35));sun.castShadow=true;
+  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1.0:1.15));sun.castShadow=true;
  }else if(q==='medium'){
-  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1:1.15));
+  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?0.9:1.0));
   sun.castShadow=!IS_ANDROID; // shadow pass doubles draw cost on Android
  }else{
   renderer.setPixelRatio(IS_ANDROID?0.8:0.9);sun.castShadow=false;
  }
- window.__churamPerf={targetFps:30,quality:q,userQuality:G.quality,characterQuality:characterQuality(),autoStep:autoStep,
+ window.__churamPerf={targetFps:30,longTasks:0,maxLongTaskMs:0,quality:q,userQuality:G.quality,characterQuality:characterQuality(),autoStep:autoStep,
   pixelRatio:+renderer.getPixelRatio().toFixed(2),shadowSize:sun.castShadow?shadowSize:0};
  if(sun.castShadow&&sun.shadow.mapSize.x!==shadowSize){
   sun.shadow.mapSize.set(shadowSize,shadowSize);
@@ -9661,7 +9666,7 @@ refreshResumeButton();
    frames don't hitch on compile. */
 setTimeout(()=>{try{
  const warm=()=>{try{renderer.compile(scene,camera);}catch(e){}};
- if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:1500});else warm();
+ if(window.requestIdleCallback)requestIdleCallback(warm,{timeout:6000});else warm();
 }catch(e){}},600);
 /* FPS monitor for auto-quality (gameplay + cinematic only) */
 let fpsFrames=0,fpsTime=0,fpsCooldown=4,fpsGoodWindows=0,fpsBadWindows=0,fpsPendingStep=false;
@@ -9689,9 +9694,9 @@ function monitorFps(rawDt){
  if(fpsTime<1.5)return;
  const fps=fpsFrames/fpsTime;fpsFrames=0;fpsTime=0;
  if(window.__churamPerf)window.__churamPerf.fps=+fps.toFixed(1);
- if(fps<24&&effectiveQuality()!=='low'){
+ if(fps<26&&effectiveQuality()!=='low'){
   fpsGoodWindows=0;
-  if(++fpsBadWindows>=3){
+  if(++fpsBadWindows>=2){
    fpsBadWindows=0;
    if(G.state==='playing'){
     autoStep=Math.min(2,autoStep+1);fpsCooldown=5;applyQuality();
@@ -9710,6 +9715,7 @@ if(SOFT_GL){
  const gr=$('grain');if(gr)gr.style.display='none';
 }
 let lastT=performance.now(),acc=0,lastFrameT=0;
+try{if(window.PerformanceObserver){new PerformanceObserver(l=>{for(const e of l.getEntries()){if(window.__churamPerf){window.__churamPerf.longTasks++;window.__churamPerf.maxLongTaskMs=Math.max(window.__churamPerf.maxLongTaskMs,Math.round(e.duration));}}}).observe({entryTypes:['longtask']});}}catch(e){}
 function frame(now){
  requestAnimationFrame(frame);
  if(document.hidden){lastT=now;return;}
@@ -9767,7 +9773,7 @@ function frame(now){
   /* shadow map refresh throttle: sun/player move slowly; a full
      shadow re-render every frame was a steady Android cost + spikes */
   frame._shT=(frame._shT||0)+dt;
-  if(sun.castShadow&&sun.intensity>0.05&&frame._shT>0.8){frame._shT=0;renderer.shadowMap.needsUpdate=true;}
+  if(sun.castShadow&&sun.intensity>0.05&&frame._shT>1.6){frame._shT=0;renderer.shadowMap.needsUpdate=true;}
   /* menu has an opaque photo background: render 3D only ~1x/sec there */
   if(G.state==='menu'&&(frame._menuN=(frame._menuN||0)+1)%15!==0){/* skip render */}
   else if(!SOFT_GL||(frame._n=(frame._n||0)+1)%4===0)renderer.render(scene,camera);
