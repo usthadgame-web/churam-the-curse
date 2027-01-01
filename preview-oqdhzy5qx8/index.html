@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <link rel="icon" href="data:,">
-<title>CHURAM: THE CURSE OF DARKNESS</title>
+<title>CHURAM: BEND 10</title>
 <meta name="theme-color" content="#05070d">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -70,7 +70,7 @@ button{font-family:inherit;cursor:pointer}
 #stFill{background:linear-gradient(90deg,#2e7d4f,#57c785)}
 #huFill{background:linear-gradient(90deg,#b06a1e,#e09a3e)}
 #thFill{background:linear-gradient(90deg,#256b8e,#4db3dd)}
-#weaponLine{margin-top:7px;font-size:11px;color:#e8dcc0;font-weight:700}
+#loopHud{font-size:12px;font-weight:800;line-height:1.55;color:#f2ead8}.loopClock{font-size:20px;color:#ffd98a}.loopClock span{font-size:11px;color:#cbbd97}.oilBar{display:inline-block;width:74px;height:8px;border:1px solid rgba(216,169,78,.6);border-radius:99px;vertical-align:middle;overflow:hidden}.oilBar i{display:block;height:100%;background:linear-gradient(90deg,#b96a1e,#ffd98a)}
 #weaponLine b{color:#d8a94e}
 #missionBox{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);max-width:min(480px,44cqw);text-align:center;padding:8px 16px;background:linear-gradient(180deg,rgba(8,12,9,.72),rgba(8,12,9,.35));border:1px solid rgba(216,169,78,.25);border-radius:10px;}
 #missionTitle{font-family:Cinzel,Georgia,'Times New Roman',serif;font-size:13px;font-weight:700;letter-spacing:.14em;color:#d8a94e;text-transform:uppercase}
@@ -330,23 +330,18 @@ body.android #gameTitle{filter:none}
 <div id="damageVignette"></div>
 
 <div id="hud" class="hidden">
-  <div id="vitals">
-    <div class="vrow"><span>HEALTH</span><div class="vbar"><div class="vfill" id="hpFill" style="width:100%"></div></div></div>
-    <div class="vrow"><span>HUNGER</span><div class="vbar"><div class="vfill" id="huFill" style="width:100%"></div></div></div>
-    <div class="vrow"><span>THIRST</span><div class="vbar"><div class="vfill" id="thFill" style="width:100%"></div></div></div>
-    <div id="weaponLine">Weapon: <b id="weaponName">Fists</b></div>
-  </div>
+  <div id="vitals"><div id="loopHud"></div></div>
   <div id="missionBox">
-    <div id="missionTitle">The Journey</div>
-    <div id="missionText">Follow the forest path</div>
+    <div id="missionTitle">1 · Rain Drive · Bend 10</div>
+    <div id="missionText">പത്താമത്തെ വളവിന്റെ ബോർഡ് നോക്ക്.</div>
     <div id="missionDist"></div>
   </div>
   <div id="compass">N</div>
   <div id="topRight">
-    <div id="clockBox"><div id="clockTime">6:00 AM</div><div id="clockPhase">Day 1 · Dawn</div></div>
+    <div id="clockBox"><div id="clockTime">6:00 PM</div><div id="clockPhase">Loop 1 · 1978 · Rain</div></div>
     <div id="topBtns">
       <button class="iconBtn" id="btnMap" aria-label="Map">🗺️</button>
-      <button class="iconBtn" id="btnInv" aria-label="Backpack">🎒</button>
+      <button class="iconBtn" id="btnInv" aria-label="Journal">📓</button>
       <button class="iconBtn" id="btnPause" aria-label="Pause">⏸️</button>
     </div>
   </div>
@@ -357,8 +352,6 @@ body.android #gameTitle{filter:none}
     <button class="actBtn" id="btnTorch"><span class="ic">🔦</span>LIGHT</button>
     <button class="actBtn" id="btnRun"><span class="ic">🏃</span>RUN</button>
     <button class="actBtn" id="btnUse"><span class="ic">✋</span>USE</button>
-    <button class="actBtn" id="btnCrouch"><span class="ic">🧎</span>SNEAK</button>
-    <button class="actBtn" id="btnAtk"><span class="ic">👊</span>ATTACK</button>
     <button class="actBtn" id="btnJump"><span class="ic">⬆️</span>JUMP</button>
   </div>
 </div>
@@ -368,20 +361,20 @@ body.android #gameTitle{filter:none}
   <div class="menuMist m3"></div>
   <div class="menuMist m1"></div>
   <div class="menuMist m2"></div>
-  <div id="menuChapter">Chapter 1<br><b>Wayanad · 2026</b></div>
+  <div id="menuChapter">CHAPTER 1<br><b>BEND 10 · 1978</b></div>
   <div id="menuInner">
-    <div id="menuKicker">Kerala · Wayanad · v2.3.8-preview</div>
+    <div id="menuKicker">Kerala · Kozhikode Malayalam · v2.5.5-preview</div>
     <h1 id="gameTitle">CHURAM</h1>
     <div id="titleRule"><span class="diamond"></span><span class="line"></span></div>
-    <div id="gameSub">THE CURSE OF DARKNESS</div>
-    <div id="gameMal">ചുരം: ഇരുളിന്റെ ശാപം</div>
-    <p id="menuStory">Something stepped into your headlights on the Churam hairpin road — and you crashed. In the forest below, something ancient is waiting to be picked up. Explore by day. Build shelter before dark. And when something knocks at night — do not open the door.</p>
-    <button class="menuBtn primary" id="btnStart"><span class="ic">▶</span><span class="lbl">START GAME<small>Story intro · Malayalam narration</small></span><span class="chev">›</span></button>
+    <div id="gameSub">BEND 10</div>
+    <div id="gameMal">ചുരം: പത്താമത്തെ വളവ്</div>
+    <p id="menuStory">ഈ റോഡിൽ ഒമ്പത് വളവേ ഉള്ളൂ. പക്ഷേ ഇന്ന് പത്താമത്തെ വളവ് കണ്ടു. ആ വളവ് കഴിഞ്ഞാ, സമയം പുറകോട്ട് പോകും. ഒരേ രാത്രി വീണ്ടും വീണ്ടും വരും. വിളക്ക് കെട്ടാ, ഓല് വീട്ടിനുള്ളിൽ കേറും.</p>
+    <button class="menuBtn primary" id="btnStart"><span class="ic">▶</span><span class="lbl">START GAME<small>Bend 10 · Kozhikode Malayalam story</small></span><span class="chev">›</span></button>
     <button class="menuBtn hidden" id="btnContinue"><span class="ic">↻</span><span class="lbl">RESUME GAME<small id="continueSub">Continue where you left</small></span><span class="chev">›</span></button>
-    <button class="menuBtn" id="btnHow"><span class="ic">?</span><span class="lbl">HOW TO PLAY<small>Controls &amp; survival guide</small></span><span class="chev">›</span></button>
+    <button class="menuBtn" id="btnHow"><span class="ic">?</span><span class="lbl">HOW TO PLAY<small>Loop · lamp · clues</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnSettings"><span class="ic">⚙</span><span class="lbl">SETTINGS<small>Music · narration · graphics</small></span><span class="chev">›</span></button>
     <button class="menuBtn" id="btnCredits"><span class="ic">✦</span><span class="lbl">CREDITS<small>The world of Churam</small></span><span class="chev">›</span></button>
-    <div id="menuFoot">Third-person survival horror · 12-minute day &amp; night cycle<br>Joystick + drag to look on phone · WASD + mouse on desktop · v2.3.8-preview</div>
+    <div id="menuFoot">Loop mystery · 6:00 PM to 9:47 PM · Journal clues stay after reset<br>Joystick + drag to look · v2.5.5-preview · AMEEN WAKIF</div>
   </div>
   <button id="menuSoundHint" type="button">🔊 TAP FOR SOUND · theme music</button>
 </div>
@@ -412,13 +405,13 @@ body.android #gameTitle{filter:none}
 
 <div class="overlay hidden" id="invOverlay">
   <div class="panel">
-    <h2>BACKPACK</h2>
-    <div class="sub" id="invSub">Eat, drink and heal before the night takes you.</div>
+    <h2>CLUE JOURNAL</h2>
+    <div class="sub" id="invSub">Key, ticket, photo, oil. Clues stay after 9:47.</div>
     <h3>Supplies</h3>
     <div class="invGrid" id="invGrid"></div>
-    <h3>Craft</h3>
+    <h3>Clues</h3>
     <div id="craftList"></div>
-    <h3>Shelter</h3>
+    <h3>Lamp</h3>
     <div id="buildList"></div>
     <div class="closeRow"><button class="bigBtn primary" data-close="invOverlay">CLOSE</button></div>
   </div>
@@ -427,7 +420,7 @@ body.android #gameTitle{filter:none}
 <div class="overlay hidden" id="pauseOverlay">
   <div class="panel">
     <h2>PAUSED</h2>
-    <div class="sub">The forest waits. It is patient.</div>
+    <div class="sub">9:47 വരെ സമയം ഉണ്ട്.</div>
     <div class="closeRow" style="flex-direction:column">
       <button class="bigBtn primary" data-close="pauseOverlay">RESUME</button>
       <button class="bigBtn" id="btnPauseSettings">SETTINGS</button>
@@ -448,7 +441,7 @@ body.android #gameTitle{filter:none}
     <div class="setRow"><span>Graphics quality</span>
       <select id="setQuality"><option value="high">Cinematic</option><option value="medium">Balanced</option><option value="low">Low (battery)</option></select></div>
     <div class="setRow"><span>Camera sensitivity</span><input type="range" id="setSens" min="40" max="200" value="100"></div>
-    <div class="setRow"><span>Day / night cycle</span><span style="color:#d8a94e">12 minutes</span></div>
+    <div class="setRow"><span>Loop clock</span><span style="color:#d8a94e">6:00 PM – 9:47 PM</span></div>
     <div class="setRow"><span id="voiceStatus">Narration: recorded Malayalam voice</span><button class="toggleBtn" id="setTestSound">TEST SOUND</button></div>
     <p class="sub" style="margin:10px 0 0;line-height:1.55">No sound at all? Check the iPhone silent switch and volume — web games obey both. The story opening is narrated in Malayalam with a recorded voice — the narration toggle and volume above control it.</p>
     <div class="closeRow"><button class="bigBtn primary" data-close="settingsOverlay">DONE</button></div>
@@ -458,24 +451,24 @@ body.android #gameTitle{filter:none}
 <div class="overlay hidden" id="howOverlay">
   <div class="panel">
     <h2>HOW TO PLAY</h2>
-    <p>Survive the curse. Follow the gold mission marker, gather supplies in daylight, build your shelter, and face what comes after dark. A full day and night lasts <b>12 real minutes</b> — night is when they hunt.</p>
+    <p>6:00 PM മുതൽ 9:47 PM വരെ ഒരു രാത്രി. തെളിവുകൾ എടുക്കൂ, ജേണലിൽ വെക്കൂ, വിളക്ക് കത്തിക്കൂ, 9:47-ന് മുമ്പ് എല്ലാവരെയും മാറ്റൂ.</p>
     <h3>Phone controls</h3>
     <div class="ctrlTable">
       <div><b>Left joystick</b> — move</div><div><b>Drag right side</b> — camera</div>
-      <div><b>RUN</b> — sprint (loud!)</div><div><b>SNEAK</b> — crouch, quiet</div>
-      <div><b>ATTACK</b> — punch / weapon</div><div><b>USE</b> — pick up, talk, open</div>
-      <div><b>LIGHT</b> — flashlight</div><div><b>🗺️ 🎒</b> — map &amp; backpack</div>
+      <div><b>RUN</b> — sprint (loud!)</div><div><b>JUMP</b> — jump</div>
+      <div><b>USE</b> — take clue / talk / open</div><div><b>📓</b> — clue journal</div>
+      <div><b>LIGHT</b> — flashlight</div><div><b>🗺️ 📓</b> — map &amp; journal</div>
     </div>
     <h3>Desktop controls</h3>
     <div class="ctrlTable">
       <div><b>W A S D</b> — move</div><div><b>Mouse drag</b> — camera</div>
       <div><b>Shift</b> — sprint</div><div><b>Space</b> — jump</div>
-      <div><b>C</b> — crouch</div><div><b>F / Click</b> — attack</div>
+      <div><b>E</b> — talk / take clue</div>
       <div><b>E</b> — interact</div><div><b>L</b> — flashlight</div>
-      <div><b>M</b> — map</div><div><b>I / Tab</b> — backpack</div>
+      <div><b>M</b> — map</div><div><b>I / Tab</b> — journal</div>
     </div>
-    <h3>Survival</h3>
-    <p>Watch health, hunger and thirst. You can run without getting tired. Collect wood, stone, food, water and medicine. Craft a stick and torch, upgrade your shelter with barricades. Enemies hear sprinting and see your flashlight — crouch in darkness to lose them. The Disguised One looks human… until she is close.</p>
+    <h3>The Loop</h3>
+    <p>6:00 PM to 9:47 PM loop. Keep the nilavilakku burning. Take clues, write them in the journal, prove the loop, warn everyone before 9:47. വിളക്ക് കെട്ടാ, ഓല് വീട്ടിനുള്ളിൽ കേറും.</p>
     <div class="closeRow"><button class="bigBtn primary" data-close="howOverlay">UNDERSTOOD</button></div>
   </div>
 </div>
@@ -483,10 +476,10 @@ body.android #gameTitle{filter:none}
 <div class="overlay hidden" id="creditsOverlay">
   <div class="panel">
     <h2>CREDITS</h2>
-    <p><b>CHURAM: THE CURSE OF DARKNESS</b><br>ചുരം: ഇരുളിന്റെ ശാപം</p>
-    <p>Concept, story and world design by <b>Ameen</b>. A fictionalised Kerala — Wayanad, Kozhikode and Malappuram — built as a browser survival-horror prototype.</p>
+    <p><b>CHURAM: BEND 10</b><br>ചുരം: പത്താമത്തെ വളവ്<br>AMEEN WAKIF</p>
+    <p>Concept, story and world design by <b>AMEEN WAKIF</b>.<br><br>Models: Zombie by Aiden Studios (CC-BY, Sketchfab) · Kerala Bus by rmxdesignz (CC-BY, Sketchfab) · Nilavilakku by connect2vineeth (CC-BY, Sketchfab) · Kerala Style House, Traditional Kerala House, Classic Indian Sedan Car, Coconut Palm Tree (CC0, Mint).<br>Textures: Poly Haven CC0 (asphalt_02, aerial_mud_1, brown_mud_leaves_01, rocks_ground_02, clarens_night_02). A fictionalised Kerala — Wayanad, Kozhikode and Malappuram — built as a browser loop-mystery horror game.</p>
     <p class="sub">Downloaded files (v2.0): 3D models — Kenney Nature, Car, City Suburban, City Commercial, City Roads, Furniture &amp; Graveyard Kits (kenney.nl) and Quaternius Universal Base Characters &amp; Universal Animation Library (quaternius.com); realistic characters + animations — Mixamo (mixamo.com, Adobe); photo textures — ambientCG (ambientcg.com). Kenney/Quaternius/ambientCG CC0; Mixamo characters used under Mixamo terms.</p>
-    <p class="sub">Single-player chapter 1 · Multiplayer, full open world and the final ending are future stages of the roadmap.</p>
+    <p class="sub">Chapter 1 · Bend 10 · 30-mission loop story in stages.</p>
     <div class="closeRow"><button class="bigBtn primary" data-close="creditsOverlay">CLOSE</button></div>
   </div>
 </div>
@@ -494,9 +487,9 @@ body.android #gameTitle{filter:none}
 <div class="overlay hidden" id="deathOverlay">
   <div class="panel" style="text-align:center">
     <h2 style="color:#d84a3c;font-size:34px">THE DARKNESS TOOK YOU</h2>
-    <p id="deathText">Something dragged you into the trees.</p>
+    <p id="deathText">9:47 ആയി. വീണ്ടും 6 മണി.</p>
     <div class="closeRow" style="flex-direction:column">
-      <button class="bigBtn primary" id="btnRetry">WAKE UP &amp; TRY AGAIN</button>
+      <button class="bigBtn primary" id="btnRetry">LOOP AGAIN · 6:00 PM</button>
       <button class="bigBtn" id="btnDeathMenu">MAIN MENU</button>
     </div>
   </div>
@@ -504,12 +497,12 @@ body.android #gameTitle{filter:none}
 
 <div class="overlay hidden" id="choiceOverlay">
   <div class="panel" style="text-align:center">
-    <h2>THE FINAL CHOICE</h2>
-    <p>The Guardian is fallen. The cursed object pulses in your hand like a second heart. The forest holds its breath. What will you do?</p>
+    <h2>WARNING PLAN</h2>
+    <p>9:47-ന് മുമ്പ് എല്ലാവരെയും സ്കൂൾ കുന്നിലേക്ക് മാറ്റണം.</p>
     <div class="closeRow" style="flex-direction:column">
-      <button class="bigBtn primary" data-ending="burn">🔥 BURN IT IN THE RITUAL FIRE</button>
-      <button class="bigBtn" data-ending="bury">⛏️ BURY IT BENEATH THE CAVE</button>
-      <button class="bigBtn" data-ending="keep">✋ KEEP IT — POWER HAS A PRICE</button>
+      <button class="bigBtn primary" data-ending="burn">🔔 WARN EVERYONE</button>
+      <button class="bigBtn" data-ending="bury">🏫 SCHOOL HILL</button>
+      <button class="bigBtn" data-ending="keep">🪔 KEEP THE LAMP BURNING</button>
     </div>
   </div>
 </div>
@@ -521,7 +514,7 @@ body.android #gameTitle{filter:none}
     <p id="endingText"></p>
     <p class="sub" id="endingStats"></p>
     <div class="closeRow" style="flex-direction:column">
-      <button class="bigBtn primary" id="btnFreeRoam">KEEP EXPLORING (FREE ROAM)</button>
+      <button class="bigBtn primary" id="btnFreeRoam">KEEP EXPLORING THE LOOP</button>
       <button class="bigBtn" id="btnEndingMenu">MAIN MENU</button>
     </div>
   </div>
@@ -530,7 +523,7 @@ body.android #gameTitle{filter:none}
 <div id="cine" class="hidden" aria-label="Story intro">
   <div class="cineBar top"></div>
   <div class="cineBar bottom"></div>
-  <div id="cineTitle">CHURAM<span>ചുരം: ഇരുളിന്റെ ശാപം</span></div>
+  <div id="cineTitle">CHURAM<span>ചുരം: പത്താമത്തെ വളവ്</span></div>
   <button id="btnSkipCine">SKIP ▸▸</button>
   <div id="cineSub"><div id="cineMal"></div><div id="cineEn"></div><div id="cineWhisper"></div></div>
   <div id="cineVoiceNote" class="hidden"></div>
@@ -543,15 +536,15 @@ body.android #gameTitle{filter:none}
 
 <div id="bootLoad" style="position:fixed;inset:0;z-index:200;background:#060a08;color:#f2ead8;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;font-family:system-ui,-apple-system,sans-serif;text-align:center;padding:24px">
 <div style="font-size:30px;font-weight:900;letter-spacing:.28em">CHURAM</div>
-<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">THE CURSE OF DARKNESS · v2.3.8-preview</div>
+<div style="font-size:13px;letter-spacing:.14em;color:#d8a94e;font-weight:700">BEND 10 · v2.5.5-preview</div>
 <div style="width:min(320px,80vw);height:8px;border:1px solid rgba(216,169,78,.5);border-radius:99px;overflow:hidden"><div id="bootBar" style="height:100%;width:2%;background:#d8a94e;transition:width .3s"></div></div>
 <div id="bootMsg" style="font-size:14px;font-weight:600">Loading…</div>
-<div style="font-size:12px;color:#b9ac8d;max-width:340px">Smooth version is back. First time only: downloading about 12 MB. After this it opens fast, even offline.</div>
+<div style="font-size:12px;color:#b9ac8d;max-width:340px">Bend 10 loop mode. First time only: downloading. After this it opens fast, even offline.</div>
 <button id="bootRetry" style="display:none;padding:12px 26px;border-radius:99px;border:1px solid #d8a94e;background:rgba(216,169,78,.15);color:#f2ead8;font-size:15px;font-weight:800">Tap to retry</button>
 </div>
 <script>
 (function(){
- var files=[["../assets/three.min.js", "3D engine"], ["../assets/rb-models-1.js", "game models"], ["../assets/rb-models-2.js", "game models"], ["../assets/rb-models-3.js", "game models"], ["../assets/rb-models-4.js", "game models"], ["../assets/rb-models-5.js", "game models"], ["../assets/rb-tex-1.js", "photo textures"], ["../assets/rb-tex-2.js", "photo textures"], ["../assets/ph-assets.js", "forest detail"], ["../assets/cs-assets.js", "crash forest"], ["../assets/mx-assets.js", "realistic characters"], ["../assets/cine230.js", "story voice + scary sounds"], ["../assets/npc-voices.js", "NPC Malayalam voices"], ["../assets/game.js", "game + voice"]];
+ var files=[["../assets/three.min.js", "3D engine"], ["../assets/rb-models-1.js", "game models"], ["../assets/rb-models-2.js", "game models"], ["../assets/rb-models-3.js", "game models"], ["../assets/rb-models-4.js", "game models"], ["../assets/rb-models-5.js", "game models"], ["../assets/rb-tex-1.js", "photo textures"], ["../assets/rb-tex-2.js", "photo textures"], ["../assets/ph-assets.js", "forest detail"], ["../assets/cs-assets.js", "crash forest"], ["../assets/mx-assets.js", "realistic characters"], ["../assets/cine230.js", "story voice + scary sounds"], ["../assets/npc-voices.js", "NPC Malayalam voices"], ["../assets/bend10-models-1.js", "downloaded models"], ["../assets/bend10-models-2.js", "downloaded models"], ["../assets/bend10-models-3.js", "downloaded models"], ["../assets/bend10-models-4.js", "downloaded models"], ["../assets/bend10-models-5.js", "downloaded models"], ["../assets/bend10-models-6.js", "downloaded models"], ["../assets/bend10-models-7.js", "downloaded models"], ["../assets/bend10-models-8.js", "downloaded models"], ["../assets/bend10-models-9.js", "downloaded models"], ["../assets/bend10-models-10.js", "downloaded models"], ["../assets/bend10-models-11.js", "downloaded models"], ["../assets/bend10-models-12.js", "downloaded models"], ["../assets/bend10-models-13.js", "downloaded models"], ["../assets/bend10-models-14.js", "downloaded models"], ["../assets/bend10-models-15.js", "downloaded models"], ["../assets/bend10-ph-1.js", "wet road textures"], ["../assets/bend10-ph-2.js", "wet road textures"], ["../assets/bend10-ph-3.js", "wet road textures"], ["../assets/bend10-ph-4.js", "wet road textures"], ["../assets/bend10-ph-5.js", "wet road textures"], ["../assets/bend10-voice-1.js", "Kozhikode narration"], ["../assets/game.js", "game + voice"]];
  var bar=document.getElementById('bootBar'),msg=document.getElementById('bootMsg'),retry=document.getElementById('bootRetry'),box=document.getElementById('bootLoad');
  var i=0;
  function step(){
@@ -560,7 +553,7 @@ body.android #gameTitle{filter:none}
   msg.textContent='Loading '+f[1]+'… '+(i+1)+' of '+files.length;
   bar.style.width=Math.round((i/files.length)*100)+'%';
   var sc=document.createElement('script');
-  sc.src=f[0]+'?v=424';
+  sc.src=f[0]+'?v=430';
   sc.onload=function(){i++;bar.style.width=Math.round((i/files.length)*100)+'%';setTimeout(step,30);};
   sc.onerror=function(){msg.textContent='Download stopped at '+f[1]+'. Check internet and retry.';retry.style.display='block';};
   document.body.appendChild(sc);

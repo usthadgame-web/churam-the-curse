@@ -5,7 +5,7 @@
    after one full online load the preview opens offline.
    Only ever deletes its own churam-preview-* caches, never the
    root Coming Soon cache. Bump CACHE_VERSION when shell changes. */
-const CACHE_VERSION = 'churam-preview-v2.3.8-2026-12-31';
+const CACHE_VERSION = 'churam-preview-v2.5.5-2027-01-01';
 
 const CORE = [
   './',
