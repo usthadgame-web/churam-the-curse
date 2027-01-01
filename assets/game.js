@@ -2834,7 +2834,7 @@ addNPC('lolappan — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
  null);
 addNPC('Abbas Kai',-84,40.5,1.2,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x3f6b62,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.9}),beard:true,bareLegs:true,sandal:true,sleeveSkin:true,mundu:true},null);
-addNPC('Pappu',-40.9,24.5,2.9,
+addNPC('SI Rajan',-40.9,24.5,2.9,
  {top:new THREE.MeshStandardMaterial({color:0x4a5d3a,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x3d4a32,roughness:.9}),cap:0x4a5d3a,beard:true},null);
 addNPC('Farmer Kuriyakos',70,99,-0.8,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0x9c4a32,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0xd8cfb8,roughness:.9}),bareLegs:true,sandal:true,sleeveSkin:true,mundu:true,moustache:true},null);
@@ -2973,7 +2973,7 @@ setNPCRoute(npcs[1],'villager',[
 setNPCRoute(npcs[2],'guard',[
  [-40.9,24.5,'patrol',2.4],[-41.1,30.2,'patrol',2.2],[-40.4,36,'patrol',2.4],
  [-39.2,39.5,'patrol',2.6],[-40.4,36,'patrol',1.2],[-41.1,30.2,'patrol',1.2]],1.25,'knife');
-/* Pappu night torch: emissive bulb + cheap beam cone.
+/* SI Rajan night torch: emissive bulb + cheap beam cone.
    No dynamic light, so no shader recompile spike at nightfall. */
 const _torchM=new THREE.Matrix4(),_torchQ=new THREE.Quaternion(),_torchP=new THREE.Quaternion();
 (function guardTorch(){
@@ -2986,7 +2986,7 @@ const _torchM=new THREE.Matrix4(),_torchQ=new THREE.Quaternion(),_torchP=new THR
  cone.rotation.x=-Math.PI/2;cone.position.set(0,.02,3.6);g.add(cone);
  g.visible=false;n.torch=g;attachGuardTorch(n);
 })();
-/* v2.3.8: Pappu's torch belongs in his LEFT hand (knife is right).
+/* v2.3.8: SI Rajan's torch belongs in his LEFT hand (knife is right).
    It used to sit at a fixed root offset (-.48,1.18,.28), so while he
    walked in the story his arm swung away and the torch floated in
    the air in front of him (Ameen 2026-12-31). Attach to whichever
@@ -3017,7 +3017,7 @@ function orientGuardTorch(n){
 setNPCRoute(npcs[3],'farmer',[
  [70,99,'hoe',5],[75.5,105.5,'plant',4.5],[64,108,'water',4.5],
  [57.5,100.5,'hoe',5],[65,95.5,'carry',2.5]],1.0,'hoe');
-[['lolappan',0],['Abbas Kai',1],['Pappu',2],['Farmer Kuriyakos',3]].forEach(pair=>{
+[['lolappan',0],['Abbas Kai',1],['SI Rajan',2],['Farmer Kuriyakos',3]].forEach(pair=>{
  npcs[pair[1]].nameLabel=makeNameLabel(pair[0]);
  npcs[pair[1]].mesh.add(npcs[pair[1]].nameLabel);});
 /* Ambient villagers: exactly 12 named NPCs — 4 road, 4 farming, 4 selling. */
@@ -3302,7 +3302,7 @@ function updateLivingNPCs(dt,t){
  let night=false;try{night=isNight();}catch(e){}
  if(night&&!_npcNight){_npcNight=true;
   for(const n of npcs){
-   if(n.name==='Pappu')continue; // he alone patrols at night
+   if(n.name==='SI Rajan')continue; // he alone patrols at night
    if(n.home){n.x=n.home.x;n.z=n.home.z;}n.wp=0;n.wait=0;n.talkHold=false;n.moving=false;
    n.mesh.visible=false;
   }
@@ -3326,7 +3326,7 @@ function updateLivingNPCs(dt,t){
      n.mixer.update(dt);}
     else{n.action='serve';animateNPCWork(n,t);}
     continue;}
-  if(night&&n.name!=='Pappu'){n.mesh.visible=false;continue;}
+  if(night&&n.name!=='SI Rajan'){n.mesh.visible=false;continue;}
   const dxP=P.x-n.x,dzP=P.z-n.z,distP=Math.hypot(dxP,dzP);
   if(cullCheck){
    const low=(typeof G!=='undefined'&&G.quality==='low');
@@ -3525,7 +3525,7 @@ function makeKSRTCBus(){
 function roadRouteSamples(curve,count,yFn){
  const pts=curve.getSpacedPoints(count),out=[];let len=0;
  for(let i=0;i<pts.length;i++){
-  if(i>0)len+=pts[i].distanceTo(pts[i-1]);
+  if(i>33)len+=pts[i].distanceTo(pts[i-1]);
   out.push({x:pts[i].x,z:pts[i].z,y:yFn(pts[i]),cum:len});
  }
  return {pts:out,len:len};
@@ -4803,7 +4803,7 @@ const CS=(()=>{
  const only=(q.match(/[?&]cs=([a-z]+)/)||[])[1]||'all';
  const on=g=>only==='all'||only===g;
  window.__CS_SKY=on('sky');
- window.CHARACTER_SLOT={mixamo:'v2.2.1-preview brian-hero leonard-abbas sophie-meenoli swat-pappu',fallback:'old-characters-on-low'};
+ window.CHARACTER_SLOT={mixamo:'v2.2.1-preview brian-hero leonard-abbas sophie-meenoli swat-sirajan',fallback:'old-characters-on-low'};
  const meshes=[];let groundPatch=null,hiddenOld=0;
  function quality(){try{return G.quality;}catch(e){return 'medium';}} /* v2.3.4: user tier, auto-quality must not swap look */
  let seed2=424242;const rnd=()=>{seed2=(seed2*16807)%2147483647;return (seed2-1)/2147483646;};
@@ -5031,7 +5031,7 @@ const CS=(()=>{
    humanoid stays as instant fallback until the model parses. */
 (function upgradeNPCs(){
  const map={'lolappan — Tea Shop Owner':'npc-lolappan','Abbas Kai':'npc-kuriyakos',
-            'Pappu':'npc-pappu','Farmer Kuriyakos':'npc-kuriyakos'};
+            'SI Rajan':'npc-sirajan','Farmer Kuriyakos':'npc-kuriyakos'};
  npcs.forEach(n=>{
   const name=map[n.name];if(!name)return;
   loadModelFull(name,gltf=>{
@@ -5046,7 +5046,7 @@ const CS=(()=>{
     n.oldRoot=root;n.oldMixer=mixer;n.oldActions=oldActions;
     /* v2.2.2 fix: never overwrite n.actions here — if Mixamo already
        loaded, clobbering actions made Walk play on the invisible old
-       rig while the visible Mixamo body idled (Pappu ghost-glide). */
+       rig while the visible Mixamo body idled (SI Rajan ghost-glide). */
     if(!(n.mx&&useMixamoCharacters()))n.actions=oldActions;
     let hand=null,handL=null;root.traverse(o=>{if(o.name==='hand_r')hand=o;if(o.name==='hand_l')handL=o;});
     n.oldHand=hand;n.oldHandL=handL;
@@ -5069,7 +5069,7 @@ const CS=(()=>{
 
 
 /* ===== v2.2.1-preview Mixamo characters (test build, not pushed) =====
-   Brian = hero, Leonard = Abbas Kai, Sophie = Meenoli, Swat Guy = Pappu
+   Brian = hero, Leonard = Abbas Kai, Sophie = Meenoli, Swat Guy = SI Rajan
    (no rifle geometry in his mesh; Brian idle/walk retargeted by bone
    name instead of the Rifle_Walk pose). Converted in-house from the
    Mixamo FBX downloads: simplified (hero 14.5k tris, NPCs ~7.8k),
@@ -5198,7 +5198,7 @@ MX.stats=function(){
     }
     playerMesh.add(hero.mx.root);MX.ready.brian=true;mxHeroApply();
   }],
-  ['swat',gltf=>{const n=npcs.find(x=>x.name==='Pappu');if(!n)return;
+  ['swat',gltf=>{const n=npcs.find(x=>x.name==='SI Rajan');if(!n)return;
     n.mx=mxSetup(gltf,0.97);n.mx.root.position.y=-0.06; /* Brian hips track sits higher than Swat legs: feet grounded, no hover */
     n.mesh.add(n.mx.root);MX.ready.swat=true;mxNPCApply(n);}],
   ['leonard',gltf=>{const n=npcs.find(x=>x.name==='Abbas Kai');if(!n)return;
@@ -5837,15 +5837,15 @@ document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',
 /* ================= missions ================= */
 const MISSIONS=[
  {title:'1 · Rain Drive · Bend 10',text:()=>'മഴയാ. സിഗ്നൽ പോയി. പഴയ ബസിന്റെ പുറകേ പോയി. പത്താമത്തെ വളവിന്റെ ബോർഡ് നോക്ക്.',target:()=>({x:53.5,z:-120.5})},
- {title:'2 · Tea Shop · 6 PM',text:()=>!G.flags.nwoTea?'ചായക്കടയിലേക്ക് പോ. ലോലപ്പനെ കാണൂ. ഫോണിൽ തീയതി തെറ്റാ.':'പപ്പുവിനെ കാണൂ. ഓന് ഇന്നലെ ഓർമ്മയുണ്ട്.',target:()=>!G.flags.nwoTea?LOC.tea:(()=>{const n=npcs.find(v=>v.name==='Pappu');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};})()},
+ {title:'2 · Tea Shop · 6 PM',text:()=>!G.flags.nwoTea?'ചായക്കടയിലേക്ക് പോ. ലോലപ്പനെ കാണൂ. ഫോണിൽ തീയതി തെറ്റാ.':'എസ്.ഐ. രാജൻവിനെ കാണൂ. ഓന് ഇന്നലെ ഓർമ്മയുണ്ട്.',target:()=>!G.flags.nwoTea?LOC.tea:(()=>{const n=npcs.find(v=>v.name==='SI Rajan');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};})()},
  {title:'3 · Tharavadu Key',text:()=>'അപ്പൂപ്പന്റെ താക്കോൽ കൊണ്ട് തറവാട് തുറക്ക്. ഫോട്ടോയും ഡയറിയും എടുക്കൂ.',target:()=>LOC.shelter},
  {title:'4 · Lamp Oil',text:()=>!G.flags.nwoOil?'ചായക്കടയുടെ അടുത്ത് നിന്ന് വിളക്കെണ്ണ എടുക്കൂ.':'മൂടൽ വരുന്നതിന് മുമ്പ് നിലവിളക്ക് കത്തിക്കൂ.',target:()=>!G.flags.nwoOil?({x:-66,z:28}):LOC.shelter},
  {title:'5 · Wet Footprints',text:()=>{const n=(G.flags.loop&&G.flags.loop.foot)||0;return 'നനഞ്ഞ കാൽപ്പാടുകൾ നോക്ക്. മൂന്നെണ്ണം കണ്ടെത്ത്. ('+n+'/3)';},target:()=>loopFootTarget()},
  {title:'6 · First Night Voice',text:()=>G.flags.nwoNight?'വിളക്ക് കത്തി നിക്കണം. വാതിൽ തുറക്കരുത്. 9:47 വരെ അകത്ത് നിക്കൂ.':'രാത്രി ആകുന്നതിന് മുമ്പ് തറവാട്ടിൽ വിശ്രമിക്കൂ. വിളക്ക് കത്തിച്ച് വെക്കൂ.',target:()=>LOC.shelter},
- {title:'7 · 9:47 · Same Evening Again',text:()=>!G.flags.loopTea2?'വീണ്ടും 6 മണി. ചായക്കടയിൽ പോയി നോക്ക്. എല്ലാം അതേ പോലെ.':'പപ്പുവിന്റെ അടുത്ത് പോ. ഡയറി കാണിക്കൂ.',target:()=>!G.flags.loopTea2?LOC.tea:(()=>{const n=npcs.find(v=>v.name==='Pappu');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};})()},
- {title:'8 · Prove the Loop',text:()=>'പപ്പുവിന് ഫോട്ടോയും ഡയറിയും കാണിക്കൂ. ഓൻ വിശ്വസിക്കും.',target:()=>{const n=npcs.find(v=>v.name==='Pappu');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};}},
+ {title:'7 · 9:47 · Same Evening Again',text:()=>!G.flags.loopTea2?'വീണ്ടും 6 മണി. ചായക്കടയിൽ പോയി നോക്ക്. എല്ലാം അതേ പോലെ.':'എസ്.ഐ. രാജൻവിന്റെ അടുത്ത് പോ. ഡയറി കാണിക്കൂ.',target:()=>!G.flags.loopTea2?LOC.tea:(()=>{const n=npcs.find(v=>v.name==='SI Rajan');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};})()},
+ {title:'8 · Prove the Loop',text:()=>'എസ്.ഐ. രാജൻവിന് ഫോട്ടോയും ഡയറിയും കാണിക്കൂ. ഓൻ വിശ്വസിക്കും.',target:()=>{const n=npcs.find(v=>v.name==='SI Rajan');return n?{x:n.x,z:n.z}:{x:-40.9,z:24.5};}},
  {title:'9 · Three Clues',text:()=>{const c=(G.flags.loop&&G.flags.loop.clues)||[];return 'മൂന്ന് തെളിവ് എടുക്കൂ: ബസ് ടിക്കറ്റ് ബോർഡ്, സ്കൂൾ പേപ്പർ, കുട്ടികളുടെ ചിത്രം. ('+c.filter(x=>['ticket','paper','drawing'].includes(x)).length+'/3)';},target:()=>loopClueTarget()},
- {title:'10 · Warning Plan',text:()=>!G.flags.loopOil2?'വിളക്കെണ്ണ വീണ്ടും എടുക്കൂ. വിളക്ക് നിറക്കൂ.':'സ്കൂൾ കുന്നിലേക്ക് പോ. പപ്പുവിനോട് പറയൂ: നാളെ എല്ലാവരെയും മാറ്റണം.',target:()=>!G.flags.loopOil2?({x:-66,z:28}):LOC.academy},
+ {title:'10 · Warning Plan',text:()=>!G.flags.loopOil2?'വിളക്കെണ്ണ വീണ്ടും എടുക്കൂ. വിളക്ക് നിറക്കൂ.':'സ്കൂൾ കുന്നിലേക്ക് പോ. എസ്.ഐ. രാജൻവിനോട് പറയൂ: നാളെ എല്ലാവരെയും മാറ്റണം.',target:()=>!G.flags.loopOil2?({x:-66,z:28}):LOC.academy},
  {title:'Chapter 1 Complete · The Loop',text:()=>'ഒരേ രാത്രി വീണ്ടും വരും. പക്ഷേ ഇപ്പോ നിനക്ക് ഓർമ്മയുണ്ട്. ജേണൽ നോക്ക്. Chapter 2 അടുത്തത്.',target:()=>null}
 ];
 function nearestPickupTarget(type){
@@ -5906,7 +5906,7 @@ function nearestInteract(){
  function add(x,z,r,label,fn,prio){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn,prio:prio||0});}
  for(const p of pickups){if(p.taken)continue;
   add(p.x,p.z,3.1,'Collect '+ITEMS[p.type].name+(p.amount>1?' ×'+p.amount:''),()=>collectPickup(p));}
- for(const n of npcs){if(isNight()&&n.name!=='Pappu')continue;const qp=(G.flags.nwo===2&&(n.name==='Pappu'||n.name.indexOf('lolappan')===0))?-1:0;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n),qp);}
+ for(const n of npcs){if(isNight()&&n.name!=='SI Rajan')continue;const qp=(G.flags.nwo===2&&(n.name==='SI Rajan'||n.name.indexOf('lolappan')===0))?-1:0;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n),qp);}
  /* v2.5 old mode removed */
  
  try{nwoInteract((x,z,r,l,f)=>add(x,z,r,l,f,-2));}catch(e){}
@@ -6012,20 +6012,20 @@ function firstNightEvent(){
 }
 function talkNPC(n){
  n.talkHold=true;
- if(G.flags.nwo===2&&G.flags.nwoTea&&n.name==='Pappu'&&!G.flags.nwoPappu){
+ if(G.flags.nwo===2&&G.flags.nwoTea&&n.name==='SI Rajan'&&!G.flags.nwoRajan){
   try{playNpcVoice(n);}catch(e){}
-  showDialogue('Pappu — Village Guard',['“You again. No — do not look shocked. You came yesterday also. And the day before. Only you and I remember.”',
+  showDialogue('SI Rajan — Village Guard',['“You again. No — do not look shocked. You came yesterday also. And the day before. Only you and I remember.”',
    '“This village is stuck in one evening in 1978. The landslide night. At 9:47 the rain-fog comes, and the day starts again. Everyone else forgets.”',
    '“Your grandfather knew the hill would fall. He ran to warn us — and failed. The loop recognised his blood, so it pulled you back. Use his brass key. Open the tharavadu.”'],
-   ()=>{G.flags.nwoPappu=true;nwoAdvance(3,2);toast('🗝️ Tharavadu key','Open grandfather\'s house. Take his photo.');});
+   ()=>{G.flags.nwoRajan=true;nwoAdvance(3,2);toast('🗝️ Tharavadu key','Open grandfather\'s house. Take his photo.');});
   return;
  }
  if(G.flags.nwo===2&&!G.flags.nwoTea&&n.name.indexOf('lolappan')===0){
   try{playNpcVoice(n);}catch(e){}
   showDialogue('lolappan — Tea Shop Owner',['“Sit, mone. Tea. Steel glass, hot. You came behind the old bus, yes?”',
    '“Your phone? No network here. And check the date — 1978. This evening never finishes. Rain, fog, and at 9:47 the hill falls.”',
-   '“Meenoli, give him banana leaf. Mone, find Pappu. He is the only one who remembers yesterday. And that ticket in your bag — keep it safe.”'],
-   ()=>{G.flags.nwoTea=true;updateMissionHUD();writeSave(false);toast('☕ Tea shop · 6 PM','Find Pappu. He remembers.');});
+   '“Meenoli, give him banana leaf. Mone, find SI Rajan. He is the only one who remembers yesterday. And that ticket in your bag — keep it safe.”'],
+   ()=>{G.flags.nwoTea=true;updateMissionHUD();writeSave(false);toast('☕ Tea shop · 6 PM','Find SI Rajan. He remembers.');});
   return;
  }
  try{playNpcVoice(n);}catch(e){}
@@ -6047,13 +6047,13 @@ function talkNPC(n){
    '“It does not hunt the village, child. It guards the circle. The others… the others hunt.”']);
   return;
  }
- if(n.name==='Pappu'){
+ if(n.name==='SI Rajan'){
   if(isNight()){
-   showDialogue('Pappu',['“Everyone else is inside. Good. The forest is honest only at night — people are not.”',
+   showDialogue('SI Rajan',['“Everyone else is inside. Good. The forest is honest only at night — people are not.”',
     '“I protect these trees, so the trees warn me. Three people missing this month, and the department still says ‘wild animals’.”',
     '“The curse is not hunting the village, friend. Something woke it, and it is looking for what was taken. Think about the future before you run. Crouch, stay dark, and do not answer if the trees call your name.”']);
   }else{
-   showDialogue('Pappu',['“I am Pappu, the guard here. These trees are my family — cut one, and the whole churam feels it.”',
+   showDialogue('SI Rajan',['“I am SI Rajan, the guard here. These trees are my family — cut one, and the whole churam feels it.”',
     '“Three people missing this month. Department says ‘wild animals’. I know many truths about this forest, but some truths only come out at night.”',
     '“Protect nature today, and nature protects our tomorrow. Remember that.”']);
   }
@@ -6082,7 +6082,7 @@ function talkNPC(n){
 const NPC_VOICES={
  'lolappan':['npc-lolappan.mp3','ചായ വേണോ മോനേ? ആദ്യത്തെ ഗ്ലാസ്... അത് എപ്പോഴും അവൾക്കുള്ളതാണ്.'],
  'Farmer Kuriyakos':['npc-kuriyakos.mp3','കൊട്ടകൾ എണ്ണി വെച്ചിട്ടുണ്ട് മോനേ. ഒന്ന് കുറഞ്ഞാൽ... ഞാൻ വീട്ടിൽ കയറും.'],
- 'Pappu':['npc-pappu.mp3','ഞാൻ ചുവടുകൾ എണ്ണാറുണ്ട്. എണ്ണം തെറ്റിയാൽ... അവൾ വരും.'],
+ 'SI Rajan':['npc-sirajan.mp3','ഞാൻ ചുവടുകൾ എണ്ണാറുണ്ട്. എണ്ണം തെറ്റിയാൽ... അവൾ വരും.'],
  'Abbas Kai':['npc-abbas.mp3','എന്റെ ഉമ്മൂമ്മ അവളെ കണ്ടിട്ടുണ്ട്. പേര് വിളിച്ചാൽ തിരിഞ്ഞു നോക്കരുത്.'],
  'mimmi':['npc-mimmi.mp3','ചേട്ടാ, റോഡിൽ ഒറ്റയ്ക്ക് നടക്കരുത്. അവൾ പിന്നാലെ എണ്ണും.'],
  'Yesu Das':['npc-yesudas.mp3','ബസ് വരാൻ വൈകും. അതുവരെ ഇവിടെ നിൽക്കൂ, ഒറ്റയ്ക്ക് പോകരുത്.'],
@@ -6263,7 +6263,7 @@ function updateNpcVoices(dt){
  const night=isNight();
  let best=null,bd=3.4;
  for(const n of npcs){
-  if(night&&n.name!=='Pappu')continue;
+  if(night&&n.name!=='SI Rajan')continue;
   if(!n.mesh.visible)continue;
   const d=Math.hypot(n.x-P.x,n.z-P.z);
   if(d<bd){bd=d;best=n;}
@@ -7609,9 +7609,9 @@ const CINE_SHOTS=[
   mal:'വളവ് കഴിഞ്ഞപ്പോ ബസ് കാണാനില്ല. താഴെ ഒരു ഗ്രാമം. വൈകുന്നേരം ആറ് മണി. ലൊലാപ്പൻ ചായ ഒഴിക്കുന്നു.',
   en:'The bus vanished. A village below, 6 PM. lolappan pours the first glass — for nobody.',
   camA:[-64.9,1.6,28.6],camB:[-65.9,1.45,27.3],lookA:[-68.0,1.1,25.0],lookB:[-68.0,1.05,25.0]},
- {dur:7.59,mode:'pappu',t0:18.4,t1:18.7,sound:'lamp',bed:'night',lookNPC:'Pappu',silentNarration:false,
-  mal:'പപ്പു മാത്രം പറഞ്ഞു... നീ വീണ്ടും വന്നല്ലോ. എല്ലാരും ഇന്നലെ മറക്കും. പപ്പുവിന് കുറച്ച് ഓർമ്മയുണ്ട്.',
-  en:'Only Pappu said it: you came again. Everyone forgets yesterday. Pappu remembers a little.',
+ {dur:7.59,mode:'rajan',t0:18.4,t1:18.7,sound:'lamp',bed:'night',lookNPC:'SI Rajan',silentNarration:false,
+  mal:'എസ്.ഐ. രാജൻ മാത്രം പറഞ്ഞു... നീ വീണ്ടും വന്നല്ലോ. എല്ലാരും ഇന്നലെ മറക്കും. എസ്.ഐ. രാജൻവിന് കുറച്ച് ഓർമ്മയുണ്ട്.',
+  en:'Only SI Rajan said it: you came again. Everyone forgets yesterday. SI Rajan remembers a little.',
   camA:[-38.4,1.75,27.2],camB:[-39.0,1.6,26.6],lookA:[-40.9,1.25,24.5],lookB:[-40.9,1.25,24.5]},
  {dur:4.67,mode:'lamp',t0:18.7,t1:19.1,sound:'lamp',bed:'night',silentNarration:false,
   mal:'രാത്രി ആകുന്നതിന് മുന്നേ വിളക്ക് കത്തിക്കണം. എണ്ണ തീരാൻ പാടില്ല.',
@@ -7797,7 +7797,7 @@ function cineSound(kind){
  else if(kind==='lamp'){AudioSys.engineStop(0.5);}
  else if(kind==='knock'){AudioSys.engineStop(0.5);setTimeout(()=>AudioSys.knock(),1200);setTimeout(()=>AudioSys.knock(),2600);}
  else if(kind==='school'||kind==='football'){}
- else if(kind==='pappu'){}
+ else if(kind==='rajan'){}
  else if(kind==='village'){}
  else if(kind==='ghost'){AudioSys.engineStop(0.4);}
  else if(kind==='title'){}
@@ -8494,10 +8494,10 @@ function updateCinematic(dt){
   /* stage the counted village: place + hold featured NPCs */
   const stage=(name,x,z,ry)=>{const n=npcs.find(v=>v.name.indexOf(name)===0);if(!n)return;
    n.x=x;n.z=z;n.heading=ry;n.mesh.position.set(x,groundY(x,z),z);n.mesh.rotation.y=ry;n.mesh.visible=true;n.talkHold=true;n.cineHold=true;
-   n.cineWalk=(name==='Pappu'||name==='Meenoli');
+   n.cineWalk=(name==='SI Rajan'||name==='Meenoli');
    if(n.nameLabel){n.nameLabel.position.y=n.mixer?2.62:2.48;n.nameLabel.scale.set(1.7,.34,1);}};
   if(shot.mode==='tea')stage('lolappan',-68.25,24.74,0.85);
-  if(shot.mode==='pappu')stage('Pappu',-40.9,24.5,0.7);
+  if(shot.mode==='rajan')stage('SI Rajan',-40.9,24.5,0.7);
   if(shot.mode==='village')stage('Meenoli',-65,34,0.8);
   if(shot.mode==='school'&&typeof schoolKids!=='undefined'){
    schoolKids.forEach((k,i)=>{k.mesh.visible=true;k.x=-33+i*1.15;k.z=43.5-i*0.55;
@@ -8513,13 +8513,13 @@ function updateCinematic(dt){
  G.time=lerp(shot.t0,shot.t1,p);
  /* v2.3.1 visible movement: patrol walk, kids crossing/playing */
   {const tt=performance.now()*0.001;
-   if(shot.mode==='pappu'||shot.mode==='village'){
-    const nm=shot.mode==='pappu'?'Pappu':'Meenoli';
+   if(shot.mode==='rajan'||shot.mode==='village'){
+    const nm=shot.mode==='rajan'?'SI Rajan':'Meenoli';
     const n=npcs.find(v=>v.name.indexOf(nm)===0);
-    if(n){const bx=shot.mode==='pappu'?-40.9:-65,bz=shot.mode==='pappu'?24.5:34;
+    if(n){const bx=shot.mode==='rajan'?-40.9:-65,bz=shot.mode==='rajan'?24.5:34;
      const sway=Math.sin(cine.t*0.55)*1.6;
      n.x=bx+sway*0.8;n.z=bz+sway*0.45;
-     n.heading=(shot.mode==='pappu'?2.75:2.45)+Math.sin(cine.t*0.55)*0.35;
+     n.heading=(shot.mode==='rajan'?2.75:2.45)+Math.sin(cine.t*0.55)*0.35;
      n.mesh.position.set(n.x,groundY(n.x,n.z),n.z);n.mesh.rotation.y=n.heading;}}
    if(shot.mode==='school'&&typeof schoolKids!=='undefined'){
     schoolKids.forEach((k,i)=>{const u=clamp(p*1.25-i*0.045,0,1);
@@ -8874,11 +8874,11 @@ function effectiveQuality(){
  return order[idx];
 }
 /* v2.3.4 character-identity floor (Ameen screenshots 2026-12-30:
-   Meenoli/Pappu suddenly turned old blocky in the story). The thermal
+   Meenoli/SI Rajan suddenly turned old blocky in the story). The thermal
    auto-quality step-down (Balanced->Low) was hiding every Mixamo
    character. Character identity now follows ONLY the player's chosen
    setting: Balanced/Cinematic always keep Mixamo hero/Abbas Kai/
-   Meenoli/Pappu; auto-quality may only scale pixel ratio, shadows,
+   Meenoli/SI Rajan; auto-quality may only scale pixel ratio, shadows,
    detail density and effects. Explicit Low (battery) keeps the old
    characters, as labelled. */
 function characterQuality(){return G.quality;}
@@ -9120,8 +9120,8 @@ function nearestInteract(){
  const cands=[];
  function add(x,z,r,label,fn,prio){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn,prio:prio||0});}
  const L=loopState(),m=G.mission;
- for(const n of npcs){if(isNight()&&n.name!=='Pappu'&&m!==5)continue;
-  const qp=((m===1&&(n.name==='Pappu'||n.name.indexOf('lolappan')===0))||m===6||m===7)?-1:0;
+ for(const n of npcs){if(isNight()&&n.name!=='SI Rajan'&&m!==5)continue;
+  const qp=((m===1&&(n.name==='SI Rajan'||n.name.indexOf('lolappan')===0))||m===6||m===7)?-1:0;
   add(n.x,n.z,3.8,'Talk to '+n.name,()=>talkNPC(n),qp);}
  if(m===0)add(NWO.sign.x,NWO.sign.z,4.4,'ബോർഡ് നോക്ക് · Bend 10',()=>{
   loopClue('ticket');
@@ -9173,7 +9173,7 @@ function nearestInteract(){
   toast('🪔 Lamp full','സ്കൂൾ കുന്നിലേക്ക് പോ.');updateMissionHUD();updateLoopHUD();writeSave(false);},-2);
  if(m===9&&G.flags.loopOil2)add(LOC.academy.x,LOC.academy.z,5.5,'സ്കൂൾ കുന്ന് · Warning plan',()=>{
   showDialogue('School Hill',['ഇവിടെ ഉയരം ഉണ്ട്. മണ്ണ് ഇവിടെ എത്തില്ല.',
-   'പപ്പു പറഞ്ഞു: നാളെ 9:47-ന് മുമ്പ് എല്ലാവരെയും ഇവിടെ കൊണ്ടുവരണം.',
+   'എസ്.ഐ. രാജൻ പറഞ്ഞു: നാളെ 9:47-ന് മുമ്പ് എല്ലാവരെയും ഇവിടെ കൊണ്ടുവരണം.',
    'നീ ഓർക്കും. ഞാനും ഓർക്കും. ഇത്തവണ വൈകില്ല.'],
    ()=>{chapterCard('CHAPTER 1 · BEND 10 COMPLETE','THE LOOP','ഒരേ രാത്രി വീണ്ടും വരും. പക്ഷേ നിനക്ക് ഓർമ്മയുണ്ട്.');
     loopAdvance(10);toast('📓 Journal','തെളിവുകൾ ജേണലിൽ ഉണ്ട്.');});},-2);
@@ -9192,12 +9192,12 @@ function talkNPC(n){
  if(m===1&&!G.flags.nwoTea&&n.name.indexOf('lolappan')===0){
   showDialogue('lolappan',['“ഇരിക്ക് മോനേ. ചായ കുടിക്ക്. പഴയ ബസിന്റെ പുറകേ വന്നതാ?”',
    '“ഫോൺ നോക്ക്. സിഗ്നൽ ഇല്ല. തീയതി 1978. ഈ രാത്രി തീരില്ല.”',
-   '“പപ്പുവിനെ കാണൂ. ഓന് മാത്രം ഇന്നലെ ഓർമ്മയുണ്ട്.”'],
-   ()=>{G.flags.nwoTea=true;updateMissionHUD();writeSave(false);toast('☕ Tea Shop','പപ്പുവിനെ കാണൂ.');});
+   '“എസ്.ഐ. രാജൻവിനെ കാണൂ. ഓന് മാത്രം ഇന്നലെ ഓർമ്മയുണ്ട്.”'],
+   ()=>{G.flags.nwoTea=true;updateMissionHUD();writeSave(false);toast('☕ Tea Shop','എസ്.ഐ. രാജൻവിനെ കാണൂ.');});
   return;
  }
- if(m===1&&G.flags.nwoTea&&n.name==='Pappu'){
-  showDialogue('Pappu',['“നീ വീണ്ടും വന്നു. ഇന്നലെയും വന്നു. എനിക്ക് ഓർമ്മയുണ്ട്.”',
+ if(m===1&&G.flags.nwoTea&&n.name==='SI Rajan'){
+  showDialogue('SI Rajan',['“നീ വീണ്ടും വന്നു. ഇന്നലെയും വന്നു. എനിക്ക് ഓർമ്മയുണ്ട്.”',
    '“ഈ ഗ്രാമം ഒരേ രാത്രിയിൽ കുടുങ്ങി. 9:47-ന് മണ്ണ് വീഴും. പിന്നെ വീണ്ടും 6 മണി.”',
    '“അപ്പൂപ്പന്റെ താക്കോൽ കൊണ്ട് തറവാട് തുറക്ക്. ഫോട്ടോ എടുക്കൂ.”'],
    ()=>loopAdvance(2));
@@ -9206,15 +9206,15 @@ function talkNPC(n){
  if(m===6&&!G.flags.loopTea2&&n.name.indexOf('lolappan')===0){
   showDialogue('lolappan',['“ഇരിക്ക് മോനേ. ചായ കുടിക്ക്. പഴയ ബസിന്റെ പുറകേ വന്നതാ?”',
    'അതേ വാക്ക്. അതേ ചായ. ഓന് ഒന്നും ഓർമ്മയില്ല.',
-   'പക്ഷേ നിനക്ക് ഓർമ്മയുണ്ട്. ഡയറി പപ്പുവിന് കാണിക്കൂ.'],
-   ()=>{G.flags.loopTea2=true;updateMissionHUD();writeSave(false);toast('🔁 Same evening','പപ്പുവിന്റെ അടുത്ത് പോ.');});
+   'പക്ഷേ നിനക്ക് ഓർമ്മയുണ്ട്. ഡയറി എസ്.ഐ. രാജൻവിന് കാണിക്കൂ.'],
+   ()=>{G.flags.loopTea2=true;updateMissionHUD();writeSave(false);toast('🔁 Same evening','എസ്.ഐ. രാജൻവിന്റെ അടുത്ത് പോ.');});
   return;
  }
- if((m===6&&G.flags.loopTea2&&n.name==='Pappu')||(m===7&&n.name==='Pappu')){
-  if(m===6){showDialogue('Pappu',['“നീ ഓർക്കുന്നുണ്ട്. നല്ലത്.”',
+ if((m===6&&G.flags.loopTea2&&n.name==='SI Rajan')||(m===7&&n.name==='SI Rajan')){
+  if(m===6){showDialogue('SI Rajan',['“നീ ഓർക്കുന്നുണ്ട്. നല്ലത്.”',
     '“ഫോട്ടോയും ഡയറിയും കാണിക്കൂ. എന്നാ ഞാൻ വിശ്വസിക്കും.”'],
     ()=>loopAdvance(7));return;}
-  showDialogue('Pappu',['ഡയറി വായിച്ചു. പപ്പു മിണ്ടാതെ നിന്നു.',
+  showDialogue('SI Rajan',['ഡയറി വായിച്ചു. എസ്.ഐ. രാജൻ മിണ്ടാതെ നിന്നു.',
    '“അപ്പൂപ്പൻ പറയാൻ ഓടി. വൈകി. ഇത്തവണ നമ്മൾ വൈകില്ല.”',
    '“മൂന്ന് തെളിവ് കൂടി എടുക്കൂ. ടിക്കറ്റ്, പേപ്പർ, കുട്ടികളുടെ ചിത്രം.”'],
    ()=>loopAdvance(8));
@@ -9224,8 +9224,8 @@ function talkNPC(n){
   showDialogue('Meenoli',['“രാത്രി ആയാ പുറത്ത് പോകരുത്.”',
    '“വിളക്ക് കത്തിച്ച് വെക്കൂ. വാതിൽ തുറക്കരുത്.”']);return;
  }
- if(n.name==='Pappu'){
-  showDialogue('Pappu',['“9:47 ഓർക്കൂ. അതിന് മുമ്പ് എല്ലാം ചെയ്യണം.”',
+ if(n.name==='SI Rajan'){
+  showDialogue('SI Rajan',['“9:47 ഓർക്കൂ. അതിന് മുമ്പ് എല്ലാം ചെയ്യണം.”',
    '“വിളക്ക് കെട്ടാ, ഓല് വീട്ടിനുള്ളിൽ കേറും.”']);return;
  }
  if(n.name.indexOf('lolappan')===0){
@@ -10128,4 +10128,225 @@ const GLAZE253={ready:false,enabled:true,quality:null,mats:[],halos:[],streaks:[
     return GLAZE253.enabled;}
   };
  }catch(e){GLAZE253.err=String(e&&e.message||e);window.__glaze253={audit:()=>({err:GLAZE253.err})};}
+})();
+
+/* ===== v2.5.7 DOWNLOADED WORLD (Ameen: roads/houses/ghost everything
+   downloaded from internet). New Poly Haven CC0 models + PBR textures
+   replace the remaining code-drawn surfaces: terrain/rock walls get
+   downloaded mossy-rock/grass/laterite/stone-wall/wood/concrete PBR,
+   rock faces + moss rocks dress the cut slopes, shrubs/ferns/grass
+   replace cone/blob vegetation, tea shop gets downloaded plastic
+   chairs/table/kettle/crate/barrel/bucket/planter. Road (2K
+   asphalt_02), houses, ghost, car, bus, lamp already downloaded.
+   Remaining code: terrain/road geometry shape, signs text, NPC
+   bodies (Mixamo 4 + old rigs), bus fascia, hero hair/beard. */
+const DL257={loaded:{},placed:0,texApplied:[],err:null,templates:{}};
+(function dl257(){
+ try{
+  const raw=(window.CHURAM_DL257_PARTS||[]).join('');
+  if(!raw)return;
+  const DATA=JSON.parse(raw);
+  const texCache={};
+  function dlTex(name,rx,ry,srgb){
+   if(texCache[name])return texCache[name];
+   const img=new Image();
+   const t=new THREE.Texture(img);
+   t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);
+   t.anisotropy=MAX_ANISO;if(srgb)t.colorSpace=THREE.SRGBColorSpace;
+   img.onload=()=>{t.needsUpdate=true;};
+   img.src='data:image/jpeg;base64,'+DATA.tex[name];
+   texCache[name]=t;return t;
+  }
+  /* downloaded PBR onto every code surface using those material slots */
+  function applyPBR(mat,base,rx,ry,tint,rough){
+   if(!mat)return;
+   mat.map=dlTex(base+'_Diffuse',rx,ry,true);
+   mat.normalMap=dlTex(base+'_nor_gl',rx,ry,false);
+   mat.roughnessMap=dlTex(base+'_Rough',rx,ry,false);
+   mat.bumpMap=null;if(tint)mat.color.set(tint);
+   if(rough)mat.roughness=rough;
+   mat.needsUpdate=true;DL257.texApplied.push(base);
+  }
+  applyPBR(M.rock,'mossy_rock',2,2,0xbfc4b8,.62);          /* wet rock */
+  applyPBR(M.wood,'dark_wooden_planks',1.4,1.4,0xd8c2a4,.78);
+  applyPBR(M.woodDark,'dark_wooden_planks',1.4,1.4,0x9a7c5c,.82);
+  applyPBR(M.door,'dark_wooden_planks',1,1,0xb08a62,.8);
+  /* terrain + bench + slope + retaining/cut walls + barriers:
+     swap canvas textures for downloaded PBR by material scan */
+  const seen=new Set();
+  scene.traverse(o=>{
+   if(!o.isMesh||!o.material)return;
+   const mats=Array.isArray(o.material)?o.material:[o.material];
+   mats.forEach(m=>{
+    if(!m||seen.has(m))return;seen.add(m);
+    if(m.map===TEX.ground)applyPBR(m,'leafy_grass',26,26,0x46603f,.92);
+    else if(m.map===TEX.rock)applyPBR(m,'cliff_side',6,3,0xa8a294,.72);
+    else if(m.map===TEX.foliage)applyPBR(m,'forest_ground_05',8,8,0x8aa87c,.95);
+   });
+  });
+  if(window.__barrierInst253)
+   applyPBR(window.__barrierInst253.material,'concrete_moss',1,1,0xffffff,.8);
+  /* house plinths (code boxes under downloaded houses) -> laterite */
+  scene.traverse(o=>{
+   if(o.isMesh&&o.material&&o.material.color&&
+      o.material.color.getHex()===0x5d564c&&o.geometry&&o.geometry.type==='BoxGeometry')
+    applyPBR(o.material,'red_laterite_soil_stones',3,1,0xc8a488,.9);
+  });
+  /* downloaded models, staggered, culled, density by quality */
+  function place(name,x,z,rotY,targetH,cullR,tint){
+   const tpl=DL257.templates[name];if(!tpl)return null;
+   const root=tpl.clone(true);
+   const b=new THREE.Box3().setFromObject(root),sz=new THREE.Vector3();b.getSize(sz);
+   const sc=targetH/Math.max(sz.y,.001);root.scale.multiplyScalar(sc);
+   const b2=new THREE.Box3().setFromObject(root);root.position.y-=b2.min.y;
+   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;
+    if(tint){const ms=Array.isArray(o.material)?o.material:[o.material];
+     ms.forEach(m=>{if(m&&m.color)m.color.multiply(new THREE.Color(tint));});}}});
+   const grp=new THREE.Group();grp.add(root);
+   grp.position.set(x,groundY(x,z),z);grp.rotation.y=rotY||0;
+   grp.userData.dl257=name;
+   scene.add(grp);registerCull(grp,x,z,cullR||120);
+   DL257.placed++;return grp;
+  }
+  const jobs=[
+   ['rock_face_01',()=>{place('rock_face_01',64,-136,.4,7,150);place('rock_face_01',30,-134,2.4,5.5,150);place('rock_face_01',-30,-62,1.1,4.5,130);}],
+   ['rock_face_02',()=>{place('rock_face_02',72,-118,-.6,6,150);place('rock_face_02',-44,-30,.8,4,130);}],
+   ['rock_moss_set_01',()=>{place('rock_moss_set_01',52,-116,.7,1.6,120);place('rock_moss_set_01',-64,16,2.1,1.4,120);place('rock_moss_set_01',-12,-46,.3,1.5,120);place('rock_moss_set_01',-84,52,1.6,1.3,120);}],
+   ['shrub_04',()=>{[[-66,18],[-78,28],[-58,30],[-20,-46],[-10,-58],[44,-114],[60,-132],[-90,38],[-82,54],[-52,52],[8,54]].forEach((p,i)=>place('shrub_04',p[0],p[1],i*1.3,1.5+(i%3)*.35,115));}],
+   ['fern_02',()=>{[[-68,26],[-76,18],[-14,-48],[50,-118],[-86,48],[-60,44]].forEach((p,i)=>place('fern_02',p[0],p[1],i*2.1,1.1,110));}],
+   ['grass_medium_01',()=>{[[-70,30],[-62,24],[-18,-44],[54,-120],[-88,58],[-4,70],[14,54]].forEach((p,i)=>place('grass_medium_01',p[0],p[1],i*1.7,1.0,105));}],
+   ['plastic_monobloc_chair_01',()=>{place('plastic_monobloc_chair_01',-66.5,26.5,2.5,.85,110,0x7fb2d9);place('plastic_monobloc_chair_01',-65.2,27.6,3.4,.85,110,0xd97f7f);place('plastic_monobloc_chair_01',-67.8,27.8,1.6,.85,110,0x8fd97f);}],
+   ['small_wooden_table_01',()=>{place('small_wooden_table_01',-66.5,27.4,.4,.75,110);}],
+   ['vintage_electric_kettle',()=>{const g=place('vintage_electric_kettle',-66.5,27.4,.9,.32,110);if(g)g.position.y=groundY(-66.5,27.4)+.78;}],
+   ['wooden_crate_01',()=>{place('wooden_crate_01',-69,29,.5,.62,110);place('wooden_crate_01',-68.2,29.7,1.2,.62,110);}],
+   ['barrel_03',()=>{place('barrel_03',-75,27,.3,.92,110);place('barrel_03',-20,-48,.8,.92,115);}],
+   ['wooden_bucket_01',()=>{place('wooden_bucket_01',-74,25.5,.6,.42,110);place('wooden_bucket_01',-13,-49,1.4,.42,115);}],
+   ['planter_pot_clay',()=>{place('planter_pot_clay',-64,24.5,.2,.5,110);place('planter_pot_clay',-18,-44.5,.9,.5,115);}]
+  ];
+  jobs.forEach((job,i)=>{
+   setTimeout(()=>{
+    try{
+     new THREE.GLTFLoader().parse(b64ToBuffer(DATA.models[job[0]]),'',g=>{
+      DL257.templates[job[0]]=g.scene;DL257.loaded[job[0]]=true;job[1]();
+     },e=>{DL257.err=job[0]+' load';});
+    }catch(e){DL257.err=job[0]+':'+e.message;}
+   },2600+i*700);
+  });
+  window.__dl257=()=>({loaded:Object.keys(DL257.loaded),placed:DL257.placed,
+   texApplied:[...new Set(DL257.texApplied)],err:DL257.err});
+ }catch(e){DL257.err=String(e&&e.message||e);window.__dl257=()=>({err:DL257.err});}
+})();
+
+/* ===== v2.5.7 Mint Indian models (CC0, mint.gg, no account) =====
+   Original textures/materials kept; geometry quantized only.
+   Streamed in background after menu (idle script loads, staggered
+   parses) so boot/story never stick on these. Culled by distance.
+   Indian Police Officer (static, no rig) = SI Rajan: attached to the
+   patrol NPC, procedural bob/lean/torch-swing; legs do not articulate
+   (honest limit, slow patrol). Hero stays Mixamo-rigged Indian rework
+   because Mint Indian man is static and would break walk/run/jump. */
+const MINT257={loaded:{},placed:0,err:null,rajan:false};
+(function mint257(){
+ const base=(location.pathname.includes('/preview-')?'../assets/':'assets/');
+ let i=1;
+ function loadNext(){
+  if(i>33){parseAll();return;}
+  const sc=document.createElement('script');
+  sc.src=base+'mint257-'+i+'.js?v=432';
+  sc.onload=()=>{i++;setTimeout(loadNext,250);};
+  sc.onerror=()=>{MINT257.err='chunk '+i;i++;loadNext();};
+  document.head.appendChild(sc);
+ }
+ function place(tpl,x,z,rotY,targetH,cullR,yOff){
+  const root=tpl.clone(true);
+  const b=new THREE.Box3().setFromObject(root),sz=new THREE.Vector3();b.getSize(sz);
+  const sc=targetH/Math.max(sz.y,.001);root.scale.multiplyScalar(sc);
+  const b2=new THREE.Box3().setFromObject(root);root.position.y-=b2.min.y;
+  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+  const grp=new THREE.Group();grp.add(root);
+  grp.position.set(x,groundY(x,z)+(yOff||0),z);grp.rotation.y=rotY||0;
+  scene.add(grp);registerCull(grp,x,z,cullR||125);MINT257.placed++;return grp;
+ }
+ function glazeVehicle(root){root.traverse(o=>{if(o.isMesh&&o.material){const ms=Array.isArray(o.material)?o.material:[o.material];
+   o.material=ms.map(m=>{if(m.userData&&m.userData.mintGlaze)return m;
+    const nm=new THREE.MeshPhysicalMaterial({map:m.map||null,color:m.color?m.color.clone():0xffffff,
+     roughness:.16,metalness:.05,clearcoat:1,clearcoatRoughness:.06,envMapIntensity:2.4});
+    nm.userData.mintGlaze=true;return nm;});
+   if(o.material.length===1)o.material=o.material[0];}});}
+ function roadYaw(x,z){let bi=0,bd=1e9;for(let i=0;i<roadSamples.length;i++){const q=roadSamples[i];
+   const d=(q.x-x)*(q.x-x)+(q.z-z)*(q.z-z);if(d<bd){bd=d;bi=i;}}
+  const a=roadSamples[Math.max(0,bi-2)],b=roadSamples[Math.min(roadSamples.length-1,bi+2)];
+  return Math.atan2(b.x-a.x,b.z-a.z);}
+ function parseAll(){
+  let DATA;try{DATA=JSON.parse((window.CHURAM_MINT257_PARTS||[]).join(''));}
+  catch(e){MINT257.err='parse '+e.message;return;}
+  const jobs=[
+   ['indian-village-house',t=>{place(t,-92,58,.5,6.2,130);place(t,-80,62,-.4,5.6,130);}],
+   ['indian-tea-stall',t=>place(t,-64,16,2.2,3.4,120)],
+   ['indian-kirana-grocery-shop',t=>place(t,-98,36,.9,4.6,125)],
+   ['indian-bus-stand',t=>place(t,LOC.busStop.x-3,LOC.busStop.z+2,.6,3.6,125)],
+   ['indian-auto-rickshaw',t=>{glazeVehicle(t);window.__mintAuto=place(t,-42.5,27,roadYaw(-42.5,27),1.85,130);addCollider(-42.5,27,1.5);MINT257.auto=true;}],
+   ['auto-rickshaw-driver',t=>{const g=place(t,-42.5,27,roadYaw(-42.5,27),1.5,130,.32);if(g)g.position.y=groundY(-42.5,27)+.32;}],
+   ['indian-state-transport-bus',t=>{glazeVehicle(t);const g=place(t,-44,42,roadYaw(-44,42),3.1,150);addCollider(-44,42,3.4);MINT257.busParked=true;window.__mintBus1=g;}],
+   ['indian-bus',t=>{glazeVehicle(t);const g=place(t,-30,72,roadYaw(-30,72),3.0,170);MINT257.busDriving=true;window.__mintBus2=g;
+     let u=.30,dir=1;setInterval(()=>{u+=dir*.00045;if(u>.44)dir=-1;if(u<.24)dir=1;
+      const pt=roadCurve.getPoint(u),tn=roadCurve.getTangent(u);
+      g.position.set(pt.x,groundY(pt.x,pt.z),pt.z);
+      g.rotation.y=Math.atan2(tn.x*dir,tn.z*dir);},90);}],
+   ['indian-farm-tractor',t=>{place(t,58,92,.8,2.5,130);addCollider(58,92,2.2);}],
+   ['indian-tea-seller',t=>place(t,-64.8,17.6,2.2,1.72,115)],
+   ['indian-woman-in-saree',t=>place(t,-70,30,1.1,1.65,115)],
+   ['steel-highway-guardrail',t=>{place(t,58,-119.5,1.62,.85,140);place(t,66,-120.2,1.62,.85,140);place(t,42,-118.6,1.62,.85,140);}],
+   ['concrete-road-barrier',t=>{place(t,50,-117.8,1.62,.85,140);place(t,74,-121,1.62,.85,140);}],
+   ['banana-tree',t=>{place(t,-66,14,.4,3.2,120);place(t,-78,30,1.2,2.8,120);place(t,-18,-46,.8,3.0,120);}],
+   ['street-lamp',t=>{place(t,-40,32,roadYaw(-40,32),4.6,130);place(t,-36,8,roadYaw(-36,8),4.6,130);}],
+   ['wooden-fence',t=>{place(t,-84,50,.5,1.1,120);place(t,-60,44,-.3,1.1,120);}],
+   ['bicycle',t=>{glazeVehicle(t);place(t,-68,19,2.0,1.05,110);addCollider(-68,19,.6);}],
+   ['market-stall',t=>place(t,-94,44,.9,2.9,125)],
+   ['indian-truck',t=>{glazeVehicle(t);place(t,-20,84,roadYaw(-20,84),3.2,150);addCollider(-20,84,3.2);MINT257.truck=true;}],
+   ['indian-police-officer',t=>{
+     const n=npcs.find(v=>v.name==='SI Rajan');if(!n)return;
+     const root=t.clone(true);
+     const b=new THREE.Box3().setFromObject(root),sz=new THREE.Vector3();b.getSize(sz);
+     root.scale.multiplyScalar(1.78/Math.max(sz.y,.001));
+     const b2=new THREE.Box3().setFromObject(root);root.position.y-=b2.min.y;
+     root.traverse(o=>{if(o.isMesh)o.castShadow=true;});
+     const grp=new THREE.Group();grp.name='siRajanMint';grp.add(root);
+     /* torch in right-hand position + warm light */
+     const torch=new THREE.Group();
+     const body=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.24,10),
+       new THREE.MeshStandardMaterial({color:0x22262a,roughness:.4,metalness:.6}));
+     body.rotation.x=Math.PI/2.4;torch.add(body);
+     const bulb=new THREE.Mesh(new THREE.SphereGeometry(.045,10,8),
+       new THREE.MeshStandardMaterial({color:0xfff2c4,emissive:0xffdf8a,emissiveIntensity:2.6}));
+     bulb.position.set(0,.05,.13);torch.add(bulb);
+     const pl=new THREE.PointLight(0xffd9a0,6,9,1.8);pl.position.set(0,.1,.3);torch.add(pl);
+     torch.position.set(.34,.92,.18);grp.add(torch);
+     n.mesh.children.slice().forEach(c=>{if(c.name!=='npcLabel')c.visible=false;});
+     n.mesh.add(grp);MINT257.rajan=true;
+     let lastX=n.x,lastZ=n.z,phase=0;
+     setInterval(()=>{
+      const dx=n.x-lastX,dz=n.z-lastZ,sp=Math.hypot(dx,dz)*20;
+      lastX=n.x;lastZ=n.z;
+      if(sp>.15){phase+=.55;grp.position.y=Math.abs(Math.sin(phase))*.045;
+       grp.rotation.z=Math.sin(phase)*.045;grp.rotation.x=.04;
+       torch.rotation.x=Math.sin(phase)*.35;}
+      else{grp.position.y*=.8;grp.rotation.z*=.8;grp.rotation.x*=.8;
+       torch.rotation.x*=.8;}
+     },50);
+   }]
+  ];
+  jobs.forEach((job,idx)=>{
+   setTimeout(()=>{
+    try{new THREE.GLTFLoader().parse(b64ToBuffer(DATA[job[0]]),'',g=>{
+      MINT257.loaded[job[0]]=true;job[1](g.scene);
+     },e=>{MINT257.err=job[0]+' load';});}
+    catch(e){MINT257.err=job[0]+':'+e.message;}
+   },idx*500);
+  });
+ }
+ window.__mint257=()=>({loaded:Object.keys(MINT257.loaded),placed:MINT257.placed,
+  rajan:MINT257.rajan,auto:!!MINT257.auto,busParked:!!MINT257.busParked,busDriving:!!MINT257.busDriving,err:MINT257.err,
+  heroRigged:!!(typeof hero!=='undefined'&&hero.mx)});
+ setTimeout(loadNext,6000); /* after menu/story start, background */
 })();
