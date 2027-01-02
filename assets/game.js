@@ -7,6 +7,81 @@ window.addEventListener('error',function(e){var b=document.getElementById('errBo
 'use strict';
 /* ================= CHURAM: THE CURSE OF DARKNESS — Chapter 1 prototype ================= */
 const $=id=>document.getElementById(id);
+/* ===== v2.5.8 lazy area streaming (iOS Safari crash fix) =====
+   v2.5.8 loaded ~56MB scripts before game.js, then parsed every
+   downloaded model. Now: light boot; each model/texture/audio clip
+   is <=512KB chunks fetched only near the player/camera, ONE chunk
+   at a time on iOS, parsed one at a time, disposed when far.
+   Quality near the player is unchanged (same original models). */
+const STREAM258_MANIFEST={"mint:indian-police-officer":["mint-indian-police-officer",4,1611104],"mint:indian-auto-rickshaw":["mint-indian-auto-rickshaw",4,1663836],"mint:auto-rickshaw-driver":["mint-auto-rickshaw-driver",3,1446744],"mint:indian-state-transport-bus":["mint-indian-state-transport-bus",6,2945448],"mint:indian-bus":["mint-indian-bus",4,2080584],"mint:indian-village-house":["mint-indian-village-house",7,3395612],"mint:indian-tea-stall":["mint-indian-tea-stall",6,2756456],"mint:indian-kirana-grocery-shop":["mint-indian-kirana-grocery-shop",4,1972448],"mint:indian-bus-stand":["mint-indian-bus-stand",7,3256880],"mint:indian-farm-tractor":["mint-indian-farm-tractor",4,2024780],"mint:indian-tea-seller":["mint-indian-tea-seller",6,2943564],"mint:indian-woman-in-saree":["mint-indian-woman-in-saree",4,1682056],"mint:steel-highway-guardrail":["mint-steel-highway-guardrail",5,2185036],"mint:concrete-road-barrier":["mint-concrete-road-barrier",2,995148],"mint:banana-tree":["mint-banana-tree",4,1840864],"mint:street-lamp":["mint-street-lamp",5,2145436],"mint:wooden-fence":["mint-wooden-fence",4,2095436],"mint:bicycle":["mint-bicycle",5,2535024],"mint:market-stall":["mint-market-stall",5,2466048],"mint:indian-truck":["mint-indian-truck",6,3106848],"dl:barrel_03":["dl-barrel-03",1,277432],"dl:fern_02":["dl-fern-02",1,253808],"dl:grass_medium_01":["dl-grass-medium-01",2,810304],"dl:planter_pot_clay":["dl-planter-pot-clay",1,258856],"dl:plastic_monobloc_chair_01":["dl-plastic-monobloc-chair-01",1,412652],"dl:rock_face_01":["dl-rock-face-01",2,528972],"dl:rock_face_02":["dl-rock-face-02",2,623596],"dl:rock_moss_set_01":["dl-rock-moss-set-01",1,438780],"dl:shrub_04":["dl-shrub-04",1,480168],"dl:small_wooden_table_01":["dl-small-wooden-table-01",1,243356],"dl:vintage_electric_kettle":["dl-vintage-electric-kettle",2,554040],"dl:wooden_bucket_01":["dl-wooden-bucket-01",1,449536],"dl:wooden_crate_01":["dl-wooden-crate-01",1,468704],"dltex:cliff_side_Diffuse":["dltex-cliff-side-Diffuse",1,276648],"dltex:cliff_side_Rough":["dltex-cliff-side-Rough",1,7520],"dltex:cliff_side_nor_gl":["dltex-cliff-side-nor-gl",1,100360],"dltex:concrete_moss_Diffuse":["dltex-concrete-moss-Diffuse",1,175704],"dltex:concrete_moss_Rough":["dltex-concrete-moss-Rough",1,3464],"dltex:concrete_moss_nor_gl":["dltex-concrete-moss-nor-gl",1,44020],"dltex:dark_wooden_planks_Diffuse":["dltex-dark-wooden-planks-Diffuse",1,208508],"dltex:dark_wooden_planks_Rough":["dltex-dark-wooden-planks-Rough",1,15132],"dltex:dark_wooden_planks_nor_gl":["dltex-dark-wooden-planks-nor-gl",1,33116],"dltex:forest_ground_05_Diffuse":["dltex-forest-ground-05-Diffuse",1,173272],"dltex:forest_ground_05_Rough":["dltex-forest-ground-05-Rough",1,2072],"dltex:forest_ground_05_nor_gl":["dltex-forest-ground-05-nor-gl",1,77684],"dltex:leafy_grass_Diffuse":["dltex-leafy-grass-Diffuse",1,455684],"dltex:leafy_grass_Rough":["dltex-leafy-grass-Rough",1,6204],"dltex:leafy_grass_nor_gl":["dltex-leafy-grass-nor-gl",1,127024],"dltex:mossy_rock_Diffuse":["dltex-mossy-rock-Diffuse",1,445020],"dltex:mossy_rock_Rough":["dltex-mossy-rock-Rough",1,21264],"dltex:mossy_rock_nor_gl":["dltex-mossy-rock-nor-gl",1,75380],"dltex:mossy_stone_wall_Diffuse":["dltex-mossy-stone-wall-Diffuse",1,348264],"dltex:mossy_stone_wall_Rough":["dltex-mossy-stone-wall-Rough",1,9160],"dltex:mossy_stone_wall_nor_gl":["dltex-mossy-stone-wall-nor-gl",1,109936],"dltex:red_laterite_soil_stones_Diffuse":["dltex-red-laterite-soil-stones-Diffuse",1,272556],"dltex:red_laterite_soil_stones_Rough":["dltex-red-laterite-soil-stones-Rough",1,12312],"dltex:red_laterite_soil_stones_nor_gl":["dltex-red-laterite-soil-stones-nor-gl",1,126196],"bend:zombie":["bend-zombie",7,3327184],"bend:bus":["bend-bus",2,1018700],"bend:lamp":["bend-lamp",1,168048],"bend:house":["bend-house",8,3909728],"bend:house2":["bend-house2",7,3381984],"bend:car":["bend-car",5,2384696],"bend:palm":["bend-palm",10,4838220],"ph250:asphalt_diff":["ph250-asphalt-diff",5,2263287],"ph250:asphalt_nor":["ph250-asphalt-nor",1,458935],"ph250:asphalt_rough":["ph250-asphalt-rough",1,420655],"ph250:mud_diff":["ph250-mud-diff",1,292379],"ph250:mud_nor":["ph250-mud-nor",1,348011],"ph250:mud_rough":["ph250-mud-rough",1,213647],"ph250:leaves_diff":["ph250-leaves-diff",2,539643],"ph250:leaves_nor":["ph250-leaves-nor",2,679039],"ph250:leaves_rough":["ph250-leaves-rough",1,266031],"ph250:rocks_diff":["ph250-rocks-diff",2,561855],"ph250:rocks_nor":["ph250-rocks-nor",2,642187],"ph250:rocks_rough":["ph250-rocks-rough",1,379299],"ph250:night_sky":["ph250-night-sky",1,507103],"cine:hit.mp3":["cine-hit-mp3",1,43551],"cine:kick.mp3":["cine-kick-mp3",1,17359],"cine:kids-amb.mp3":["cine-kids-amb-mp3",1,96667],"cine:menu-bg.jpg":["cine-menu-bg-jpg",1,46679],"cine:menu-music.mp3":["cine-menu-music-mp3",1,480735],"cine:n1-drive.mp3":["cine-n1-drive-mp3",1,152219],"cine:n2-tea.mp3":["cine-n2-tea-mp3",1,118783],"cine:n3-school.mp3":["cine-n3-school-mp3",1,116275],"cine:n4-football.mp3":["cine-n4-football-mp3",1,85767],"cine:n5-pappu.mp3":["cine-n5-pappu-mp3",1,110007],"cine:n6-village.mp3":["cine-n6-village-mp3",1,102067],"cine:n7-crash.mp3":["cine-n7-crash-mp3",1,98303],"cine:n9-title.mp3":["cine-n9-title-mp3",1,44807],"cine:npc-lolappan.mp3":["cine-npc-lolappan-mp3",1,75315],"cine:npc-meenoli.mp3":["cine-npc-meenoli-mp3",1,66539],"cine:owl.mp3":["cine-owl-mp3",1,48599],"cine:story-music.mp3":["cine-story-music-mp3",3,1440979],"cine:tea-clink.mp3":["cine-tea-clink-mp3",1,28783],"cine:whisper.mp3":["cine-whisper-mp3",1,124899],"npc:amb-bounce.mp3":["npc-amb-bounce-mp3",1,8719],"npc:amb-chatter.mp3":["npc-amb-chatter-mp3",1,112547],"npc:amb-door.mp3":["npc-amb-door-mp3",1,48843],"npc:amb-gravel.mp3":["npc-amb-gravel-mp3",1,64691],"npc:amb-horn.mp3":["npc-amb-horn-mp3",1,10671],"npc:amb-kick.mp3":["npc-amb-kick-mp3",1,17359],"npc:amb-kids.mp3":["npc-amb-kids-mp3",1,128639],"npc:amb-owl.mp3":["npc-amb-owl-mp3",1,48599],"npc:amb-school-bell.mp3":["npc-amb-school-bell-mp3",1,45499],"npc:amb-tea-clink.mp3":["npc-amb-tea-clink-mp3",1,28783],"npc:npc-abbas.mp3":["npc-npc-abbas-mp3",1,46335],"npc:npc-abdulla.mp3":["npc-npc-abdulla-mp3",1,32963],"npc:npc-annan.mp3":["npc-npc-annan-mp3",1,40487],"npc:npc-atsahib.mp3":["npc-npc-atsahib-mp3",1,38815],"npc:npc-badabai.mp3":["npc-npc-badabai-mp3",1,41043],"npc:npc-mimmi.mp3":["npc-npc-mimmi-mp3",1,36583],"npc:npc-chotu.mp3":["npc-npc-chotu-mp3",1,37699],"npc:npc-chutti.mp3":["npc-npc-chutti-mp3",1,31847],"npc:npc-footballkid.mp3":["npc-npc-footballkid-mp3",1,51351],"npc:npc-kuriyakos.mp3":["npc-npc-kuriyakos-mp3",1,54695],"npc:npc-lolappan.mp3":["npc-npc-lolappan-mp3",1,47731],"npc:npc-meenoli.mp3":["npc-npc-meenoli-mp3",1,42715],"npc:npc-mitti.mp3":["npc-npc-mitti-mp3",1,44943],"npc:npc-sirajan.mp3":["npc-npc-sirajan-mp3",1,48843],"npc:npc-porimani.mp3":["npc-npc-porimani-mp3",1,45779],"npc:npc-schoolkid.mp3":["npc-npc-schoolkid-mp3",1,37699],"npc:npc-siri.mp3":["npc-npc-siri-mp3",1,31291],"npc:npc-wakikuttan.mp3":["npc-npc-wakikuttan-mp3",1,40487],"npc:npc-yesudas.mp3":["npc-npc-yesudas-mp3",1,43827],"voice:bend10":["voice-bend10",5,2322643]};
+const IS_IOS258=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const Stream258={active:0,queue:[],loading:{},resident:{},jobs:[],bytesLoaded:0,parseActive:0,
+ maxConcurrent:IS_IOS258?1:2,
+ ensure(key,cb){const m=STREAM258_MANIFEST[key];if(!m){cb&&cb(null);return;}
+  if(window.__S258&&window.__S258[key]!==undefined&&window.__S258[key].length===m[2]){cb&&cb(window.__S258[key]);return;}
+  if(this.loading[key]){this.loading[key].push(cb);return;}
+  this.loading[key]=[cb];this.queue.push(key);this.pump();},
+ pump(){while(this.active<this.maxConcurrent&&this.queue.length){
+  const key=this.queue.shift();this.active++;const m=STREAM258_MANIFEST[key];let i=1;
+  const step=()=>{if(i>m[1]){this.active--;const cbs=this.loading[key]||[];delete this.loading[key];
+    const v=(window.__S258||{})[key];cbs.forEach(cb=>{try{cb&&cb(v)}catch(e){}});this.pump();return;}
+   const s=document.createElement('script');
+   s.src=(location.pathname.includes('/preview-')?'../assets/stream258/':'assets/stream258/')+m[0]+'-'+i+'.js?v=258';
+   s.onload=()=>{s.remove();i++;this.bytesLoaded+=524288;
+    /* yield between chunks: no long task, no memory spike */
+    setTimeout(step,IS_IOS258?45:10);};
+   s.onerror=()=>{s.remove();this.active--;const cbs=this.loading[key]||[];delete this.loading[key];
+    cbs.forEach(cb=>{try{cb&&cb(null)}catch(e){}});this.pump();};
+   document.head.appendChild(s);};
+  step();}},
+ release(key){if(window.__S258)delete window.__S258[key];},
+ parseModel(key,cb){ /* one GLTF parse at a time, string freed first */
+  const go=()=>{if(this.parseActive>0){setTimeout(go,120);return;}
+   this.ensure(key,v=>{if(!v){cb(null);return;}
+    this.parseActive++;
+    let buf;try{buf=b64ToBuffer(v);}catch(e){this.parseActive--;cb(null);return;}
+    this.release(key); /* base64 string gone before parse peak */
+    try{new THREE.GLTFLoader().parse(buf,'',gl=>{this.parseActive--;cb(gl);},
+     ()=>{this.parseActive--;cb(null);});}
+    catch(e){this.parseActive--;cb(null);}});};
+  go();},
+ disposeObj(root){if(!root)return;const seen=new Set();
+  root.traverse(o=>{if(o.geometry&&!seen.has(o.geometry)){seen.add(o.geometry);o.geometry.dispose();}
+   const mats=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+   mats.forEach(m=>{if(!m||seen.has(m))return;seen.add(m);
+    for(const k in m){const v=m[k];if(v&&v.isTexture&&!seen.has(v)){seen.add(v);v.dispose();}}
+    m.dispose&&m.dispose();});});
+  if(root.parent)root.parent.remove(root);},
+ register(job){job.loaded=false;job.loading=false;this.jobs.push(job);return job;},
+ focus(){if(typeof G!=='undefined'&&G.state==='cinematic'&&typeof camera!=='undefined')
+   return{x:camera.position.x,z:camera.position.z};
+  if(typeof P!=='undefined')return{x:P.x,z:P.z};return{x:0,z:0};},
+ tick(){if(typeof G!=='undefined'&&G.state==='menu')return; /* menu stays light */
+  const f=this.focus();
+  const q=(typeof effectiveQuality==='function')?effectiveQuality():'medium';
+  const rScale=q==='high'?1:q==='medium'?.85:.65;
+  const maxResident=IS_IOS258?(q==='high'?10:q==='medium'?8:6):(q==='high'?15:q==='medium'?11:8); /* memory guard */
+  let resident=this.jobs.filter(j=>j.loaded||j.loading);
+  for(const j of this.jobs)j._d=Math.hypot(j.x-f.x,j.z-f.z);
+  for(const j of [...this.jobs].sort((a,b)=>a._d-b._d)){const d=j._d;
+   if(!j.loaded&&!j.loading&&d<j.r*rScale&&resident.length<maxResident){
+    j.loading=true;resident.push(j);
+    j.load(()=>{j.loading=false;j.loaded=true;});}}
+  /* dispose far models (hysteresis), farthest first over budget */
+  const far=this.jobs.filter(j=>j.loaded&&j._d>j.r*rScale*1.45)
+   .sort((a,b)=>b._d-a._d);
+  for(const j of far){j.loaded=false;try{j.unload&&j.unload();}catch(e){}}},
+ audit(){return{bytesLoaded:this.bytesLoaded,queue:this.queue.length,
+  active:this.active,parseActive:this.parseActive,
+  resident:this.jobs.filter(j=>j.loaded).map(j=>j.key),
+  loading:this.jobs.filter(j=>j.loading).map(j=>j.key),
+  streamKeysHeld:Object.keys(window.__S258||{}),
+  heldChars:Object.values(window.__S258||{}).reduce((a,v)=>a+v.length,0)};}
+};
+window.__stream258=Stream258;
+setInterval(()=>{try{Stream258.tick();}catch(e){}},700);
+function streamAudio(key,cb){Stream258.ensure(key,v=>{Stream258.release(key);cb&&cb(v);});}
+
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const dist2d=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -559,8 +634,8 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
  const seg=170, geo=new THREE.PlaneGeometry(WORLD,WORLD,seg,seg); // v2.0: Churam is authored geometry; heightfield is valley floor
  geo.rotateX(-Math.PI/2);
  const pos=geo.attributes.position, colors=[];
- const cGrass=new THREE.Color(0x4f7f42),cDeep=new THREE.Color(0x2f5c33),cField=new THREE.Color(0x74a843),
-       cDry=new THREE.Color(0x8a9455),cRock=new THREE.Color(0x77705f),cMud=new THREE.Color(0x5d4c33),tmp=new THREE.Color();
+ const cGrass=new THREE.Color(0x6fa653),cDeep=new THREE.Color(0x477a3e),cField=new THREE.Color(0x8fbf52),
+       cDry=new THREE.Color(0xa8b06a),cRock=new THREE.Color(0x77705f),cMud=new THREE.Color(0x5d4c33),tmp=new THREE.Color();
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),z=pos.getZ(i),h=terrainH(x,z);
   pos.setY(i,h);
@@ -587,10 +662,10 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
   const flooded=i%2===0;
   const fg=new THREE.Group();fg.position.set(x,groundY(x,z)+0.12,z);fg.rotation.y=rr(-.15,.15);
   const p=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshStandardMaterial({
-   map:flooded?TEX.water:TEX.ground,color:flooded?0x9fc8b8:(i%3?0x86b84e:0x9cc45e),
+   map:flooded?TEX.water:TEX.ground,color:flooded?0x6f9e7e:(i%3?0x4f7d34:0x5d8f3e),
    roughness:flooded?.07:.6,metalness:0,envMapIntensity:flooded?1.5:.3,transparent:flooded,opacity:flooded?.92:1}));
   p.rotation.x=-Math.PI/2;p.receiveShadow=true;fg.add(p);
-  const bundMat=new THREE.MeshStandardMaterial({map:TEX.ground,color:0x7a8a58,roughness:1});
+  const bundMat=new THREE.MeshStandardMaterial({map:TEX.ground,color:0x55663a,roughness:1});
   [[0,-d/2,w,.5],[0,d/2,w,.5],[-w/2,0,.5,d],[w/2,0,.5,d]].forEach(b=>{
    const bund=new THREE.Mesh(new THREE.BoxGeometry(b[2],.34,b[3]),bundMat);
    bund.position.set(b[0],.1,b[1]);bund.receiveShadow=true;fg.add(bund);});
@@ -915,7 +990,7 @@ function registerCull(obj,x,z,r){cullables.push({obj:obj,x:x,z:z,r:r||150});retu
     c.lineWidth=trr(1,3.4);c.beginPath();c.moveTo(x,trr(-20,40));c.lineTo(x+trr(-3,3),h);c.stroke();}
   });
   foamTex.wrapS=foamTex.wrapT=THREE.RepeatWrapping;
-  [[64,-135.4,9.6,0],[38,-148.6,14.6,0],[70,-161.6,19.6,0]].forEach(f=>{
+  [[64,-146.2,13.2,0],[38,-148.6,14.6,0],[70,-161.6,19.6,0]].forEach(f=>{
    const fall=new THREE.Mesh(new THREE.PlaneGeometry(1.25,5.2),
     new THREE.MeshBasicMaterial({map:foamTex,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide}));
    fall.position.set(f[0],f[2],f[1]);fall.rotation.x=0.32;g.add(fall);
@@ -2829,7 +2904,7 @@ function addNPC(name,x,z,rot,opts,lines){
  const npc={name:name,mesh:mesh,x:x,z:z,rot:rot,lines:lines,phase:rand()*6};
  npcs.push(npc);return npc;
 }
-addNPC('lolappan — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
+addNPC('Kunjappan — Tea Shop Owner',LOC.tea.x+3.4,LOC.tea.z+4.6,2.6,
  {top:new THREE.MeshStandardMaterial({map:TEX.fabric,color:0xd8cfb8,roughness:.9}),bottom:new THREE.MeshStandardMaterial({color:0x7d5a34,roughness:.9}),beard:true,bareLegs:true,sandal:true,sleeveSkin:true,mundu:true},
  null);
 addNPC('Abbas Kai',-84,40.5,1.2,
@@ -3017,7 +3092,7 @@ function orientGuardTorch(n){
 setNPCRoute(npcs[3],'farmer',[
  [70,99,'hoe',5],[75.5,105.5,'plant',4.5],[64,108,'water',4.5],
  [57.5,100.5,'hoe',5],[65,95.5,'carry',2.5]],1.0,'hoe');
-[['lolappan',0],['Abbas Kai',1],['SI Rajan',2],['Farmer Kuriyakos',3]].forEach(pair=>{
+[['Kunjappan',0],['Abbas Kai',1],['SI Rajan',2],['Farmer Kuriyakos',3]].forEach(pair=>{
  npcs[pair[1]].nameLabel=makeNameLabel(pair[0]);
  npcs[pair[1]].mesh.add(npcs[pair[1]].nameLabel);});
 /* Ambient villagers: exactly 12 named NPCs — 4 road, 4 farming, 4 selling. */
@@ -5030,7 +5105,7 @@ const CS=(()=>{
 /* NPCs become downloaded Quaternius characters (idle loop), code
    humanoid stays as instant fallback until the model parses. */
 (function upgradeNPCs(){
- const map={'lolappan — Tea Shop Owner':'npc-lolappan','Abbas Kai':'npc-kuriyakos',
+ const map={'Kunjappan — Tea Shop Owner':'npc-lolappan','Abbas Kai':'npc-kuriyakos',
             'SI Rajan':'npc-sirajan','Farmer Kuriyakos':'npc-kuriyakos'};
  npcs.forEach(n=>{
   const name=map[n.name];if(!name)return;
@@ -5076,7 +5151,7 @@ const CS=(()=>{
    quantized + meshopt-compressed GLB, 512px textures, Kerala clothing
    tints. Medium/High use Mixamo; Low (battery) keeps the old
    characters entirely. Any load failure leaves the old character. */
-const MX={ready:{}};
+const MX={ready:{},tpl:{}};
 window.MX=MX;
 function mxSetup(gltf,scale){
  const root=gltf.scene;root.scale.setScalar(scale);
@@ -5208,7 +5283,7 @@ MX.stats=function(){
     if(n.tool)n.toolHome={pos:n.tool.position.clone(),rot:n.tool.rotation.clone()};
     n.mx=mxSetup(gltf,0.96);n.mesh.add(n.mx.root);MX.ready.sophie=true;mxNPCApply(n);}]
  ];
- jobs.forEach((job,i)=>setTimeout(()=>mxLoad(job[0],job[1]),650*i+400));
+ jobs.forEach((job,i)=>setTimeout(()=>mxLoad(job[0],gl=>{MX.tpl[job[0]]=gl;job[1](gl);}),650*i+400));
 })();
 
 /* ---------- collectible resources ---------- */
@@ -5548,6 +5623,7 @@ insectUpdate(level){ /* level 0..1 */
  musicLevel(){return (typeof G!=='undefined'?G.musicVolume:0.7)*1.15;},
  startMenuMusic(){
   const A230=window.CHURAM_CINE230||{};
+  if(!A230['menu-music.mp3']&&!this._menuWant){this._menuWant=1;streamAudio('cine:menu-music.mp3',v=>{if(v){window.CHURAM_CINE230=window.CHURAM_CINE230||{};window.CHURAM_CINE230['menu-music.mp3']=v;this._menuWant=0;try{this.startMenuMusic();}catch(e){}}});}
   if(A230['menu-music.mp3']){
    if(typeof G!=='undefined'&&!G.musicOn)return;
    if(!this._menuEl230){this._menuEl230=new Audio(A230['menu-music.mp3']);this._menuEl230.loop=true;}
@@ -5906,7 +5982,7 @@ function nearestInteract(){
  function add(x,z,r,label,fn,prio){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn,prio:prio||0});}
  for(const p of pickups){if(p.taken)continue;
   add(p.x,p.z,3.1,'Collect '+ITEMS[p.type].name+(p.amount>1?' ×'+p.amount:''),()=>collectPickup(p));}
- for(const n of npcs){if(isNight()&&n.name!=='SI Rajan')continue;const qp=(G.flags.nwo===2&&(n.name==='SI Rajan'||n.name.indexOf('lolappan')===0))?-1:0;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n),qp);}
+ for(const n of npcs){if(isNight()&&n.name!=='SI Rajan')continue;const qp=(G.flags.nwo===2&&(n.name==='SI Rajan'||n.name.indexOf('Kunjappan')===0))?-1:0;add(n.x,n.z,3.6,'Talk to '+n.name,()=>talkNPC(n),qp);}
  /* v2.5 old mode removed */
  
  try{nwoInteract((x,z,r,l,f)=>add(x,z,r,l,f,-2));}catch(e){}
@@ -6020,9 +6096,9 @@ function talkNPC(n){
    ()=>{G.flags.nwoRajan=true;nwoAdvance(3,2);toast('🗝️ Tharavadu key','Open grandfather\'s house. Take his photo.');});
   return;
  }
- if(G.flags.nwo===2&&!G.flags.nwoTea&&n.name.indexOf('lolappan')===0){
+ if(G.flags.nwo===2&&!G.flags.nwoTea&&n.name.indexOf('Kunjappan')===0){
   try{playNpcVoice(n);}catch(e){}
-  showDialogue('lolappan — Tea Shop Owner',['“Sit, mone. Tea. Steel glass, hot. You came behind the old bus, yes?”',
+  showDialogue('Kunjappan — Tea Shop Owner',['“Sit, mone. Tea. Steel glass, hot. You came behind the old bus, yes?”',
    '“Your phone? No network here. And check the date — 1978. This evening never finishes. Rain, fog, and at 9:47 the hill falls.”',
    '“Meenoli, give him banana leaf. Mone, find SI Rajan. He is the only one who remembers yesterday. And that ticket in your bag — keep it safe.”'],
    ()=>{G.flags.nwoTea=true;updateMissionHUD();writeSave(false);toast('☕ Tea shop · 6 PM','Find SI Rajan. He remembers.');});
@@ -6030,15 +6106,15 @@ function talkNPC(n){
  }
  try{playNpcVoice(n);}catch(e){}
  const m=G.mission;
- if(n.name.indexOf('lolappan')===0){
+ if(n.name.indexOf('Kunjappan')===0){
   if(m===7){
-   showDialogue('lolappan — Tea Shop Owner',['“You came down the Churam road? At night?? Sit. Drink. Your hands are shaking.”',
+   showDialogue('Kunjappan — Tea Shop Owner',['“You came down the Churam road? At night?? Sit. Drink. Your hands are shaking.”',
     '“Listen… people here do not say her name after dark. Long ago a ritual was done in the stone circle. They buried the idol to keep the curse asleep.”',
     '“An old diary in the abandoned village — north-west of here — tells the rest. Take food. And whatever you picked up in that forest… do not keep it.”'],
-    ()=>{P.inv.food+=2;P.inv.water+=2;toast('+2 Food · +2 Water','lolappan refuses payment.');setMission(8);});
+    ()=>{P.inv.food+=2;P.inv.water+=2;toast('+2 Food · +2 Water','Kunjappan refuses payment.');setMission(8);});
    return;
   }
-  showDialogue('lolappan — Tea Shop Owner',[m<7?'“Churam road is closed, friend. Landslide, they say. Strange, no rain…”':'“You are still alive. Good. Tea?”',
+  showDialogue('Kunjappan — Tea Shop Owner',[m<7?'“Churam road is closed, friend. Landslide, they say. Strange, no rain…”':'“You are still alive. Good. Tea?”',
    '“Rule of this village: after dark, if someone calls your name from the trees — it is not someone.”']);
   return;
  }
@@ -6080,7 +6156,7 @@ function talkNPC(n){
    shop clink/chatter, farm/village beds, road horn, night owl.
    Day sounds stop at night; everything stops in story/menu. */
 const NPC_VOICES={
- 'lolappan':['npc-lolappan.mp3','ചായ വേണോ മോനേ? ആദ്യത്തെ ഗ്ലാസ്... അത് എപ്പോഴും അവൾക്കുള്ളതാണ്.'],
+ 'Kunjappan':['npc-lolappan.mp3','ചായ വേണോ മോനേ? ആദ്യത്തെ ഗ്ലാസ്... അത് എപ്പോഴും അവൾക്കുള്ളതാണ്.'],
  'Farmer Kuriyakos':['npc-kuriyakos.mp3','കൊട്ടകൾ എണ്ണി വെച്ചിട്ടുണ്ട് മോനേ. ഒന്ന് കുറഞ്ഞാൽ... ഞാൻ വീട്ടിൽ കയറും.'],
  'SI Rajan':['npc-sirajan.mp3','ഞാൻ ചുവടുകൾ എണ്ണാറുണ്ട്. എണ്ണം തെറ്റിയാൽ... അവൾ വരും.'],
  'Abbas Kai':['npc-abbas.mp3','എന്റെ ഉമ്മൂമ്മ അവളെ കണ്ടിട്ടുണ്ട്. പേര് വിളിച്ചാൽ തിരിഞ്ഞു നോക്കരുത്.'],
@@ -6105,11 +6181,17 @@ const NpcVoice={buffers:{},loading:{},busyUntil:0,current:null,cool:{},scanT:0,l
  buffer(name,cb){
   if(this.buffers[name]){cb(this.buffers[name]);return;}
   if(this.loading[name])return;
-  const uri=this.data(name);if(!uri||!AudioSys.ctx)return;
+  const uri=this.data(name);
+  if(!uri){if(!AudioSys.ctx||this.loading[name])return;this.loading[name]=true;
+   streamAudio('npc:'+name,v=>{this.loading[name]=false;
+    if(v){window.CHURAM_NPC236=window.CHURAM_NPC236||{};window.CHURAM_NPC236[name]=v;
+     this.buffer(name,cb);}});return;}
+  if(!AudioSys.ctx)return;
   this.loading[name]=true;
   try{
    const b64=uri.split(',')[1],bin=atob(b64),bytes=new Uint8Array(bin.length);
    for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+   if(window.CHURAM_NPC236)delete window.CHURAM_NPC236[name];
    AudioSys.ctx.decodeAudioData(bytes.buffer.slice(0),buf=>{
     this.buffers[name]=buf;this.loading[name]=false;cb(buf);
    },()=>{this.loading[name]=false;});
@@ -6166,7 +6248,7 @@ const NpcVoice={buffers:{},loading:{},busyUntil:0,current:null,cool:{},scanT:0,l
  stop(){if(this.current){try{this.current.stop();}catch(e){}this.current=null;}
   this.busyUntil=0;}
 };
-function npcDisplayName(n){return n.name.indexOf('lolappan')===0?'lolappan':n.name;}
+function npcDisplayName(n){return n.name.indexOf('Kunjappan')===0?'Kunjappan':n.name;}
 function playNpcVoice(n){return NpcVoice.speak(npcDisplayName(n),n.x,n.z,{force:true});}
 /* positional ambience beds + one-shots */
 const WorldAmb={loops:{},t:0,bellT:20,kickT:2,clinkT:3,hornCd:0,owlT:18,doorT:30,wasCrossing:false,
@@ -6229,7 +6311,7 @@ const WorldAmb={loops:{},t:0,bellT:20,kickT:2,clinkT:3,hornCd:0,owlT:18,doorT:30
     NpcVoice.playAt(Math.random()<0.65?'amb-kick.mp3':'amb-bounce.mp3',
      LOC.football.x+(Math.random()*10-5),LOC.football.z+(Math.random()*6-3),
      {amb:true,radius:42,vol:0.5});}
-  /* tea glass clinks near lolappan's shop, daytime */
+  /* tea glass clinks near Kunjappan's shop, daytime */
   this.clinkT-=0.25;
   if(!night&&this.clinkT<=0){this.clinkT=3.5+Math.random()*6;
    if(Math.hypot(P.x-LOC.tea.x,P.z-LOC.tea.z)<24)
@@ -6645,7 +6727,7 @@ function updateDayNight(){
  scene.fog.near=lerp(a.near,b.near,f)*rainF;
  scene.fog.far=lerp(a.far,b.far,f)*rainF;
  if(window.__CS_SKY){const nf=1-daylightFactor();scene.fog.near*=1-nf*0.28;scene.fog.far*=1-nf*0.20;}
- hemi.intensity=lerp(a.hemi,b.hemi,f);
+ hemi.intensity=Math.max(lerp(a.hemi,b.hemi,f),0.36); /* v259 grass readable at night */
  sun.intensity=lerp(a.sun,b.sun,f);
  const dayF=daylightFactor(),nightF=1-dayF;
  const sunAng=(t-6)/12*Math.PI;
@@ -7586,29 +7668,29 @@ const CINE_DRIVE=(()=>{const pts=CHURAM_PTS.slice().reverse().slice(0,-2)
    rejected the AI-video opening; story film is rendered by the game
    itself). v2.5.5: 11 scenes, 88.5s, 87.04s natural-pace Manikandan narration (approved 22s exact first) + scary bed under it. */
 const CINE_SHOTS=[
- {dur:8,mode:'drive',carFrom:0.52,carTo:0.74,t0:23.15,t1:23.32,sound:'drive',bed:'night',silentNarration:false,
+ {dur:8,mode:'drive',carFrom:0.612,carTo:0.725,t0:23.15,t1:23.32,sound:'drive',bed:'night',silentNarration:false,
   mal:'ഇത് ചുരം റോഡാ. രാത്രിയാ. നല്ല മഴേം ഉണ്ട്. ഓൻ അപ്പൂപ്പന്റെ പഴയ വീട്ടിലേക്കാ പോന്നത്.',
   en:'Rain on the churam road. He was driving to his grandfather\'s old house.'},
  {dur:7,mode:'bend10',t0:23.32,t1:23.48,sound:'crash',bed:'duck',silentNarration:false,
   mal:'ഈ റോഡിൽ ഒമ്പത് വളവേ ഉള്ളൂ. പക്ഷേ ഇന്ന് പത്താമത്തെ വളവ് കണ്ടു. ആ വളവ് കഴിഞ്ഞാ, സമയം പുറകോട്ട് പോകും.',
   en:'Nine bends only. But tonight, bend ten. Past it, time goes backwards.',
   camA:[61,2.4,-116.5],camB:[58.5,1.9,-118],lookA:[53.5,1.6,-120.5],lookB:[53.5,1.6,-120.5]},
- {dur:7.5,mode:'tea',t0:18.05,t1:18.3,sound:'tea',bed:'day',lookNPC:'lolappan',silentNarration:false,
+ {dur:7.5,mode:'tea',t0:18.05,t1:18.3,sound:'tea',bed:'day',lookNPC:'Kunjappan',silentNarration:false,
   mal:'ഈ ഗ്രാമത്തിൽ എല്ലാ ദിവസോം ഒരേ രാത്രി തന്നെയാ വീണ്ടും വരുന്നത്. വിളക്ക് കത്തി നിക്കണം.',
   en:'The same night returns in this village. The lamp must stay lit.',
-  camA:[-65.2,1.65,28.2],camB:[-65.8,1.5,27.6],lookA:[-68.0,1.15,25.0],lookB:[-68.0,1.1,25.0]},
+  camA:[-65.4,1.6,27.9],camB:[-65.9,1.5,27.4],lookA:[-67.9,1.12,25.1],lookB:[-67.9,1.08,25.1]},
  {dur:7.59,mode:'key',t0:18.3,t1:18.55,sound:'lamp',bed:'night',silentNarration:false,
   mal:'ഓന്റെ ബാഗിൽ അപ്പൂപ്പന്റെ പിച്ചള താക്കോൽ ഉണ്ടായിരുന്നു. കൂടെ ഒരു പഴയ ബസ് ടിക്കറ്റും. 1978-ലെ ടിക്കറ്റ്.',
   en:'In his bag: grandfather\'s brass key, and a 1978 bus ticket. The tharavadu waited.',
   camA:[-6,2.6,-40],camB:[-9,2.0,-43],lookA:[-16,1.6,-52],lookB:[-16,1.4,-52]},
- {dur:9.93,mode:'bus',t0:23.48,t1:23.66,sound:'drive',bed:'night',silentNarration:false,
+ {dur:9.93,mode:'busfollow',carFrom:0.725,carTo:0.820,t0:23.48,t1:23.66,sound:'drive',bed:'night',silentNarration:false,
   mal:'ഒമ്പതാമത്തെ വളവിൽ സിഗ്നൽ പോയി. മുന്നിൽ ഒരു പഴയ ബസ്. ആ ബസ് ഈ കാലത്തുള്ളതല്ല.',
   en:'At bend nine the signal died. An old bus ahead — not from this time. He followed it to bend ten.',
   camA:[63,2.8,-115],camB:[59,2.0,-117.5],lookA:[50,1.5,-123],lookB:[50,1.5,-123]},
- {dur:9.93,mode:'tea',t0:18.05,t1:18.3,sound:'tea',bed:'day',lookNPC:'lolappan',silentNarration:false,
-  mal:'വളവ് കഴിഞ്ഞപ്പോ ബസ് കാണാനില്ല. താഴെ ഒരു ഗ്രാമം. വൈകുന്നേരം ആറ് മണി. ലൊലാപ്പൻ ചായ ഒഴിക്കുന്നു.',
-  en:'The bus vanished. A village below, 6 PM. lolappan pours the first glass — for nobody.',
-  camA:[-64.9,1.6,28.6],camB:[-65.9,1.45,27.3],lookA:[-68.0,1.1,25.0],lookB:[-68.0,1.05,25.0]},
+ {dur:9.93,mode:'tea',t0:18.05,t1:18.3,sound:'tea',bed:'day',lookNPC:'Kunjappan',silentNarration:false,
+  mal:'വളവ് കഴിഞ്ഞപ്പോ ബസ് കാണാനില്ല. താഴെ ഒരു ഗ്രാമം. വൈകുന്നേരം ആറ് മണി. കുഞ്ഞാപ്പൻ ചായ ഒഴിക്കുന്നു.',
+  en:'The bus vanished. A village below, 6 PM. Kunjappan pours the first glass — for nobody.',
+  camA:[-65.4,1.6,27.9],camB:[-65.9,1.5,27.4],lookA:[-67.9,1.12,25.1],lookB:[-67.9,1.08,25.1]},
  {dur:7.59,mode:'rajan',t0:18.4,t1:18.7,sound:'lamp',bed:'night',lookNPC:'SI Rajan',silentNarration:false,
   mal:'എസ്.ഐ. രാജൻ മാത്രം പറഞ്ഞു... നീ വീണ്ടും വന്നല്ലോ. എല്ലാരും ഇന്നലെ മറക്കും. എസ്.ഐ. രാജൻവിന് കുറച്ച് ഓർമ്മയുണ്ട്.',
   en:'Only SI Rajan said it: you came again. Everyone forgets yesterday. SI Rajan remembers a little.',
@@ -7661,10 +7743,18 @@ function restoreCar(){
    embedded in cine230.js, kept under the voice, ducked to silence
    before the whisper. */
 const CineBed={els:{},timers:[],fadeTimer:null,
- el(name,loop,vol){const A=window.CHURAM_CINE230||{};if(!A[name])return null;
-  if(!this.els[name]){const e=new Audio(A[name]);e.loop=!!loop;e.preload='auto';this.els[name]=e;}
+ el(name,loop,vol){const A=window.CHURAM_CINE230||{};
+  if(!this.els[name]){if(!A[name]){if(!this._want)this._want={};
+    if(!this._want[name]){this._want[name]=1;
+     streamAudio('cine:'+name,v=>{if(v){window.CHURAM_CINE230=window.CHURAM_CINE230||{};
+      window.CHURAM_CINE230[name]=v;delete this._want[name];
+      if(this._pendingPlay&&this._pendingPlay[name]){const p=this._pendingPlay[name];
+       delete this._pendingPlay[name];this.play(name,p[0],p[1],p[2]);}}});}
+    return null;}
+   const e=new Audio(A[name]);e.loop=!!loop;e.preload='auto';this.els[name]=e;}
   const e=this.els[name];if(vol!==undefined)e.volume=vol;return e;},
- play(name,loop,vol,delay){if(!AudioSys.enabled)return;const e=this.el(name,loop,vol);if(!e)return;
+ play(name,loop,vol,delay){if(!AudioSys.enabled)return;const e=this.el(name,loop,vol);
+  if(!e){this._pendingPlay=this._pendingPlay||{};this._pendingPlay[name]=[loop,vol,delay];return;}
   const go=()=>{try{e.currentTime=loop?e.currentTime:0;const pr=e.play();if(pr)pr.catch(()=>{});}catch(err){}};
   if(delay)this.timers.push(setTimeout(go,delay*1000));else go();},
  setVol(name,vol){const e=this.els[name];if(e)e.volume=vol;},
@@ -7715,10 +7805,9 @@ const CineBed={els:{},timers:[],fadeTimer:null,
    const pr=music.play();if(pr)pr.catch(()=>{});}
   if(shot.mode==='ghost'){this.fadeMusic(0.35,1.6);
    this.timers.push(setTimeout(()=>this.fadeMusic(0.8,2.5),6200));}
-  else if(shot.mode==='title'){this.fadeMusic(0.6,2.0);} /* narration tail still speaking */
+  else if(shot.mode==='title'){this.fadeMusic(0.35,2.0);} /* narration tail still speaking */
   else if(shot.mode==='crash'){this.fadeMusic(0.4,1.2);}
-  else{this.fadeMusic(1.0,0.8);
-   this.timers.push(setTimeout(()=>this.fadeMusic(0.55,0.6),400));}
+  else{this.fadeMusic(0.32,0.8); /* v259: was 1.0->0.55 swell over narration each scene */}
   if(shot.mode==='tea'){this.play('tea-clink.mp3',false,0.10,1.6);
    this.play('tea-clink.mp3',false,0.08,5.0);}
   if(shot.mode==='school')this.play('kids-amb.mp3',true,0.03);
@@ -7767,8 +7856,8 @@ let cineKettle=null,cineStream=null;
  const steamMat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.3,depthWrite:false});
  for(let i=0;i<6;i++){const st=new THREE.Mesh(new THREE.SphereGeometry(0.04+i*0.014,8,8),steamMat.clone());
   st.position.set(Math.sin(i*1.7)*0.035,0.22+i*0.1,Math.cos(i*1.3)*0.035);st.name='steam'+i;cineTeaProp.add(st);}
- /* on the front table, between lolappan and camera */
- cineTeaProp.position.set(-67.82,groundY(-67.82,25.28)+0.84,25.28); /* v2.3.8 glass within lolappan's reach */
+ /* on the front table, between Kunjappan and camera */
+ cineTeaProp.position.set(-67.82,groundY(-67.82,25.28)+0.84,25.28); /* v2.3.8 glass within Kunjappan's reach */
  cineTeaProp.rotation.y=0.85;cineTeaProp.visible=false;scene.add(cineTeaProp);}
 function cineSound(kind){
  if(kind==='driveStart'){AudioSys.engineStart();AudioSys.engineSet(0.35);AudioSys.bird();}
@@ -8047,7 +8136,8 @@ function decodeRecordedVoice(src){
    decoded on demand by playRecordedVoice and plays as soon as it
    is ready, provided its scene is still current. */
 let _bend10Preloaded=false;
-function preloadBend10Voice(){if(_bend10Preloaded||!window.CHURAM_BEND10_VOICE||!AudioSys.ctx)return;_bend10Preloaded=true;
+function preloadBend10Voice(){if(_bend10Preloaded||!AudioSys.ctx)return;_bend10Preloaded=true;
+ if(!window.CHURAM_BEND10_VOICE){streamAudio('voice:bend10',v=>{if(v){window.CHURAM_BEND10_VOICE=v;_bend10Preloaded=false;preloadBend10Voice();}else _bend10Preloaded=false;});return;}
  const go=()=>{try{decodeRecordedVoice(window.CHURAM_BEND10_VOICE).catch(()=>{_bend10Preloaded=false;});}catch(e){_bend10Preloaded=false;}};
  if(window.requestIdleCallback)requestIdleCallback(go,{timeout:4000});else setTimeout(go,800);}
 window.__preloadBend10Voice=preloadBend10Voice;
@@ -8115,7 +8205,7 @@ function playRecordedVoice(src,sceneNum,kind,onEnded,onError,opts){
   try{el=new Audio(src);}catch(e){fail();return;}
   el.preload='auto';
   el._volScale=volScale;
-  el.volume=clamp(G.voiceVolume*volScale,0,1);
+  el.volume=clamp(G.voiceVolume*volScale,0,1);try{el.currentTime=opts.offsetFn?opts.offsetFn():(opts.offset||0);}catch(e){}
   recordedVoiceEls.add(el);
   noteStarted('element');
   const done=()=>{
@@ -8161,7 +8251,7 @@ function playRecordedVoice(src,sceneNum,kind,onEnded,onError,opts){
    if(token!==recordedVoiceToken)return;
    if(onEnded&&!settled){settled=true;onEnded();}
   };
-  try{node.start(0);}catch(e){
+  try{node.start(0,opts.offsetFn?opts.offsetFn():(opts.offset||0));}catch(e){
    try{node.disconnect();}catch(e2){}
    try{gainNode.disconnect();}catch(e2){}
    startViaElement();
@@ -8212,10 +8302,20 @@ function scheduleRecordedWhisper(cfg,sceneNum,onError){
 function speakCineLines(shot,idx){
  const note0=$('cineVoiceNote');
  if(note0){note0.textContent='🎙️ Kozhikode Malayalam — Manikandan';note0.classList.remove('hidden');}
- if(idx===0&&window.CHURAM_BEND10_VOICE&&G.narrationOn&&AudioSys.enabled){
-  stopRecordedVoice();
-  playRecordedVoice(window.CHURAM_BEND10_VOICE,1,'narration',null,null,{volumeScale:1});
-  try{CineBed.fadeMusic(0.32,0.8);}catch(e){}
+ if(idx===0&&G.narrationOn&&AudioSys.enabled&&!cine.voiceStarted259){
+  cine.voiceStarted259=true;
+  const startVoice=v=>{if(!v||G.state!=='cinematic')return;
+   stopRecordedVoice();
+   /* v259 sync: if stream/decode arrived late, start narration at
+      the cinematic clock offset so voice matches subtitles/scenes
+      (was: late start from 0, drifting seconds behind picture and
+      running past the title). Music ducked on every path. */
+   playRecordedVoice(v,1,'narration',null,null,{volumeScale:1,
+    offsetFn:()=>clamp(cine.t,0,80)});
+   window.__narration259={offsetAtCall:+cine.t.toFixed(2)};
+   try{CineBed.fadeMusic(0.32,0.8);}catch(e){}};
+  if(window.CHURAM_BEND10_VOICE)startVoice(window.CHURAM_BEND10_VOICE);
+  else streamAudio('voice:bend10',v=>{if(v){window.CHURAM_BEND10_VOICE=v;startVoice(v);}});
   return;
  }
  if(idx>0){return;} // v2.5.5: one 87.04s natural-pace narration file from scene 1 (approved 22s exact at start); music stays ducked, no TTS
@@ -8288,7 +8388,7 @@ function startCinematic(){
  if(AudioSys.windGain)AudioSys.windGain.gain.value=0;
  if(AudioSys.rainGain)AudioSys.rainGain.gain.value=0;
  try{AudioSys.insectUpdate(0);}catch(e){}
- cine.t=0;cine.shot=-1;cine.p=0;cine.phase=0;cine.done=false;cineTitle.style.opacity=0;
+ cine.t=0;cine.shot=-1;cine.p=0;cine.phase=0;cine.done=false;cine.voiceStarted259=false;cineTitle.style.opacity=0;
  G.state='cinematic';G.weatherTimer=999;
  cursedObj.position.set(0,1.55,0);cursedObj.visible=true;
  cineFigures.forEach(f=>f.visible=false);
@@ -8496,7 +8596,7 @@ function updateCinematic(dt){
    n.x=x;n.z=z;n.heading=ry;n.mesh.position.set(x,groundY(x,z),z);n.mesh.rotation.y=ry;n.mesh.visible=true;n.talkHold=true;n.cineHold=true;
    n.cineWalk=(name==='SI Rajan'||name==='Meenoli');
    if(n.nameLabel){n.nameLabel.position.y=n.mixer?2.62:2.48;n.nameLabel.scale.set(1.7,.34,1);}};
-  if(shot.mode==='tea')stage('lolappan',-68.25,24.74,0.85);
+  if(shot.mode==='tea')stage('Kunjappan',-68.25,24.74,0.85);
   if(shot.mode==='rajan')stage('SI Rajan',-40.9,24.5,0.7);
   if(shot.mode==='village')stage('Meenoli',-65,34,0.8);
   if(shot.mode==='school'&&typeof schoolKids!=='undefined'){
@@ -8544,7 +8644,7 @@ function updateCinematic(dt){
     cineFigures[0].rotation.z=Math.sin(tt*0.5)*0.035;}}
  const now=performance.now()*0.001;
  /* --- car --- */
- const driving=['drive','track','front','figure'].includes(shot.mode);
+ const driving=['drive','track','front','figure','busfollow'].includes(shot.mode);
  if(driving){
   const u=lerp(shot.carFrom,shot.carTo,shot.mode==='figure'?smoothstep(0,1,p):p);
   setCarOnDrive(u);
@@ -8630,19 +8730,41 @@ function updateCinematic(dt){
     itself) offset to the valley side — straight-line offsets from the
     car put the front camera inside the mountain at hairpin apexes,
     filling the screen with slope. */
- if(shot.mode==='drive'||shot.mode==='track'||shot.mode==='figure'||shot.mode==='front'){
+ if(shot.mode==='drive'||shot.mode==='track'||shot.mode==='figure'||shot.mode==='front'||shot.mode==='busfollow'){
   const u=cine.carU||0,routeLen=CINE_DRIVE.getLength();
   let rp,side,up;
-  if(shot.mode==='drive'){rp=cineRoutePoint(u-16/routeLen);side=13;up=12;}
+  if(shot.mode==='drive'||shot.mode==='busfollow'){
+   /* v259: car following old bus from behind; 2nd half driver-seat
+      interior through windshield at bus backside */
+   try{placeCineBus259(u);}catch(e){}
+   const interior=p>0.52;
+   if(window.__cineInterior259)window.__cineInterior259.visible=interior;
+   if(interior){
+    const fx=cine.carFx||0,fz=cine.carFz||1;
+    _camPos.set(carGroup.position.x+fx*0.1-fz*0.34,carGroup.position.y+0.62,carGroup.position.z+fz*0.1+fx*0.34);
+    const bp=cineRoutePoint(u+11/routeLen);
+    _camLook.set(bp.x,bp.h+1.5,bp.z);
+   }else{
+    rp=cineRoutePoint(u-11/routeLen);
+    _camPos.set(rp.x+rp.vn[0]*2.6,rp.h+2.3,rp.z+rp.vn[1]*2.6);
+    const bp=cineRoutePoint(u+14/routeLen);
+    _camLook.set((carGroup.position.x+bp.x)/2,(carGroup.position.y+bp.h)/2+1.1,(carGroup.position.z+bp.z)/2);
+   }
+  }
+  else if(shot.mode==='driveX'){rp=cineRoutePoint(u-16/routeLen);side=13;up=12;}
   else if(shot.mode==='track'){rp=cineRoutePoint(u-9/routeLen);side=5.2;up=3.2;}
   else if(shot.mode==='figure'){rp=cineRoutePoint(u-8.5/routeLen);side=4.6;up=2.9;}
   else{rp=cineRoutePoint(u+13/routeLen);side=4.4;up=2.7;} // v2.1 front cam clear of slope/trees
-  _camPos.set(rp.x+rp.vn[0]*side,rp.h+up,rp.z+rp.vn[1]*side);
-  _camPos.y=Math.max(_camPos.y,groundY(_camPos.x,_camPos.z)+1.8);
-  _camLook.copy(carGroup.position);_camLook.y+=0.9;
+  if(shot.mode!=='drive'&&shot.mode!=='busfollow'){
+   _camPos.set(rp.x+rp.vn[0]*side,rp.h+up,rp.z+rp.vn[1]*side);
+   _camPos.y=Math.max(_camPos.y,groundY(_camPos.x,_camPos.z)+1.8);
+   _camLook.copy(carGroup.position);_camLook.y+=0.9;
+  }
   if(shot.mode==='figure'){const fx=cine.carFx||1,fz=cine.carFz||0;_camLook.x+=fx*5;_camLook.z+=fz*5;}
  }else{
-  _camPos.lerpVectors(shot.camAv,shot.camBv,e);
+   if(window.__cineInterior259)window.__cineInterior259.visible=false;
+   try{restoreCineBus259();}catch(e){}
+   _camPos.lerpVectors(shot.camAv,shot.camBv,e);
   _camPos.y=Math.max(_camPos.y,groundY(_camPos.x,_camPos.z)+1.4);
   if(shot.lookNPC){const n=npcs.find(x=>x.name.indexOf(shot.lookNPC)===0);
    if(n){_camLook.copy(n.mesh.position);_camLook.y+=1.25;}
@@ -8676,18 +8798,19 @@ function applyCineFx(){
  }
  if(shot.mode==='tea'){const tt=performance.now()*0.001;
    const pour=0.5+0.5*Math.sin(tt*0.9);
-   /* v2.3.8: kettle grip stays in lolappan's hand (it floated in
+   /* v2.3.8: kettle grip stays in Kunjappan's hand (it floated in
       front of him); tray hidden while he pours, restored after */
    const lo=npcs[0];
    if(lo.tool)lo.tool.visible=false;
    if(cineKettle){cineKettle.rotation.z=-0.45-pour*0.35;
     cineKettle.position.y=0.60+Math.sin(tt*1.8)*0.02;
     try{const hw=new THREE.Vector3();
-     if(lo.oldHand&&lo.mixer)lo.oldHand.getWorldPosition(hw);
+     if(lo.mx&&lo.mx.handR)lo.mx.handR.getWorldPosition(hw);
+      else if(lo.oldHand&&lo.mixer)lo.oldHand.getWorldPosition(hw);
      else if(lo.mesh.userData.armR){hw.set(0,-.47,.01);lo.mesh.userData.armR.el.localToWorld(hw);}
      else hw.set(lo.x,groundY(lo.x,lo.z)+1.0,lo.z);
      /* grip point (handle) at the palm, spout toward the glass */
-     hw.x+=0.40;hw.y+=0.32;hw.z+=0.55;
+     hw.x+=0.06;hw.y+=0.10;hw.z+=0.08; /* grip at palm */
      cineTeaProp.worldToLocal(hw);cineKettle.position.copy(hw);
     }catch(e){}}
    if(cineStream){cineStream.material.opacity=0.55+pour*0.4;
@@ -8701,8 +8824,8 @@ function applyCineFx(){
 $('btnSkipCine').addEventListener('click',e=>{e.stopPropagation();AudioSys.unlock();finishCinematic(true);});
 $('cine').addEventListener('click',()=>{AudioSys.unlock();primeSpeech();advanceCinematic();});
 /* v2.3.0 dark menu background */
-(function(){const A230=window.CHURAM_CINE230||{};const m=document.getElementById('menu');
- if(m&&A230['menu-bg.jpg']){m.style.backgroundImage='linear-gradient(90deg,rgba(2,6,5,.82) 0%,rgba(2,6,5,.45) 55%,rgba(2,6,5,.25) 100%),url('+A230['menu-bg.jpg']+')';
+(function(){const m=document.getElementById('menu');
+ if(m){streamAudio('cine:menu-bg.jpg',v=>{if(v)m.style.backgroundImage='linear-gradient(90deg,rgba(2,6,5,.82) 0%,rgba(2,6,5,.45) 55%,rgba(2,6,5,.25) 100%),url('+v+')';});
  m.style.backgroundSize='cover';m.style.backgroundPosition='center';}})();
 /* Sound hint: only claims the theme is playing once the audio context
    is genuinely running; until then it stays as a big tap target. */
@@ -8890,7 +9013,7 @@ function applyQuality(){
     + shadow size per tier; DOM UI stays crisp at native res */
  const shadowSize=q==='high'?1024:q==='medium'?768:512;
  if(q==='high'){
-  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1.0:1.15));sun.castShadow=true;
+  renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?1.0:(typeof IS_IOS258!=='undefined'&&IS_IOS258?1.0:1.15)));sun.castShadow=true;
  }else if(q==='medium'){
   renderer.setPixelRatio(Math.min(dpr,IS_ANDROID?0.9:1.0));
   sun.castShadow=!IS_ANDROID; // shadow pass doubles draw cost on Android
@@ -9108,7 +9231,7 @@ function drawLoopMap(){
 window.__loop={state:()=>{const L=loopState();return {mission:G.mission,loop:L.count,oil:Math.round(L.oil),
  clues:L.clues.slice(),inv:Object.assign({},L.inv),foot:L.foot,time:+G.time.toFixed(2),
  hud:!!document.getElementById('loopHud'),puddles:window.__wetPuddles?window.__wetPuddles.count:0,
- bendBoards:window.__bendBoards||0,voice:!!window.CHURAM_BEND10_VOICE};},
+ bendBoards:window.__bendBoards||0,voice:!!window.CHURAM_BEND10_VOICE||true};},
  advance:loopAdvance,clue:loopClue,reset:loopReset};
 
 
@@ -9121,7 +9244,7 @@ function nearestInteract(){
  function add(x,z,r,label,fn,prio){const d=Math.hypot(x-P.x,z-P.z);if(d<r)cands.push({d:d,label:label,fn:fn,prio:prio||0});}
  const L=loopState(),m=G.mission;
  for(const n of npcs){if(isNight()&&n.name!=='SI Rajan'&&m!==5)continue;
-  const qp=((m===1&&(n.name==='SI Rajan'||n.name.indexOf('lolappan')===0))||m===6||m===7)?-1:0;
+  const qp=((m===1&&(n.name==='SI Rajan'||n.name.indexOf('Kunjappan')===0))||m===6||m===7)?-1:0;
   add(n.x,n.z,3.8,'Talk to '+n.name,()=>talkNPC(n),qp);}
  if(m===0)add(NWO.sign.x,NWO.sign.z,4.4,'ബോർഡ് നോക്ക് · Bend 10',()=>{
   loopClue('ticket');
@@ -9189,8 +9312,8 @@ function nearestInteract(){
 function talkNPC(n){
  n.talkHold=true;try{playNpcVoice(n);}catch(e){}
  const m=G.mission,L=loopState();
- if(m===1&&!G.flags.nwoTea&&n.name.indexOf('lolappan')===0){
-  showDialogue('lolappan',['“ഇരിക്ക് മോനേ. ചായ കുടിക്ക്. പഴയ ബസിന്റെ പുറകേ വന്നതാ?”',
+ if(m===1&&!G.flags.nwoTea&&n.name.indexOf('Kunjappan')===0){
+  showDialogue('Kunjappan',['“ഇരിക്ക് മോനേ. ചായ കുടിക്ക്. പഴയ ബസിന്റെ പുറകേ വന്നതാ?”',
    '“ഫോൺ നോക്ക്. സിഗ്നൽ ഇല്ല. തീയതി 1978. ഈ രാത്രി തീരില്ല.”',
    '“എസ്.ഐ. രാജൻവിനെ കാണൂ. ഓന് മാത്രം ഇന്നലെ ഓർമ്മയുണ്ട്.”'],
    ()=>{G.flags.nwoTea=true;updateMissionHUD();writeSave(false);toast('☕ Tea Shop','എസ്.ഐ. രാജൻവിനെ കാണൂ.');});
@@ -9203,8 +9326,8 @@ function talkNPC(n){
    ()=>loopAdvance(2));
   return;
  }
- if(m===6&&!G.flags.loopTea2&&n.name.indexOf('lolappan')===0){
-  showDialogue('lolappan',['“ഇരിക്ക് മോനേ. ചായ കുടിക്ക്. പഴയ ബസിന്റെ പുറകേ വന്നതാ?”',
+ if(m===6&&!G.flags.loopTea2&&n.name.indexOf('Kunjappan')===0){
+  showDialogue('Kunjappan',['“ഇരിക്ക് മോനേ. ചായ കുടിക്ക്. പഴയ ബസിന്റെ പുറകേ വന്നതാ?”',
    'അതേ വാക്ക്. അതേ ചായ. ഓന് ഒന്നും ഓർമ്മയില്ല.',
    'പക്ഷേ നിനക്ക് ഓർമ്മയുണ്ട്. ഡയറി എസ്.ഐ. രാജൻവിന് കാണിക്കൂ.'],
    ()=>{G.flags.loopTea2=true;updateMissionHUD();writeSave(false);toast('🔁 Same evening','എസ്.ഐ. രാജൻവിന്റെ അടുത്ത് പോ.');});
@@ -9228,8 +9351,8 @@ function talkNPC(n){
   showDialogue('SI Rajan',['“9:47 ഓർക്കൂ. അതിന് മുമ്പ് എല്ലാം ചെയ്യണം.”',
    '“വിളക്ക് കെട്ടാ, ഓല് വീട്ടിനുള്ളിൽ കേറും.”']);return;
  }
- if(n.name.indexOf('lolappan')===0){
-  showDialogue('lolappan',['“ചായ കുടിക്ക് മോനേ. മഴ നല്ലതാ.”',
+ if(n.name.indexOf('Kunjappan')===0){
+  showDialogue('Kunjappan',['“ചായ കുടിക്ക് മോനേ. മഴ നല്ലതാ.”',
    '“രാത്രി ആരെങ്കിലും വിളിച്ചാ, വാതിൽ തുറക്കരുത്.”']);return;
  }
  const lines={
@@ -9252,8 +9375,13 @@ function phTex(src,srgb,rx,ry){
  t.anisotropy=4;if(srgb&&THREE.SRGBEncoding!==undefined)t.encoding=THREE.SRGBEncoding;
  return t;
 }
-(function applyPH250(){
- const PH=window.CHURAM_PH250;if(!PH)return;
+let _ph250Started=false;
+function ensurePH250(){if(_ph250Started)return;_ph250Started=true;
+ const keys=['asphalt_diff','asphalt_nor','asphalt_rough','mud_diff','mud_nor','mud_rough','leaves_diff','leaves_nor','leaves_rough','night_sky'];
+ const PH={};let left=keys.length;
+ keys.forEach(k=>streamAudio('ph250:'+k,v=>{PH[k]=v;if(--left===0)applyPH250(PH);}));}
+window.__ensurePH250=ensurePH250;
+function applyPH250(PH){
  const low=()=>typeof G!=='undefined'&&G.quality==='low';
  const img=new Image();
  img.onload=()=>{
@@ -9325,7 +9453,7 @@ function phTex(src,srgb,rx,ry){
   PH250.bolt=new THREE.DirectionalLight(0xcfe0ff,0);
   PH250.bolt.position.set(60,90,-140);scene.add(PH250.bolt);
  }catch(e){}
-})();
+}
 /* lightning + thunder in rain; headlights reflect on wet road */
 function thunderSound(){
  try{
@@ -9341,7 +9469,7 @@ function thunderSound(){
   src.connect(f);f.connect(gn);gn.connect(AudioSys.master||ctx.destination);src.start();
  }catch(e){}
 }
-function updateLightning(dt){
+function updateLightning(dt){if(G.state==='cinematic'||G.state==='playing')ensurePH250();
  const night=isNight()||G.time>=18;
  if(PH250.sky)PH250.sky.material.opacity=lerp(PH250.sky.material.opacity,night?.92:0,Math.min(1,dt*1.5));
  /* car headlights on in evening rain: wet-road reflection source */
@@ -9372,12 +9500,8 @@ window.__strike=()=>{PH250.flash=1;return 'struck';};
    Jeswinpv Old Kerala House NOT used (Standard licence). */
 const MODELS250={zombieMixer:null,loaded:{}};
 function loadModel250(name,cb){
- try{
-  if(!window.CHURAM_MODELS250||!CHURAM_MODELS250[name]||!THREE.GLTFLoader)return;
-  new THREE.GLTFLoader().parse(b64ToBuffer(CHURAM_MODELS250[name]),'',g=>{
-   try{MODELS250.loaded[name]=true;cb(g);}catch(e){window.__modelErr=name+':'+e.message;}
-  },e=>{window.__modelErr=name+' load';});
- }catch(e){}
+ Stream258.parseModel('bend:'+name,gl=>{if(!gl){window.__modelErr=name+' load';return;}
+  try{MODELS250.loaded[name]=true;cb(gl);}catch(e){window.__modelErr=name+':'+e.message;}});
 }
 function normalizeModel(root,targetH){
  const box3=new THREE.Box3().setFromObject(root);
@@ -9389,7 +9513,7 @@ function normalizeModel(root,targetH){
 }
 (function stageModels250(){
  /* Kerala bus: faded red 1978 KSRTC ghost bus near Bend 10 */
- setTimeout(()=>loadModel250('bus',g=>{
+ Stream258.register({key:'bend:bus',x:47,z:-123,r:95,load(done){const before=new Set(scene.children);loadModel250('bus',g=>{try{(function(g){
   const root=g.scene;const size=normalizeModel(root,3.1);
   root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;o.frustumCulled=false;
    const mats=Array.isArray(o.material)?o.material:[o.material];
@@ -9408,7 +9532,7 @@ function normalizeModel(root,targetH){
       (34,-122)->(58,-125), grounded on road height, pitched with
       the slope; old pose crossed the road sunk 0.3m at y=5.05. */
    grp.position.set(47,(churamInfo(47,-123.6)||{h:5.23}).h,-123.6);
-   grp.rotation.order='YXZ';grp.rotation.set(-0.033,1.695,0);MODELS250.busSize=size;
+   grp.rotation.order='YXZ';grp.rotation.set(-0.033,1.695,0);MODELS250.busSize=size;MODELS250.busGrp=grp;MODELS250.busHome={p:grp.position.clone(),r:grp.rotation.clone()};
   /* v2.5.4 front fascia: downloaded bus cab is open/missing its
       front face; close it with faded-red panel + windshield + lamps
       in bus-local space (length Z, front +Z, width 2.6, height 3.1) */
@@ -9433,18 +9557,18 @@ function normalizeModel(root,targetH){
    }catch(e){}
    scene.add(grp);MODELS250.bus=grp;
   window.__busSize=[+size.x.toFixed(1),+size.y.toFixed(1),+size.z.toFixed(1)];
- }),600);
+ })(g);}catch(e){window.__modelErr=e.message;}this.roots=scene.children.filter(c=>!before.has(c));done();});},unload(){(this.roots||[]).forEach(r=>Stream258.disposeObj(r));this.roots=[];delete MODELS250.loaded[this.key.slice(5)];if(this.key==='bend:zombie'){MODELS250.zombieMixer=null;if(typeof NWO!=='undefined'&&NWO.visitor)NWO.visitor.children.forEach(c=>c.visible=true);}if(this.key==='bend:house')MODELS250.houseTemplate=null;if(this.key==='bend:car'&&typeof MODELS251!=='undefined')MODELS251.car=null;}});
  /* nilavilakku lamp model at tharavadu */
- setTimeout(()=>loadModel250('lamp',g=>{
+ Stream258.register({key:'bend:lamp',x:-16,z:-52,r:90,load(done){const before=new Set(scene.children);loadModel250('lamp',g=>{try{(function(g){
   const root=g.scene;normalizeModel(root,.62);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;
    if(o.material&&o.material.color)o.material.color.set(0x8a6420);}});
   const grp=new THREE.Group();grp.add(root);
   grp.position.set(NWO.lamp.x,groundY(NWO.lamp.x,NWO.lamp.z)+.02,NWO.lamp.z);
   scene.add(grp);MODELS250.lamp=grp;
- }),900);
+ })(g);}catch(e){window.__modelErr=e.message;}this.roots=scene.children.filter(c=>!before.has(c));done();});},unload(){(this.roots||[]).forEach(r=>Stream258.disposeObj(r));this.roots=[];delete MODELS250.loaded[this.key.slice(5)];if(this.key==='bend:zombie'){MODELS250.zombieMixer=null;if(typeof NWO!=='undefined'&&NWO.visitor)NWO.visitor.children.forEach(c=>c.visible=true);}if(this.key==='bend:house')MODELS250.houseTemplate=null;if(this.key==='bend:car'&&typeof MODELS251!=='undefined')MODELS251.car=null;}});
  /* Mint CC0 Kerala house = tharavadu (old shelter shell hidden) */
- setTimeout(()=>loadModel250('house',g=>{
+ Stream258.register({key:'bend:house',x:-16,z:-52,r:100,load(done){const before=new Set(scene.children);loadModel250('house',g=>{try{(function(g){
   const root=g.scene;const size=normalizeModel(root,6.8);MODELS250.houseTemplate=root;
   root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});
   const grp=new THREE.Group();grp.add(root);
@@ -9456,9 +9580,9 @@ function normalizeModel(root,targetH){
    scene.add(grp);MODELS250.house=grp;registerCull(grp,LOC.shelter.x,LOC.shelter.z,130);
   shelterGroup.children.forEach(c=>c.visible=false);
   window.__houseSize=[+size.x.toFixed(1),+size.y.toFixed(1),+size.z.toFixed(1)];
- }),1200);
+ })(g);}catch(e){window.__modelErr=e.message;}this.roots=scene.children.filter(c=>!before.has(c));done();});},unload(){(this.roots||[]).forEach(r=>Stream258.disposeObj(r));this.roots=[];delete MODELS250.loaded[this.key.slice(5)];if(this.key==='bend:zombie'){MODELS250.zombieMixer=null;if(typeof NWO!=='undefined'&&NWO.visitor)NWO.visitor.children.forEach(c=>c.visible=true);}if(this.key==='bend:house')MODELS250.houseTemplate=null;if(this.key==='bend:car'&&typeof MODELS251!=='undefined')MODELS251.car=null;}});
  /* zombie wet visitor, slow Walk1, replaces disguised figure */
- setTimeout(()=>loadModel250('zombie',g=>{
+ Stream258.register({key:'bend:zombie',x:-72,z:22,r:100,load(done){const before=new Set(scene.children);loadModel250('zombie',g=>{try{(function(g){
   const root=g.scene;normalizeModel(root,1.78);
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.frustumCulled=false;
    const mats=Array.isArray(o.material)?o.material:[o.material];
@@ -9472,7 +9596,7 @@ function normalizeModel(root,targetH){
   const walk=g.animations.find(a=>a.name==='Walk1')||g.animations[0];
   if(walk){const act=MODELS250.zombieMixer.clipAction(walk);
    act.timeScale=.45;act.play();MODELS250.zombieWalk=walk.name;}
- }),1500);
+ })(g);}catch(e){window.__modelErr=e.message;}this.roots=scene.children.filter(c=>!before.has(c));done();});},unload(){(this.roots||[]).forEach(r=>Stream258.disposeObj(r));this.roots=[];delete MODELS250.loaded[this.key.slice(5)];if(this.key==='bend:zombie'){MODELS250.zombieMixer=null;if(typeof NWO!=='undefined'&&NWO.visitor)NWO.visitor.children.forEach(c=>c.visible=true);}if(this.key==='bend:house')MODELS250.houseTemplate=null;if(this.key==='bend:car'&&typeof MODELS251!=='undefined')MODELS251.car=null;}});
 })();
 window.__models250=()=>({loaded:MODELS250.loaded,bus:window.__busSize||null,
  house:window.__houseSize||null,zombieWalk:MODELS250.zombieWalk||null,
@@ -9535,7 +9659,7 @@ function wetDark251(root,tint,rough){
   mats.forEach(m=>{if(m&&m.color){m.color.multiply(new THREE.Color(tint));m.roughness=rough;m.metalness=Math.max(m.metalness||0,.18);m.envMapIntensity=1.25;}});}});
 }
 /* hero car: Mint Classic Indian Sedan CC0, dark wet navy, mirrors carGroup */
-setTimeout(()=>loadModel250('car',g=>{
+Stream258.register({key:'bend:car',x:56,z:-126,r:95,load(done){const before=new Set(scene.children);loadModel250('car',g=>{try{(function(g){
  const root=g.scene;const size=normalizeModel(root,1.52);
  root.scale.x*=1.16;root.scale.y*=0.97;root.scale.z*=1.28;
  size.x*=1.16;size.y*=0.97;size.z*=1.28; /* real sedan proportions */
@@ -9569,9 +9693,9 @@ setTimeout(()=>loadModel250('car',g=>{
     beamApex:apex.toArray().map(v=>+v.toFixed(2)),
     lampToApex:+lp.distanceTo(apex).toFixed(3),
     spot:sp.toArray().map(v=>+v.toFixed(2))};});}catch(e){return String(e&&e.message||e)}};
-}),400);
+ })(g);}catch(e){window.__modelErr=e.message;}this.roots=scene.children.filter(c=>!before.has(c));done();});},unload(){(this.roots||[]).forEach(r=>Stream258.disposeObj(r));this.roots=[];delete MODELS250.loaded[this.key.slice(5)];if(this.key==='bend:zombie'){MODELS250.zombieMixer=null;if(typeof NWO!=='undefined'&&NWO.visitor)NWO.visitor.children.forEach(c=>c.visible=true);}if(this.key==='bend:house')MODELS250.houseTemplate=null;if(this.key==='bend:car'&&typeof MODELS251!=='undefined')MODELS251.car=null;}});
 /* traditional Kerala house = tea shop + village houses (both Mint houses) */
-setTimeout(()=>loadModel250('house2',g=>{
+Stream258.register({key:'bend:house2',x:-72,z:22,r:105,load(done){const before=new Set(scene.children);loadModel250('house2',g=>{try{(function(g){
  const root=g.scene;normalizeModel(root,6.4);MODELS251.house2Template=root;
  root.traverse(o=>{if(o.isMesh){o.castShadow=o.receiveShadow=true;}});
  const grp=new THREE.Group();grp.add(root);
@@ -9599,14 +9723,14 @@ setTimeout(()=>loadModel250('house2',g=>{
  spots.forEach((p,i)=>{
   const t=(i%2&&MODELS250.houseTemplate)?MODELS250.houseTemplate:root;
   cloneModel251(t,p[0],p[1],p[2]+2.2,6.0+i%3*.5,125);});
-}),1600);
+ })(g);}catch(e){window.__modelErr=e.message;}this.roots=scene.children.filter(c=>!before.has(c));done();});},unload(){(this.roots||[]).forEach(r=>Stream258.disposeObj(r));this.roots=[];delete MODELS250.loaded[this.key.slice(5)];if(this.key==='bend:zombie'){MODELS250.zombieMixer=null;if(typeof NWO!=='undefined'&&NWO.visitor)NWO.visitor.children.forEach(c=>c.visible=true);}if(this.key==='bend:house')MODELS250.houseTemplate=null;if(this.key==='bend:car'&&typeof MODELS251!=='undefined')MODELS251.car=null;}});
 /* coconut palms (Mint CC0) around Bend 10 / tea / tharavadu, culled */
-setTimeout(()=>loadModel250('palm',g=>{
+Stream258.register({key:'bend:palm',x:-40,z:-60,r:130,load(done){const before=new Set(scene.children);loadModel250('palm',g=>{try{(function(g){
  const root=g.scene;normalizeModel(root,8.5);MODELS251.palmTemplate=root;
  const spots=[[46,-112],[71,-111],[40,-132], /* v2.5.3: was [63,-116], trunk filled Bend 10 wide frame */[66,-134],[52,-104],[-64,14],[-80,30],[-62,34],
   [-8,-44],[-24,-58],[-26,-44],[-58,44],[-92,58],[58,-140],[36,-120]];
  spots.forEach((p,i)=>cloneModel251(root,p[0],p[1],i*1.7,7.6+(i%4)*.9,120));
-}),2000);
+ })(g);}catch(e){window.__modelErr=e.message;}this.roots=scene.children.filter(c=>!before.has(c));done();});},unload(){(this.roots||[]).forEach(r=>Stream258.disposeObj(r));this.roots=[];delete MODELS250.loaded[this.key.slice(5)];if(this.key==='bend:zombie'){MODELS250.zombieMixer=null;if(typeof NWO!=='undefined'&&NWO.visitor)NWO.visitor.children.forEach(c=>c.visible=true);}if(this.key==='bend:house')MODELS250.houseTemplate=null;if(this.key==='bend:car'&&typeof MODELS251!=='undefined')MODELS251.car=null;}});
 window.__models251=()=>({car:MODELS251.carSize||null,clones:MODELS251.clones.length,
  hidden:MODELS251.hidden,traffic:typeof trafficCars!=='undefined'?trafficCars.length:-1,
  codeHousesVisible:(window.__codeHouses||[]).filter(g=>g.visible).length,
@@ -10130,7 +10254,7 @@ const GLAZE253={ready:false,enabled:true,quality:null,mats:[],halos:[],streaks:[
  }catch(e){GLAZE253.err=String(e&&e.message||e);window.__glaze253={audit:()=>({err:GLAZE253.err})};}
 })();
 
-/* ===== v2.5.7 DOWNLOADED WORLD (Ameen: roads/houses/ghost everything
+/* ===== v2.5.8 DOWNLOADED WORLD (Ameen: roads/houses/ghost everything
    downloaded from internet). New Poly Haven CC0 models + PBR textures
    replace the remaining code-drawn surfaces: terrain/rock walls get
    downloaded mossy-rock/grass/laterite/stone-wall/wood/concrete PBR,
@@ -10141,11 +10265,10 @@ const GLAZE253={ready:false,enabled:true,quality:null,mats:[],halos:[],streaks:[
    Remaining code: terrain/road geometry shape, signs text, NPC
    bodies (Mixamo 4 + old rigs), bus fascia, hero hair/beard. */
 const DL257={loaded:{},placed:0,texApplied:[],err:null,templates:{}};
-(function dl257(){
+let _dlStarted=false;
+function dl257(){if(_dlStarted)return;_dlStarted=true;
  try{
-  const raw=(window.CHURAM_DL257_PARTS||[]).join('');
-  if(!raw)return;
-  const DATA=JSON.parse(raw);
+  const DATA={models:{},tex:{}};
   const texCache={};
   function dlTex(name,rx,ry,srgb){
    if(texCache[name])return texCache[name];
@@ -10154,7 +10277,7 @@ const DL257={loaded:{},placed:0,texApplied:[],err:null,templates:{}};
    t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx||1,ry||1);
    t.anisotropy=MAX_ANISO;if(srgb)t.colorSpace=THREE.SRGBColorSpace;
    img.onload=()=>{t.needsUpdate=true;};
-   img.src='data:image/jpeg;base64,'+DATA.tex[name];
+   streamAudio('dltex:'+name,v=>{if(v)img.src='data:image/jpeg;base64,'+v;});
    texCache[name]=t;return t;
   }
   /* downloaded PBR onto every code surface using those material slots */
@@ -10179,7 +10302,7 @@ const DL257={loaded:{},placed:0,texApplied:[],err:null,templates:{}};
    const mats=Array.isArray(o.material)?o.material:[o.material];
    mats.forEach(m=>{
     if(!m||seen.has(m))return;seen.add(m);
-    if(m.map===TEX.ground)applyPBR(m,'leafy_grass',26,26,0x46603f,.92);
+    if(m.map===TEX.ground)applyPBR(m,'leafy_grass',72,72,m.vertexColors?0xd8e4ba:null,.92);
     else if(m.map===TEX.rock)applyPBR(m,'cliff_side',6,3,0xa8a294,.72);
     else if(m.map===TEX.foliage)applyPBR(m,'forest_ground_05',8,8,0x8aa87c,.95);
    });
@@ -10209,12 +10332,12 @@ const DL257={loaded:{},placed:0,texApplied:[],err:null,templates:{}};
    DL257.placed++;return grp;
   }
   const jobs=[
-   ['rock_face_01',()=>{place('rock_face_01',64,-136,.4,7,150);place('rock_face_01',30,-134,2.4,5.5,150);place('rock_face_01',-30,-62,1.1,4.5,130);}],
-   ['rock_face_02',()=>{place('rock_face_02',72,-118,-.6,6,150);place('rock_face_02',-44,-30,.8,4,130);}],
+   ['rock_face_01',()=>{place('rock_face_01',98,-114,.4,6,150);addCollider(98,-114,4.6);place('rock_face_01',30,-134,2.4,5.5,150);addCollider(30,-134,3.8);place('rock_face_01',-30,-62,1.1,4.5,130);addCollider(-30,-62,3.2);}],
+   ['rock_face_02',()=>{place('rock_face_02',78,-110,-.6,6,150);addCollider(78,-110,3.6);place('rock_face_02',-44,-30,.8,4,130);addCollider(-44,-30,3.0);}],
    ['rock_moss_set_01',()=>{place('rock_moss_set_01',52,-116,.7,1.6,120);place('rock_moss_set_01',-64,16,2.1,1.4,120);place('rock_moss_set_01',-12,-46,.3,1.5,120);place('rock_moss_set_01',-84,52,1.6,1.3,120);}],
    ['shrub_04',()=>{[[-66,18],[-78,28],[-58,30],[-20,-46],[-10,-58],[44,-114],[60,-132],[-90,38],[-82,54],[-52,52],[8,54]].forEach((p,i)=>place('shrub_04',p[0],p[1],i*1.3,1.5+(i%3)*.35,115));}],
    ['fern_02',()=>{[[-68,26],[-76,18],[-14,-48],[50,-118],[-86,48],[-60,44]].forEach((p,i)=>place('fern_02',p[0],p[1],i*2.1,1.1,110));}],
-   ['grass_medium_01',()=>{[[-70,30],[-62,24],[-18,-44],[54,-120],[-88,58],[-4,70],[14,54]].forEach((p,i)=>place('grass_medium_01',p[0],p[1],i*1.7,1.0,105));}],
+   ['grass_medium_01',()=>{[[-70,30],[-62,24],[-18,-44],[54,-120],[-88,58],[-4,70],[14,54],[-72,36],[-58,42],[-80,44],[-66,52],[40,98],[62,104],[84,112],[-36,52]].forEach((p,i)=>place('grass_medium_01',p[0],p[1],i*1.7,1.0,105));}],
    ['plastic_monobloc_chair_01',()=>{place('plastic_monobloc_chair_01',-66.5,26.5,2.5,.85,110,0x7fb2d9);place('plastic_monobloc_chair_01',-65.2,27.6,3.4,.85,110,0xd97f7f);place('plastic_monobloc_chair_01',-67.8,27.8,1.6,.85,110,0x8fd97f);}],
    ['small_wooden_table_01',()=>{place('small_wooden_table_01',-66.5,27.4,.4,.75,110);}],
    ['vintage_electric_kettle',()=>{const g=place('vintage_electric_kettle',-66.5,27.4,.9,.32,110);if(g)g.position.y=groundY(-66.5,27.4)+.78;}],
@@ -10223,21 +10346,23 @@ const DL257={loaded:{},placed:0,texApplied:[],err:null,templates:{}};
    ['wooden_bucket_01',()=>{place('wooden_bucket_01',-74,25.5,.6,.42,110);place('wooden_bucket_01',-13,-49,1.4,.42,115);}],
    ['planter_pot_clay',()=>{place('planter_pot_clay',-64,24.5,.2,.5,110);place('planter_pot_clay',-18,-44.5,.9,.5,115);}]
   ];
-  jobs.forEach((job,i)=>{
-   setTimeout(()=>{
-    try{
-     new THREE.GLTFLoader().parse(b64ToBuffer(DATA.models[job[0]]),'',g=>{
-      DL257.templates[job[0]]=g.scene;DL257.loaded[job[0]]=true;job[1]();
-     },e=>{DL257.err=job[0]+' load';});
-    }catch(e){DL257.err=job[0]+':'+e.message;}
-   },2600+i*700);
-  });
+  jobs.forEach(job=>{
+   const m=job[1].toString().match(/place\('[^']+',(-?[\d.]+),(-?[\d.]+)/)||
+           job[1].toString().match(/\[\[(-?[\d.]+),(-?[\d.]+)\]/);
+   Stream258.register({key:'dl:'+job[0],x:m?+m[1]:-70,z:m?+m[2]:25,r:105,
+    load(done){const before=new Set(scene.children);
+     Stream258.parseModel('dl:'+job[0],gl=>{if(gl){DL257.templates[job[0]]=gl.scene;
+      DL257.loaded[job[0]]=true;try{job[1]();}catch(e){DL257.err=e.message;}}
+      this.roots=scene.children.filter(c=>!before.has(c));done();});},
+    unload(){(this.roots||[]).forEach(r=>Stream258.disposeObj(r));this.roots=[];
+     delete DL257.loaded[job[0]];delete DL257.templates[job[0]];}});});
   window.__dl257=()=>({loaded:Object.keys(DL257.loaded),placed:DL257.placed,
    texApplied:[...new Set(DL257.texApplied)],err:DL257.err});
  }catch(e){DL257.err=String(e&&e.message||e);window.__dl257=()=>({err:DL257.err});}
-})();
+}
+setInterval(()=>{if(typeof G!=='undefined'&&(G.state==='cinematic'||G.state==='playing'))dl257();},900);
 
-/* ===== v2.5.7 Mint Indian models (CC0, mint.gg, no account) =====
+/* ===== v2.5.8 Mint Indian models (CC0, mint.gg, no account) =====
    Original textures/materials kept; geometry quantized only.
    Streamed in background after menu (idle script loads, staggered
    parses) so boot/story never stick on these. Culled by distance.
@@ -10247,16 +10372,6 @@ const DL257={loaded:{},placed:0,texApplied:[],err:null,templates:{}};
    because Mint Indian man is static and would break walk/run/jump. */
 const MINT257={loaded:{},placed:0,err:null,rajan:false};
 (function mint257(){
- const base=(location.pathname.includes('/preview-')?'../assets/':'assets/');
- let i=1;
- function loadNext(){
-  if(i>33){parseAll();return;}
-  const sc=document.createElement('script');
-  sc.src=base+'mint257-'+i+'.js?v=432';
-  sc.onload=()=>{i++;setTimeout(loadNext,250);};
-  sc.onerror=()=>{MINT257.err='chunk '+i;i++;loadNext();};
-  document.head.appendChild(sc);
- }
  function place(tpl,x,z,rotY,targetH,cullR,yOff){
   const root=tpl.clone(true);
   const b=new THREE.Box3().setFromObject(root),sz=new THREE.Vector3();b.getSize(sz);
@@ -10278,8 +10393,6 @@ const MINT257={loaded:{},placed:0,err:null,rajan:false};
   const a=roadSamples[Math.max(0,bi-2)],b=roadSamples[Math.min(roadSamples.length-1,bi+2)];
   return Math.atan2(b.x-a.x,b.z-a.z);}
  function parseAll(){
-  let DATA;try{DATA=JSON.parse((window.CHURAM_MINT257_PARTS||[]).join(''));}
-  catch(e){MINT257.err='parse '+e.message;return;}
   const jobs=[
    ['indian-village-house',t=>{place(t,-92,58,.5,6.2,130);place(t,-80,62,-.4,5.6,130);}],
    ['indian-tea-stall',t=>place(t,-64,16,2.2,3.4,120)],
@@ -10296,8 +10409,8 @@ const MINT257={loaded:{},placed:0,err:null,rajan:false};
    ['indian-farm-tractor',t=>{place(t,58,92,.8,2.5,130);addCollider(58,92,2.2);}],
    ['indian-tea-seller',t=>place(t,-64.8,17.6,2.2,1.72,115)],
    ['indian-woman-in-saree',t=>place(t,-70,30,1.1,1.65,115)],
-   ['steel-highway-guardrail',t=>{place(t,58,-119.5,1.62,.85,140);place(t,66,-120.2,1.62,.85,140);place(t,42,-118.6,1.62,.85,140);}],
-   ['concrete-road-barrier',t=>{place(t,50,-117.8,1.62,.85,140);place(t,74,-121,1.62,.85,140);}],
+   ['steel-highway-guardrail',t=>{place(t,58,-119.5,1.62,.85,140);place(t,66,-120.2,1.62,.85,140);place(t,42,-118.6,1.62,.85,140);addSegCollider(54,-119.7,62,-119.3,.35);addSegCollider(62,-120.4,70,-120,.35);addSegCollider(38,-118.8,46,-118.4,.35);}],
+   ['concrete-road-barrier',t=>{place(t,50,-117.8,1.62,.85,140);place(t,74,-121,1.62,.85,140);addSegCollider(47,-117.9,53,-117.7,.4);addSegCollider(71,-121.1,77,-120.9,.4);}],
    ['banana-tree',t=>{place(t,-66,14,.4,3.2,120);place(t,-78,30,1.2,2.8,120);place(t,-18,-46,.8,3.0,120);}],
    ['street-lamp',t=>{place(t,-40,32,roadYaw(-40,32),4.6,130);place(t,-36,8,roadYaw(-36,8),4.6,130);}],
    ['wooden-fence',t=>{place(t,-84,50,.5,1.1,120);place(t,-60,44,-.3,1.1,120);}],
@@ -10322,7 +10435,7 @@ const MINT257={loaded:{},placed:0,err:null,rajan:false};
      bulb.position.set(0,.05,.13);torch.add(bulb);
      const pl=new THREE.PointLight(0xffd9a0,6,9,1.8);pl.position.set(0,.1,.3);torch.add(pl);
      torch.position.set(.34,.92,.18);grp.add(torch);
-     n.mesh.children.slice().forEach(c=>{if(c.name!=='npcLabel')c.visible=false;});
+     n.mesh.children.slice().forEach(c=>{if(c.name!=='nameLabel')c.visible=false;});
      n.mesh.add(grp);MINT257.rajan=true;
      let lastX=n.x,lastZ=n.z,phase=0;
      setInterval(()=>{
@@ -10336,17 +10449,281 @@ const MINT257={loaded:{},placed:0,err:null,rajan:false};
      },50);
    }]
   ];
-  jobs.forEach((job,idx)=>{
-   setTimeout(()=>{
-    try{new THREE.GLTFLoader().parse(b64ToBuffer(DATA[job[0]]),'',g=>{
-      MINT257.loaded[job[0]]=true;job[1](g.scene);
-     },e=>{MINT257.err=job[0]+' load';});}
-    catch(e){MINT257.err=job[0]+':'+e.message;}
-   },idx*500);
-  });
+  jobs.forEach(job=>{
+   let x=-70,z=30,r=105;const src=job[1].toString();
+   const m=src.match(/place\(t,(-?[\d.]+),(-?[\d.]+)/);
+   if(m){x=+m[1];z=+m[2];}
+   if(job[0]==='indian-bus-stand'){x=LOC.busStop.x;z=LOC.busStop.z;}
+   if(job[0]==='indian-police-officer'){x=-72;z=22;r=130;}
+   if(job[0].includes('bus')||job[0].includes('truck'))r=120;
+   Stream258.register({key:'mint:'+job[0],x:x,z:z,r:r,
+    load(done){const before=new Set(scene.children);
+     Stream258.parseModel('mint:'+job[0],gl=>{if(gl){MINT257.loaded[job[0]]=true;
+      try{job[1](gl.scene);}catch(e){MINT257.err=e.message;}}
+      this.roots=scene.children.filter(c=>!before.has(c));done();});},
+    unload(){(this.roots||[]).forEach(rr=>Stream258.disposeObj(rr));this.roots=[];
+     delete MINT257.loaded[job[0]];
+     if(job[0]==='indian-police-officer'){MINT257.rajan=false;
+      const n=npcs.find(v=>v.name==='SI Rajan');
+      if(n)n.mesh.children.forEach(c=>{if(c.name==='siRajanMint')Stream258.disposeObj(c);
+       else c.visible=true;});}}});});
  }
  window.__mint257=()=>({loaded:Object.keys(MINT257.loaded),placed:MINT257.placed,
   rajan:MINT257.rajan,auto:!!MINT257.auto,busParked:!!MINT257.busParked,busDriving:!!MINT257.busDriving,err:MINT257.err,
   heroRigged:!!(typeof hero!=='undefined'&&hero.mx)});
- setTimeout(loadNext,6000); /* after menu/story start, background */
+ parseAll(); /* v2.5.8 register area jobs only; nothing loads in menu */
 })();
+
+/* ===== v2.5.9 characters + grassy land (Ameen: characters old
+   blocky, where is grassy land?) All 17 NPCs + 12 kids get cloned
+   Mixamo rigs (shared geometry/textures, cloned materials recolored
+   Kerala), staggered so iOS streaming crash fix stays. Balanced/
+   Cinematic: no blocky visible. Low battery keeps old fallback. */
+(function v259(){
+ const FEMALE={'Meenoli':1,'Chutti':1,'Mitti':1};
+ const SHIRTS=[0x2e6b62,0x9c4a32,0x3f6b8a,0xb85c3a,0x6f7d3a,0x7a4a6b,0xc47d2e,0x4a6b4a,0x8a3a3a,0x2e5d7d];
+ const SARIS=[0xf2e6c8,0x1e6b6b,0x9c3a5a];
+ function cloneRig(tpl){
+  const src=tpl.scene,clone=src.clone(true);
+  const srcNodes=[],cloneNodes=[];
+  src.traverse(o=>srcNodes.push(o));clone.traverse(o=>cloneNodes.push(o));
+  const map=new Map();srcNodes.forEach((o,i)=>map.set(o,cloneNodes[i]));
+  cloneNodes.forEach((o,i)=>{
+   const so=srcNodes[i];
+   if(o.isSkinnedMesh&&so.skeleton){
+    o.skeleton=new THREE.Skeleton(so.skeleton.bones.map(b=>map.get(b)),so.skeleton.boneInverses);
+    o.bind(o.skeleton,o.matrixWorld);
+   }
+  });
+  return clone;
+ }
+ function recolor(root,shirt,pants,skin){
+  root.traverse(o=>{if(!o.isMesh||!o.material)return;
+   const ms=Array.isArray(o.material)?o.material:[o.material];
+   o.material=ms.map(m=>{const nm=m.clone();const nmn=(m.name||'').toLowerCase();
+    if(/shirt|sweater|cloth|gear/.test(nmn))nm.color.set(shirt);
+    else if(/pants|socks/.test(nmn))nm.color.set(pants);
+    else if(/body/.test(nmn))nm.color.set(skin);
+    else if(/hair/.test(nmn))nm.color.set(0x241a12);
+    else if(/shoes/.test(nmn))nm.color.set(0x4a3220);
+    nm.roughness=.88;return nm;});
+   if(o.material.length===1)o.material=o.material[0];});
+ }
+ function munduWrap(n,stripe){
+  if(n.mesh.getObjectByName('mundu259'))return;
+  const w=new THREE.Group();w.name='mundu259';n.mesh.add(w);
+  const mu=new THREE.Mesh(new THREE.CylinderGeometry(.27,.36,.74,16,1,true),
+   new THREE.MeshStandardMaterial({color:0xf0e8d2,roughness:.92,side:THREE.DoubleSide}));
+  mu.position.y=.66;mu.castShadow=true;w.add(mu);
+  const st=new THREE.Mesh(new THREE.CylinderGeometry(.365,.375,.09,16,1,true),
+   new THREE.MeshStandardMaterial({color:stripe,roughness:.85,side:THREE.DoubleSide}));
+  st.position.y=.34;w.add(st);
+ }
+ function setupNPC(n,i){
+  if(n.mx||n.name==='SI Rajan')return true;
+  const female=!!FEMALE[n.name];
+  const tplName=female?'sophie':'leonard';
+  const tpl=MX.tpl[tplName];if(!tpl)return false;
+  try{
+   const root=cloneRig(tpl);
+   recolor(root,female?SARIS[i%3]:SHIRTS[i%SHIRTS.length],
+    female?0xf0e8d2:(i%2?0xf0e8d2:0x4a4038),0xc79a76);
+   n.mx=mxSetup({scene:root,animations:tpl.animations},female?.96:.98);
+   n.mesh.add(n.mx.root);
+   if(!female)munduWrap(n,SHIRTS[(i+3)%SHIRTS.length]);
+   mxNPCApply(n);
+   /* mundu follows same quality rule as rig */
+   const w=n.mesh.getObjectByName('mundu259');if(w)w.visible=useMixamoCharacters();
+   return true;
+  }catch(e){window.__v259err=String(e&&e.message||e);return true;}
+ }
+ function setupKid(k,i,school){
+  if(k.mx259)return true;
+  const girl=school?k.girl:(i===2||i===4);
+  const tpl=MX.tpl[girl?'sophie':'leonard'];if(!tpl)return false;
+  try{
+   const root=cloneRig(tpl);
+   const jersey=[0xd83a34,0xf07d24,0xe84f8a,0x2e7dcc,0x35a852,0xf2c230][i%6];
+   recolor(root,school?0xf2f0e6:jersey,school?0x27355e:(i<3?0xf0ead8:0x27355e),0xc79a76);
+   k.mx259=mxSetup({scene:root,animations:tpl.animations},1.0);
+   k.mesh.add(k.mx259.root);
+   /* backpack on spine / hijab-cap on head bone */
+   const bones=k.mx259.bones;
+   if(school&&bones.mixamorigSpine2){
+    const pack=new THREE.Mesh(new THREE.BoxGeometry(.42,.54,.22),
+     new THREE.MeshStandardMaterial({color:[0xc23b3b,0x2e7d86,0xe08a2e,0x7a4a9e,0x3f8e4d,0xd45d8a][i%6],roughness:.9}));
+    pack.position.set(0,.05,-.3);pack.castShadow=true;bones.mixamorigSpine2.add(pack);
+   }
+   if(girl&&bones.mixamorigHead){
+    const hij=new THREE.Mesh(new THREE.SphereGeometry(.24,14,12),
+     new THREE.MeshStandardMaterial({color:school?0xf6f2e4:jersey,roughness:.95}));
+    hij.scale.set(.98,1.18,1.05);hij.position.set(0,.1,-.05);hij.castShadow=true;
+    bones.mixamorigHead.add(hij);
+   }
+   k.mx259.actions.Idle_Loop&&k.mx259.actions.Idle_Loop.play();
+   k.cur259='Idle_Loop';k.lx=k.x;k.lz=k.z;
+   return true;
+  }catch(e){window.__v259err=String(e&&e.message||e);return true;}
+ }
+ let queue=[];
+ function buildQueue(){
+  queue=[];
+  npcs.forEach((n,i)=>{if(!n.mx&&n.name!=='SI Rajan')queue.push(()=>setupNPC(n,i));});
+  if(typeof schoolKids!=='undefined')schoolKids.forEach((k,i)=>queue.push(()=>setupKid(k,i,true)));
+  if(typeof footballKids!=='undefined')footballKids.forEach((k,i)=>queue.push(()=>setupKid(k,i,false)));
+ }
+ buildQueue();
+ const iv=setInterval(()=>{
+  if(!MX.tpl.leonard||!MX.tpl.sophie)return;
+  /* Rajan khaki recolor once swat rig exists */
+  const raj=npcs.find(n=>n.name==='SI Rajan');
+  if(raj&&raj.mx&&!raj.khaki259){raj.khaki259=true;recolor(raj.mx.root,0x8a7a4a,0x8a7a4a,0xc79a76);}
+  let done=0;
+  while(queue.length&&done<2){const job=queue.shift();if(job())done++;else{queue.unshift(job);break;}}
+  if(!queue.length)clearInterval(iv);
+ },140);
+ /* kid mixers + quality identity, cheap 20Hz */
+ let last=performance.now();
+ setInterval(()=>{
+  const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;
+  const want=useMixamoCharacters();
+  const all=[...(typeof schoolKids!=='undefined'?schoolKids:[]),
+             ...(typeof footballKids!=='undefined'?footballKids:[])];
+  for(const k of all){
+   if(!k.mx259)continue;
+   k.mx259.root.visible=want;
+   k.mesh.children.forEach(c=>{if(c!==k.mx259.root)c.visible=!want;});
+   if(!want||!k.mesh.visible)continue;
+   const sp=dt>0?Math.hypot(k.x-(k.lx??k.x),k.z-(k.lz??k.z))/dt:0;
+   k.lx=k.x;k.lz=k.z;
+   const act=(sp>.35||k.moving)?'Walk_Loop':'Idle_Loop';
+   if(k.cur259!==act&&k.mx259.actions[act]){
+    const prev=k.mx259.actions[k.cur259],next=k.mx259.actions[act];
+    next.reset().fadeIn(.25).play();if(prev)prev.fadeOut(.25);
+    next.timeScale=act==='Walk_Loop'?clamp(sp/1.1,.8,2.2):1;k.cur259=act;
+   }
+   k.mx259.mixer.update(dt);
+  }
+  /* mundu wraps follow rig visibility on quality change */
+  for(const n of npcs){const w=n.mesh.getObjectByName('mundu259');
+   if(w)w.visible=want&&!!(n.mx&&n.mx.root.visible);}
+ },50);
+ /* grassy land: green-brown readable at wet night + near tufts */
+ try{
+  hemi.groundColor.set(0x4a5d33);
+  if(M.grassBlade){M.grassBlade.emissive=new THREE.Color(0x1d3312);
+   M.grassBlade.emissiveIntensity=.28;}
+  const geo=mergeCrossPlanes(1.15,1.0,0.12);
+  const tufts=new THREE.InstancedMesh(geo,M.grassBlade,700);
+  const m4=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),
+        v=new THREE.Vector3(),sc=new THREE.Vector3(),col=new THREE.Color();
+  let placed=0,guard=0;
+  while(placed<700&&guard++<6000){
+   const zone=placed%3;let x,z;
+   if(zone===0){x=-102+Math.random()*64;z=8+Math.random()*62;}
+   else if(zone===1){x=18+Math.random()*104;z=62+Math.random()*82;}
+   else{x=-24+Math.random()*60;z=-72+Math.random()*44;}
+   if(distToRoad(x,z)<5.2||distToChuram(x,z)<6)continue;
+   if(inFootballPitch(x,z,1))continue;
+   e.set(0,Math.random()*6.28,0);q.setFromEuler(e);
+   const s=.55+Math.random()*.75;sc.set(s,s,s);
+   v.set(x,groundY(x,z)-.03,z);m4.compose(v,q,sc);
+   tufts.setMatrixAt(placed,m4);
+   tufts.setColorAt(placed,col.setHSL(.29+Math.random()*.06,.48,.22+Math.random()*.16));
+   placed++;
+  }
+  tufts.count=placed;tufts.instanceMatrix.needsUpdate=true;
+  if(tufts.instanceColor)tufts.instanceColor.needsUpdate=true;
+  scene.add(tufts);registerDetail(tufts);window.__tufts259=placed;
+ }catch(e){window.__v259err=String(e&&e.message||e);}
+ window.__v259=()=>({npcRigged:npcs.filter(n=>n.mx).length,npcTotal:npcs.length,
+  schoolRigged:(typeof schoolKids!=='undefined'?schoolKids.filter(k=>k.mx259).length:0),
+  footballRigged:(typeof footballKids!=='undefined'?footballKids.filter(k=>k.mx259).length:0),
+  queue:queue.length,tufts:window.__tufts259||0,err:window.__v259err||null,
+  blockyVisible:npcs.filter(n=>n.mx&&useMixamoCharacters()&&n.mesh.visible&&
+   n.mesh.children.some(c=>c.visible&&c!==n.mx.root&&c!==n.oldRoot&&c!==n.tool&&
+    c.name!=='nameLabel'&&c.name!=='sariWrap'&&c.name!=='mundu259'&&c.name!=='guardTorch'&&c.name!=='siRajanMint')).map(n=>n.name)});
+})();
+
+/* v259 story helpers */
+function placeCineBus259(u){
+ const grp=typeof MODELS250!=='undefined'&&MODELS250.busGrp;if(!grp)return;
+ const routeLen=CINE_DRIVE.getLength();
+ const bu=clamp(u+11/routeLen,0,1);
+ const bp=cineRoutePoint(bu);
+ const bF=cineRoutePoint(clamp(bu+4/routeLen,0,1));
+ const bB=cineRoutePoint(clamp(bu-4/routeLen,0,1));
+ let fx=bF.x-bB.x,fz=bF.z-bB.z;const fl=Math.hypot(fx,fz)||1;fx/=fl;fz/=fl;
+ grp.position.set(bp.x+bp.vn[0]*0.55,bp.h+0.16,bp.z+bp.vn[1]*0.55);
+ grp.rotation.order='YXZ';
+ grp.rotation.set(-Math.atan2(bF.h-bB.h,8),Math.atan2(fx,fz),0);
+ grp.visible=true;window.__cineBus259={x:grp.position.x,z:grp.position.z};
+}
+function restoreCineBus259(){
+ const grp=typeof MODELS250!=='undefined'&&MODELS250.busGrp;
+ if(!grp||!MODELS250.busHome)return;
+ grp.position.copy(MODELS250.busHome.p);grp.rotation.copy(MODELS250.busHome.r);
+}
+(function cineInterior259(){
+ try{
+  scene.add(camera);
+  const g=new THREE.Group();g.name='cineInterior259';g.visible=false;
+  const dark=new THREE.MeshStandardMaterial({color:0x14161a,roughness:.85});
+  const dash=new THREE.Mesh(new THREE.BoxGeometry(1.7,.34,.5),dark);
+  dash.position.set(0,-.52,-.85);g.add(dash);
+  const dashTop=new THREE.Mesh(new THREE.BoxGeometry(1.7,.06,.62),
+   new THREE.MeshStandardMaterial({color:0x1e2126,roughness:.6}));
+  dashTop.position.set(0,-.34,-.88);dashTop.rotation.x=.18;g.add(dashTop);
+  /* right-hand drive steering wheel + hands */
+  const wheel=new THREE.Mesh(new THREE.TorusGeometry(.21,.028,10,28),dark);
+  wheel.position.set(.34,-.38,-.72);wheel.rotation.x=-.35;g.add(wheel);
+  const hub=new THREE.Mesh(new THREE.CylinderGeometry(.07,.07,.05,14),dark);
+  hub.position.copy(wheel.position);hub.rotation.x=Math.PI/2-.35;g.add(hub);
+  const skin=new THREE.MeshStandardMaterial({color:0x8a5f3d,roughness:.8});
+  [[.16,-.3],[.52,-.3]].forEach(p=>{
+   const hand=new THREE.Mesh(new THREE.SphereGeometry(.055,12,10),skin);
+   hand.scale.set(1,1.25,.8);hand.position.set(p[0],p[1],-.7);g.add(hand);
+   const arm=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.5,10),
+    new THREE.MeshStandardMaterial({color:0x2e5d5a,roughness:.9}));
+   arm.position.set(p[0]+(p[0]<.34?-.08:.08),p[1]-.22,-.55);arm.rotation.x=1.05;g.add(arm);});
+  /* instrument glow + rearview mirror + pillars */
+  const glow=new THREE.Mesh(new THREE.PlaneGeometry(.3,.1),
+   new THREE.MeshBasicMaterial({color:0x2a4a3a}));
+  glow.position.set(.34,-.36,-.98);g.add(glow);
+  const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.07,.03),dark);
+  mirror.position.set(0,.42,-.8);g.add(mirror);
+  [-0.82,0.82].forEach(x=>{
+   const pillar=new THREE.Mesh(new THREE.BoxGeometry(.09,1.1,.09),dark);
+   pillar.position.set(x,.05,-.85);pillar.rotation.z=x<0?.22:-.22;g.add(pillar);});
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.8,.08,.7),dark);
+  roof.position.set(0,.52,-.8);g.add(roof);
+  g.position.y=-.30;g.scale.setScalar(.92);camera.add(g);window.__cineInterior259=g;
+ }catch(e){window.__v259err=String(e&&e.message||e);}
+})();
+/* tea counter matching pour place: counter, steel glasses, banana
+   leaf, kettle shelf — Kunjappan behind it, glass on counter */
+(function teaCounter259(){
+ try{
+  const g=new THREE.Group();g.name='teaCounter259';
+  const wood=new THREE.MeshStandardMaterial({map:TEX.wood,color:0x8a6238,roughness:.9});
+  const counter=new THREE.Mesh(new THREE.BoxGeometry(2.6,.95,.7),wood);
+  counter.position.set(0,.48,0);counter.castShadow=counter.receiveShadow=true;g.add(counter);
+  const top=new THREE.Mesh(new THREE.BoxGeometry(2.8,.07,.9),
+   new THREE.MeshStandardMaterial({map:TEX.wood,color:0xa87c4a,roughness:.75}));
+  top.position.y=.99;top.castShadow=true;g.add(top);
+  const steel=new THREE.MeshStandardMaterial({color:0xb8bcc2,roughness:.3,metalness:.8});
+  for(let i=0;i<5;i++){
+   const gl=new THREE.Mesh(new THREE.CylinderGeometry(.05,.04,.11,12),steel);
+   gl.position.set(-.9+i*.24,1.08,.18);g.add(gl);}
+  const leaf=new THREE.Mesh(new THREE.BoxGeometry(.7,.02,.45),
+   new THREE.MeshStandardMaterial({color:0x2e7d32,roughness:.85}));
+  leaf.position.set(.75,1.04,.1);leaf.rotation.y=.4;g.add(leaf);
+  g.position.set(-67.9,groundY(-67.9,25.35),25.35);g.rotation.y=.85;
+  scene.add(g);window.__teaCounter259=g;
+ }catch(e){window.__v259err=String(e&&e.message||e);}
+})();
+
+/* v2.5.10 road-clear audit hook */
+window.__road2510=()=>({drive:[CINE_SHOTS[0].carFrom,CINE_SHOTS[0].carTo],
+ busfollow:[CINE_SHOTS[4].carFrom,CINE_SHOTS[4].carTo],
+ bus:window.__cineBus259||null,carU:+(cine.carU||0).toFixed(3)});
